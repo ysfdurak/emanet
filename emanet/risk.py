@@ -315,6 +315,25 @@ def veri_tazeligi(con: sqlite3.Connection, simdi: datetime | None = None) -> lis
     return sonuc
 
 
+def veri_bilgisi(con: sqlite3.Connection) -> dict:
+    """Çıktıların hangi veriden geldiği ve nasıl okunacağı (denetim GH-033). Risk haritası ve model başarısı
+    her yanıtta bunu taşır: sentetik veriyle gösterilen puan, gerçek kurum performansı iddiası değildir; puan bir
+    karar değil öneridir, devir/eğitim/izin kararı insanda kalır."""
+    from .db import meta_al
+    yerel = meta_al(con, "mod") == "yerel"
+    return {
+        "tur": "kurum" if yerel else "sentetik",
+        "tohum": None if yerel else meta_al(con, "tohum"),
+        "veri_surumu": meta_al(con, "veri_surumu"),
+        "not": ("Kurumun kendi kayıtlarından hesaplandı. Puan bir öneridir; devir, eğitim ve izin kararını yönetici verir."
+              if yerel else
+              "Sentetik veri (tohumlu üretici): puanlar ve model başarısı yöntemi gösterir, gerçek kurum performansı değildir. "
+              "Puan bir öneridir; devir, eğitim ve izin kararını yönetici verir."),
+        "insan_onayi": "Risk puanı kendiliğinden işlem başlatmaz; devir ve eğitim planı yöneticinin onayıyla açılır, otomasyonda "
+                       "'onaylı' ve 'insan' seviyesindeki adımlar onaysız çalışmaz.",
+    }
+
+
 def ozet(harita: list[dict]) -> dict:
     return dict(
         ortalama=round(sum(r["puan"] for r in harita) / max(1, len(harita)), 1),
