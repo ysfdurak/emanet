@@ -856,6 +856,7 @@ def risk_listesi():
     with KILIT:
         h = risk.risk_haritasi(con)
         return dict(ozet=risk.ozet(h), konular=h, matris=risk.matris(con), kaynaklar=risk.veri_tazeligi(con),
+                    veri=risk.veri_bilgisi(con),
                     formul=dict(yogunlasma=risk.A_YOGUNLASMA, yedek=risk.A_YEDEK, kart=risk.A_KART,
                                 kritiklik=risk.KRITIKLIK_CARPANI, kirmizi=risk.KIRMIZI, sari=risk.SARI,
                                 pencere_gun=risk.PENCERE_GUN, yetkin_esigi=risk.YETKIN_ESIGI))

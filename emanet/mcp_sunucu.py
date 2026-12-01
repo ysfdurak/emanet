@@ -245,7 +245,7 @@ def model_basarimi() -> dict:
     """Usta'nın makine öğrenmesi modellerinin test başarısı ve eski kural tabanlı yöntemle karşılaştırması."""
     with KILIT:
         con = baglanti()
-        return dict(egitim=ogrenme.bilgi(con), test=ogrenme.degerlendir(con))
+        return dict(egitim=ogrenme.bilgi(con), test=ogrenme.degerlendir(con), veri=risk.veri_bilgisi(con))
 
 
 @arac
@@ -327,13 +327,15 @@ def risk_haritasi(sadece: str = "hepsi", birim: str | None = None) -> dict:
     """Konu bazında kişiye bağımlılık risk puanları ve nedenleri (Usta çağrıları + bakım dökümü).
     sadece: hepsi | kirmizi | sari."""
     with KILIT:
-        h = risk.risk_haritasi(baglanti())
+        con = baglanti()
+        h = risk.risk_haritasi(con)
+        veri = risk.veri_bilgisi(con)
     tum_ozet = risk.ozet(h)
     if birim:
         h = [r for r in h if birim.lower() in r["birim"].lower()]
     if sadece in ("kirmizi", "sari"):
         h = [r for r in h if r["seviye"] == sadece]
-    return dict(ozet=tum_ozet, konular=[dict(
+    return dict(ozet=tum_ozet, veri=veri, konular=[dict(
         kategori_id=r["kategori_id"], ad=r["ad"], birim=r["birim"], kaynak=r["kaynak"], puan=r["puan"], seviye=r["seviye"],
         nedenler=r["nedenler"], azaltanlar=r["azaltanlar"], en_cok_cozen=r["en_cok_cozen"], yetkinler=r["yetkinler"],
         kagit_uzerinde_yetkin=r["beyan_sayisi"], gercekte_yetkin=r["gercek_sayisi"],

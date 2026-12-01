@@ -1024,6 +1024,7 @@ CIZ.risk = async () => {
       <div><label for="rbir">Birim</label><select id="rbir"><option value="">Hepsi</option>${[...new Set(r.konular.map(k => k.birim))].map(b => `<option>${kac(b)}</option>`).join("")}</select></div>
       <div style="flex:0 0 auto;align-self:flex-end"><a class="dugme ikincil" style="text-decoration:none;display:inline-block" href="/api/risk.csv">Excel için indir (CSV)</a></div></div>
     <p class="kucuk" style="margin:.2rem 0 0">Kaynaklar: ${r.kaynaklar.map(k => `${kac(k.kaynak)} (son kayıt ${tarih(k.son_kayit)}, son 90 günde ${k.pencerede})`).join(" · ")}</p>
+    ${r.veri ? `<p class="kucuk" style="margin:.2rem 0 0">${kac(r.veri.not)}</p>` : ""}
     </div></div>
   ${kapsamaKart(kap)}
   <details class="kart acilir"><summary><b>Kim hangi işi biliyor?</b> <span class="kucuk">· iş × kişi tablosu</span></summary>${r.matris.map(isiTablo).join("")}</details>

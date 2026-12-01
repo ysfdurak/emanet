@@ -201,3 +201,14 @@ def test_altmis_saatle_kirmizi_kalmaz(con):
 def test_tek_kisiye_kalanlar(con):
     t = risk.tek_kisiye_kalanlar(con, 7, GUNDUZ)
     assert any(k["ad"] == "Sorter arızası" for k in t["konular"])
+
+
+def test_gh033_risk_ve_model_ciktisi_veri_kaynagi_ve_insan_onayi_tasir():
+    """Denetim GH-033: sentetik veriyle üretilen risk ve model başarısı gerçek kurum performansı gibi sunulmaz."""
+    from emanet import mcp_sunucu
+    r = mcp_sunucu.risk_haritasi()
+    assert r["veri"]["tur"] in ("sentetik", "kurum")
+    assert "öneri" in r["veri"]["not"] and "yönetici" in r["veri"]["not"]
+    assert "onay" in r["veri"]["insan_onayi"]
+    m = mcp_sunucu.model_basarimi()
+    assert m["veri"] == r["veri"]
