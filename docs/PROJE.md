@@ -618,6 +618,8 @@ Hiçbiri başka kişiye ya da şirket verisine bağlı değil.
 
 **Durum (25 Kasım 2026):** 2 ve 3 tamam; 1 ve 4 süreye bağlı (9 Aralık).
 
+**Durum (2 Aralık 2026, pilot çıkışı denetimi):** Ölçüt 3 yeniden yapıldı: Bugün, Çağrılar, Riskler, Eğitim ve Değişimler telefonda ve masaüstünde temiz tarayıcıyla gezildi; axe 8 görünümde 0 ihlal, yatay taşma ve konsol hatası yok. Ölçüt 2'nin gürültü testi CI'da her gönderimde geçiyor (154 test). Tek bulgu: eğitim takviminin kapalı özeti "haftada 2 sa" diyordu, 1. haftada ise "11 oturum, 11 saat" yazıyordu; sınır kişi başı olduğu hâlde toplam gibi okunuyordu. Özet artık "kişi başı haftada 2 sa" diyor. Ölçüt 1 (14 gün kararlılık, 9 Aralık) ve 4 (demo + 10 soru) kullanıcıda.
+
 **Ölçüt 2 — gürültü testi** (`python -m araclar.gurultu_testi`, ayrıca `tests/test_gurultu.py`).
 Yanlış etiket yalnız eğitime konuldu, test etiketleri doğru: "kirli geçmişten öğrenen model yeni
 çağrıda doğruyu buluyor mu?" ölçülür.
