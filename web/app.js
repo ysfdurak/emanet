@@ -1515,7 +1515,7 @@ CIZ.plan = async (butce) => {
   async function hesapla() {
     const p = await api("egitim-plani", planIstegi());
     const t = p.takvim; sonTakvim = t;
-    $("#pozet").textContent = `· haftada ${sy(t.ayarlar.haftalik_sinir)} sa, ${sy(t.ayarlar.oturum_saat)} saatlik oturum, ${t.ayarlar.calisma_gunu === 6 ? "Pzt–Cmt" : "Pzt–Cum"}`;
+    $("#pozet").textContent = `· kişi başı haftada ${sy(t.ayarlar.haftalik_sinir)} sa, ${sy(t.ayarlar.oturum_saat)} saatlik oturum, ${t.ayarlar.calisma_gunu === 6 ? "Pzt–Cmt" : "Pzt–Cum"}`;
     const k = p.karsilastirma, once = p.ozet_once, sonra = p.ozet_sonra;
     $("#ps").innerHTML = `
     <div class="izgara">
