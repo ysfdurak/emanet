@@ -40,6 +40,10 @@ son kararı açık bir kural verir: uzmanın üzerinde 3+ açık çağrı varsa 
 %60'ından fazlasını tek başına çözüyorsa, çağrı konuyu bilen başka birine gider. Ölçümler ve dürüst
 sonuç (demo verisinde fark küçük) `docs/HAKIMIYET.md` 2b bölümünde.
 
+**Gerçek veriyle sınandı.** Bir BT şirketinin ServiceNow olay kaydı (UCI 498, 24.905 olay) sütun adları değiştirilmeden
+yüklenir; Jira dışa aktarımı da okunur. Puanlanan 286 konunun hepsinde sonuç, Emanet'in kodunu kullanmayan ayrı bir
+hesapla aynıdır. İlk denemede bulunan yedi sorun ve düzeltmeleri: [docs/KIYAS.md](docs/KIYAS.md).
+
 ## Çalıştırma
 
 ```bash

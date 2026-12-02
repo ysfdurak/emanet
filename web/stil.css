@@ -54,7 +54,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .cip{display:inline-block;font:inherit;font-size:.8rem;border:1px solid var(--cizgi);background:#fff;border-radius:999px;padding:.25rem .7rem;margin:.15rem .2rem .15rem 0;cursor:pointer;color:inherit}
 .rozet{display:inline-block;font-size:.75rem;font-weight:600;border-radius:6px;padding:.1rem .45rem;white-space:nowrap}
 .kirmizi{background:var(--kirmizi-z);color:var(--kirmizi)} .sari{background:var(--sari-z);color:var(--sari)} .yesil{background:var(--yesil-z);color:var(--yesil)}
-.gri{background:#eceae4;color:var(--soluk)} .mavi{background:var(--vurgu-acik);color:var(--vurgu)}
+.gri,.seyrek{background:#eceae4;color:var(--soluk)} .mavi{background:var(--vurgu-acik);color:var(--vurgu)}
 .puan{display:inline-flex;align-items:center;justify-content:center;min-width:2.6rem;height:2.1rem;border-radius:8px;font-weight:700;font-variant-numeric:tabular-nums}
 .liste{list-style:none;margin:0;padding:0}
 .liste>li{padding:.7rem 0;border-top:1px solid var(--cizgi);display:flex;gap:.75rem;align-items:flex-start}

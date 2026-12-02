@@ -325,7 +325,8 @@ def risk_seyri() -> dict:
 @arac
 def risk_haritasi(sadece: str = "hepsi", birim: str | None = None) -> dict:
     """Konu bazında kişiye bağımlılık risk puanları ve nedenleri (Usta çağrıları + bakım dökümü).
-    sadece: hepsi | kirmizi | sari."""
+    sadece: hepsi | kirmizi | sari | seyrek. "seyrek": son 90 günde 5'ten az çözülmüş, kritikliği 3 olmayan konu;
+    puanı hesaplanır ama kırmızı/sarı/yeşil sayımına girmez (az veri)."""
     with KILIT:
         con = baglanti()
         h = risk.risk_haritasi(con)
@@ -333,7 +334,7 @@ def risk_haritasi(sadece: str = "hepsi", birim: str | None = None) -> dict:
     tum_ozet = risk.ozet(h)
     if birim:
         h = [r for r in h if birim.lower() in r["birim"].lower()]
-    if sadece in ("kirmizi", "sari"):
+    if sadece in ("kirmizi", "sari", "seyrek"):
         h = [r for r in h if r["seviye"] == sadece]
     return dict(ozet=tum_ozet, veri=veri, konular=[dict(
         kategori_id=r["kategori_id"], ad=r["ad"], birim=r["birim"], kaynak=r["kaynak"], puan=r["puan"], seviye=r["seviye"],
