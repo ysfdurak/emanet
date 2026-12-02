@@ -39,7 +39,8 @@ log = logging.getLogger("emanet")
 YAZMA_SINIRI = int(os.environ.get("EMANET_ISTEK_SINIRI", "40"))      # IP başına dakikada yazma (POST) isteği
 OKUMA_SINIRI = int(os.environ.get("EMANET_OKUMA_SINIRI", "300"))     # IP başına dakikada tüm /api istekleri
 MCP_SINIRI = 60                                                       # IP başına dakikada MCP isteği
-GOVDE_SINIRI = 2_200_000                                              # bayt (en büyük gövde: 2 MB döküm CSV'si)
+GOVDE_SINIRI = 2_200_000                                              # bayt (genel sınır)
+DOKUM_GOVDE_SINIRI = 6_600_000                                        # bayt (yalnız döküm analizi: 6 MB CSV, ~60.000 satır)
 MCP_ANAHTARLARI = [a.strip() for a in os.environ.get("EMANET_MCP_ANAHTARLARI", "").split(",") if len(a.strip()) >= 24]
 MCP_ACIK = os.environ.get("EMANET_MCP", "1") == "1"
 ZIYARETCI_ACIK = os.environ.get("EMANET_ZIYARETCI", "1") == "1"
@@ -263,7 +264,7 @@ async def app(scope, receive, send):
             uzunluk = -1
         if uzunluk < 0 and "chunked" in basliklar.get("transfer-encoding", ""):
             return await _yanit(send, 411, "İstek gövdesinin uzunluğu belirtilmeli.")
-        if uzunluk > GOVDE_SINIRI:
+        if uzunluk > (DOKUM_GOVDE_SINIRI if yol == "/api/dokum/analiz" else GOVDE_SINIRI):
             return await _yanit(send, 413, "İstek çok büyük.")
 
     ek_baslik: list = []
@@ -410,7 +411,7 @@ class CikisIstek(BaseModel):
 
 
 class DokumIstek(BaseModel):
-    csv: str = Field(min_length=10, max_length=2_000_000)
+    csv: str = Field(min_length=10, max_length=6_000_000)
 
 
 class YaGiderseIstek(BaseModel):
@@ -889,7 +890,7 @@ def risk_csv():
                 "Kâğıtta bilen", "Yazılı çözüm", "Otomasyon payı", "Nedenler"])
     for r in h:
         w.writerow([_csv_hucre(x) for x in [r["ad"], r["birim"], r["kaynak"], r["kritiklik"], r["puan"],
-                    {"kirmizi": "Yüksek", "sari": "Orta", "yesil": "Düşük"}[r["seviye"]] + (" (geçici)" if r["gecici"] else ""),
+                    {"kirmizi": "Yüksek", "sari": "Orta", "yesil": "Düşük", "seyrek": "Az veri"}[r["seviye"]] + (" (geçici)" if r["gecici"] else ""),
                     r["en_cok_cozen"]["ad"] if r["en_cok_cozen"] else "", str(r["yogunlasma"]).replace(".", ","),
                     r["yetkin_sayisi"], r["beyan_sayisi"], "yok" if r["kartsiz"] else "var",
                     str(r["otomasyon_payi"]).replace(".", ","), " · ".join(r["nedenler"])]])

@@ -160,7 +160,9 @@ def test_kaynak_denetimi_govde_ve_mcp_anahtari(c):
     assert c.post("/api/cagri/oneri", json={"metin": "Yazıcı basmıyor"}, headers={"origin": "https://kotu.example"}).status_code == 403
     assert c.post("/api/cagri/oneri", json={"metin": "Yazıcı basmıyor"}, headers={"sec-fetch-site": "cross-site"}).status_code == 403
     assert c.post("/api/cagri/oneri", json={"metin": "Yazıcı basmıyor"}, headers={"origin": "http://testserver"}).status_code == 200
-    assert c.post("/api/dokum/analiz", content=b"x" * 2_300_000, headers={"content-type": "application/json"}).status_code == 413
+    # Döküm analizi 6 MB'a kadar kabul eder (gerçek ServiceNow dökümü: 3 ayda ~2 MB); öteki yollar 2,2 MB'ta keser.
+    assert c.post("/api/dokum/analiz", content=b"x" * 6_700_000, headers={"content-type": "application/json"}).status_code == 413
+    assert c.post("/api/cagri/oneri", content=b"x" * 2_300_000, headers={"content-type": "application/json"}).status_code == 413
     istek = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
     temel = {k: v for k, v in BASLIK.items() if k != "authorization"}
     assert c.post("/mcp", headers=temel, json=istek).status_code == 401

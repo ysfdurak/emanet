@@ -35,7 +35,7 @@ function ek(n, tur) {
 // Sayı + ek; ondalıkta ek virgülden sonraki kısma göre seçilir (25,2 → "yirmi beş virgül iki" → 25,2'den)
 const sek = (x, tur) => { const m = sy(x); return m + "’" + ek(+(m.split(",")[1] ?? m.replace(/\./g, "")), tur); };
 const yek = (x, tur) => yuzde(x) + "’" + ek(Math.round(x * 100), tur);
-const SEVIYE = {kirmizi: "Yüksek", sari: "Orta", yesil: "Düşük"};
+const SEVIYE = {kirmizi: "Yüksek", sari: "Orta", yesil: "Düşük", seyrek: "Az veri"};
 const VARDIYA = {gunduz: "Gündüz", aksam: "Akşam", gece: "Gece"};
 const tarih = s => s ? s.replace("T", " ").slice(5, 16) : "";
 const sure = dk => dk >= 120 ? sy(Math.round(dk / 6) / 10) + " saat" : dk + " dk";
@@ -988,7 +988,7 @@ function isiTablo(b) {
     <td class="kucuk" style="white-space:nowrap">${s.beyan_sayisi} / <b>${s.gercek_sayisi}</b></td></tr>`).join("")}</tbody></table></div></div>`;
 }
 function riskListe(konular, dugmeler = true) {
-  return `<ul class="liste">${konular.map(k => `<li>${puanKutu(k)}<div class="govde"><b>${kac(k.ad)}</b> <span class="kucuk">· ${kac(k.birim)} · ${SEVIYE[k.seviye]} risk</span> ${rozet(k.kaynak === "Usta" ? "mavi" : "gri", k.kaynak)}
+  return `<ul class="liste">${konular.map(k => `<li>${puanKutu(k)}<div class="govde"><b>${kac(k.ad)}</b> <span class="kucuk">· ${kac(k.birim)} · ${SEVIYE[k.seviye]} risk · 90 günde ${k.toplam_cozum} çözüm</span> ${rozet(k.kaynak === "Usta" ? "mavi" : "gri", k.kaynak)}
     ${k.yeni_konu ? (k.yeni_konu.erken_uyari ? rozet("kirmizi", "Yeni sistem · erken uyarı") : rozet("mor", "Yeni konu · geçici puan")) : ""}
     <div class="kucuk">${k.nedenler.length ? kac(k.nedenler.join(" · ")) : "Belirgin bir bağımlılık yok"}</div>
     ${k.azaltanlar && k.azaltanlar.length ? `<div class="kucuk" style="color:var(--yesil)">Azaltan: ${kac(k.azaltanlar.join(" · "))}</div>` : ""}
@@ -1014,13 +1014,14 @@ CIZ.risk = async () => {
   <h2>Risk haritası</h2>
   <p class="alt">Hangi iş tek kişiye bağlı? Harita, son 90 günde işi gerçekte kimin çözdüğüne bakar; kâğıttaki yetkinliğe değil. En riskli işler en üstte; her satırdan doğrudan “o kişi yoksa ne olur” ya da eğitim planına geçebilirsin.</p>
   <div class="izgara"><div class="olcu"><b style="color:var(--kirmizi)">${r.ozet.kirmizi}</b><span>Yüksek</span></div><div class="olcu"><b style="color:var(--sari)">${r.ozet.sari}</b><span>Orta</span></div><div class="olcu"><b style="color:var(--yesil)">${r.ozet.yesil}</b><span>Düşük</span></div><div class="olcu"><b>${sy(r.ozet.ortalama)}</b><span>Ortalama puan</span></div></div>
+  ${r.ozet.seyrek ? `<p class="kucuk">${r.ozet.seyrek} konu son 90 günde 5'ten az çözüldüğü için puana ve sayılara girmedi (“Az veri”). Kritikse kritikliğini 3 yapın.</p>` : ""}
   ${r.kaynaklar.filter(k => k.eski).map(k => `<div class="not uyari">${kac(k.kaynak)} ${k.gun} gündür güncellenmedi. Bu kaynağın konuları eksik veriyle hesaplanıyor; son haftaların çözümleri sayılmadığı için risk yapay olarak yüksek görünebilir. Dökümün güncelini içe aktarın.</div>`).join("")}
   <div class="kart"><h3>En riskli işler</h3>
     <div id="rliste">${riskListe(r.konular.slice(0, 5))}</div>
     <p style="margin:.6rem 0 0"><button class="dugme kucuk ikincil" id="rhepsi">Bütün işler (${r.konular.length}) ve süzgeçler</button>
       <button class="dugme kucuk ikincil" data-sayfa="plan">Bu riskleri düşürecek planı çıkar</button></p>
     <div id="rsuzgec" hidden>
-    <div class="sira" style="margin:.8rem 0 .4rem"><div><label for="rsev">Seviye</label><select id="rsev"><option value="">Hepsi</option><option value="kirmizi">Yüksek</option><option value="sari">Orta</option><option value="yesil">Düşük</option></select></div>
+    <div class="sira" style="margin:.8rem 0 .4rem"><div><label for="rsev">Seviye</label><select id="rsev"><option value="">Hepsi</option><option value="kirmizi">Yüksek</option><option value="sari">Orta</option><option value="yesil">Düşük</option><option value="seyrek">Az veri</option></select></div>
       <div><label for="rbir">Birim</label><select id="rbir"><option value="">Hepsi</option>${[...new Set(r.konular.map(k => k.birim))].map(b => `<option>${kac(b)}</option>`).join("")}</select></div>
       <div style="flex:0 0 auto;align-self:flex-end"><a class="dugme ikincil" style="text-decoration:none;display:inline-block" href="/api/risk.csv">Excel için indir (CSV)</a></div></div>
     <p class="kucuk" style="margin:.2rem 0 0">Kaynaklar: ${r.kaynaklar.map(k => `${kac(k.kaynak)} (son kayıt ${tarih(k.son_kayit)}, son 90 günde ${k.pencerede})`).join(" · ")}</p>
@@ -1761,7 +1762,7 @@ CIZ.ekibim = async () => {
         <li><code>EMANET_DB=veri/yerel.db python -m emanet</code> ile aç; bu uygulamanın aynısı kendi verinle çalışır.</li></ol>
       <p class="kucuk"><a href="/api/dokum/usta-ornek.csv">Örnek çağrı dosyasını indir</a> (biçimi görmek için, kurgusal veri) · Kurulum ayrıntısı: README, “Kendi verinle”.</p></div>
     <div class="kart" id="dokumalan"><h3>Çağrı dökümünü yükle</h3>
-      <p class="kucuk">Rapor düzeyinde bir döküm yeter (Excel’den CSV olarak kaydet). Zorunlu sütunlar: <b>tarih, birim, konu, cozen, sure_dk</b>. İsteğe bağlı: vardiya, kritiklik, ogrenme_saati, talimat_var. <a href="/api/dokum/ornek.csv">Örnek dökümü indir</a></p>
+      <p class="kucuk">Rapor düzeyinde bir döküm yeter (Excel’den CSV olarak kaydet). Zorunlu sütunlar: <b>tarih, birim, konu, cozen</b> ve süre (<b>sure_dk</b> ya da <b>kapanis</b> tarihi). İsteğe bağlı: vardiya, kritiklik, ogrenme_saati, talimat_var. ServiceNow (opened_at, resolved_at, assignment_group, category, resolved_by) ve Jira (Created, Resolved, Assignee, Component/s) dışa aktarımları olduğu gibi okunur; en çok 6 MB. <a href="/api/dokum/ornek.csv">Örnek dökümü indir</a></p>
       <input type="file" id="df" accept=".csv,.txt,text/csv" aria-label="CSV dosyası seç">
       <label for="dt">ya da buraya yapıştır</label><textarea id="dt" style="min-height:4rem" placeholder="tarih;birim;konu;cozen;sure_dk&#10;2026-11-02 09:15;Bakım;Konveyör durması;Ali;35"></textarea>
       <p style="margin-top:.6rem"><button class="dugme" id="da">Analiz et</button> <button class="dugme ikincil" id="do">Örnek dökümle dene</button></p>
@@ -1795,12 +1796,14 @@ CIZ.ekibim = async () => {
     const r = await api("dokum/analiz", {csv});
     const y = r.yukleme;
     $("#ds").innerHTML = `
-      <div class="not">${y.satir.toLocaleString("tr-TR")} kayıt okundu${y.hatali ? `, ${y.hatali} satır atlandı` : ""} · ${y.yeni_konu} konu, ${y.yeni_kisi} kişi · analiz aralığı ${kac(r.pencere)}</div>
-      ${y.hatalar.length ? `<p class="kucuk">${y.hatalar.map(kac).join("<br>")}</p>` : ""}
-      <div class="izgara"><div class="olcu"><b style="color:var(--kirmizi)">${r.ozet.kirmizi}</b><span>Yüksek</span></div><div class="olcu"><b style="color:var(--sari)">${r.ozet.sari}</b><span>Orta</span></div><div class="olcu"><b style="color:var(--yesil)">${r.ozet.yesil}</b><span>Düşük</span></div></div>
+      <div class="not">${y.satir.toLocaleString("tr-TR")} kayıt okundu${y.hatali ? `, ${y.hatali.toLocaleString("tr-TR")} satır atlandı` : ""} · ${y.yeni_konu} konu, ${y.yeni_kisi} kişi · analiz aralığı ${kac(r.pencere)}</div>
+      ${Object.keys(y.atlanan || {}).length ? `<p class="kucuk">Atlanan satırlar: ${Object.entries(y.atlanan).map(([n, a]) => `${kac(n)} (${a.toLocaleString("tr-TR")})`).join(" · ")}</p>` : ""}
+      ${(y.notlar || []).map(n => `<p class="kucuk">${kac(n)}</p>`).join("")}
+      <div class="izgara"><div class="olcu"><b style="color:var(--kirmizi)">${r.ozet.kirmizi}</b><span>Yüksek</span></div><div class="olcu"><b style="color:var(--sari)">${r.ozet.sari}</b><span>Orta</span></div><div class="olcu"><b style="color:var(--yesil)">${r.ozet.yesil}</b><span>Düşük</span></div><div class="olcu"><b>${r.ozet.seyrek}</b><span>Az veri</span></div></div>
+      ${r.ozet.seyrek ? `<p class="kucuk">${r.ozet.seyrek} konu bu dönemde 5'ten az çözüldüğü için puana girmedi (çoğu bir gruba yanlışlıkla düşüp orada kapanan çağrılardır).</p>` : ""}
       ${riskListe(r.konular.slice(0, 12), false)}`;
   }
-  $("#df").onchange = async e => { const f = e.target.files[0]; if (!f) return; if (f.size > 2e6) { bildir("Dosya 2 MB’tan büyük."); return; } $("#dt").value = (await f.text()).slice(0, 2e6); };
+  $("#df").onchange = async e => { const f = e.target.files[0]; if (!f) return; if (f.size > 6e6) { bildir("Dosya 6 MB’tan büyük. Son 6 ayı ya da gereken sütunları (tarih, birim, konu, çözen, süre) dışa aktarın."); return; } $("#dt").value = (await f.text()).slice(0, 6e6); };
   $("#da").onclick = () => { const v = $("#dt").value.trim(); if (v.length < 10) { bildir("Önce bir döküm seç ya da yapıştır."); return; } analiz(v); };
   $("#do").onclick = async () => { const t = await (await fetch("/api/dokum/ornek.csv")).text(); $("#dt").value = t.replace(/^﻿/, ""); analiz($("#dt").value); };
 };

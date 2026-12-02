@@ -710,6 +710,28 @@ Bulunan ve düzeltilen üç takılma:
 Ders: 13 ekranın hepsi "hata yok, CSP yok" testinden geçmişti; bu üç sorunu teknik test değil,
 görev odaklı bakış buldu.
 
+### Gerçek veriyle kıyas (2 Aralık 2026)
+
+Emanet ilk kez başkasının gerçek verisiyle çalıştırıldı: UCI 498 ServiceNow olay kaydı (24.905 çözülmüş olay). Ayrıntı,
+önce/sonra sayıları ve testler: [KIYAS.md](KIYAS.md). Kısaca:
+
+```
+Önce                                           Sonra
+ServiceNow dökümü → "Eksik sütun"              olduğu gibi okunur (ServiceNow, Jira, Türkçe adlar: sutunlar.py)
+Pencere son geç kayda kayar → 666/673 kırmızı  pencere en yoğun 90 güne oturur, dışarıda kalan sayı yazılır
+"?" bir kişi, 0 dk çözüm atlanır               "?" boş sayılır; 0 dk = 1 dk; birimsiz satıra çözenin birimi
+434 küçük konu asıl kırmızıları gömer          5'ten az çözümlü konu "Az veri" (kritiklik 3 hariç)
+Eşit puanda 6 çağrılı konu önde                eşitlikte çok çağrılı önde; "90 günde N çözüm" yazılı
+```
+
+Sonuçta puanlanan 286 konunun hepsinde pay, yetkin sayısı ve puan, Emanet'in kodunu kullanmayan ayrı bir hesapla aynı
+(`tests/test_kiyas_gercek.py`).
+
+**Bu yapı neden önemli?** Bir risk ekranının değeri, ilk açıldığında kırmızının *az ve doğru* olmasındadır. %99'u
+kırmızı bir ekran "her şey riskli" der, yani hiçbir şey söylemez; yönetici bir hafta sonra açmayı bırakır. Seyrek konu
+kuralı bunun için var. Ama kural körlemesine uygulansa "yılda iki kez gelen ama depoyu durduran iş" de gizlenirdi;
+bu yüzden kritiklik 3 olan konu kuralın dışında.
+
 ## 9. Mülakat soruları
 
 1. **Neden büyük dil modeli değil de klasik makine öğrenmesi?** Veri azken daha iyi ya da eşit, açıklanabilir, saniyede eğitilir, şirket verisi dışarı çıkmaz.
@@ -724,6 +746,11 @@ görev odaklı bakış buldu.
    oturum. Açgözlü yerleştirme en kısa takvimi garanti etmez ama "en tehlikeli iş önce" kuralını korur ve
    sonucu bir amirin kafasında yeniden yapabileceği kadar basittir. Takvimin uzunluğunu genelde tek kişi
    belirler (darboğaz); ekran onu adıyla gösterir: "Süreyi Kemal belirliyor".
+
+8. **Risk hesabının doğru olduğunu nasıl gösterdin?** Başkasının gerçek verisiyle (UCI 498, ServiceNow, 24.905 olay)
+   ve Emanet'in kodunu kullanmayan ayrı bir hesapla: 286 konunun hepsinde aynı sonuç. İlk denemede ekranın %99'u
+   kırmızıydı: analiz penceresi son geç kayda kayıyordu. Kendi üreticimizin verisinde tarih hep yoğun olduğu için hiçbir
+   test bunu yakalamamıştı (docs/KIYAS.md).
 
 Daha fazlası: HAKIMIYET.md, 1–44. sorular (39–44: eğitim içeriği, devir, çağrı formu).
 
@@ -806,3 +833,4 @@ satırının nasıl değiştiğine bak. Değeri geri al.
 | 26 Kasım 2026 | Kullanıcı gözüyle dördüncü tur: Ölçüler özet cümlesi ve açılır bölümler (5808 → 3781 px), eğitim takviminde sonraki haftalar kapalı (12 636 → 6455 px), kuyruk sırası öncelik + en eski, Risk ilk ekranında eylem, Çağrılar alt menüsü satır kırar; dal koruması durumu belgelendi |
 | 26 Kasım 2026 | Dış göz turu: metinden cevap önerisi (donma → WMS düzeldi), Bugün listesi kısaldı, risk etiketi, Ölçüler kişi listesi, Nasıl çalışır güncel, iki erişilebilirlik düzeltmesi; 150 test |
 | 26 Kasım 2026 | Altıncı tur: kişi hız farkı (VERI_SURUMU 9), belirtiye göre kendin dene, ayrılık tek akış, kütüphane ekip süzgeci, açılışta model ısıtma; ilk PR akışı; 153 test |
+| 2 Aralık 2026 | Gerçek veriyle kıyas (UCI 498 ServiceNow): ServiceNow/Jira dökümü olduğu gibi okunur, en yoğun pencere, seyrek konu "Az veri", eşitlikte hacim, vardiya uyarısı yalnız çalışılan vardiyada; tek sütun kuralı `sutunlar.py`; 6 MB döküm; bağımsız hesapla 286 konu aynı (docs/KIYAS.md) |

@@ -6,7 +6,7 @@ __pycache__/
 .env.*
 !.env.example
 # Veri: demo veritabanı, ziyaretçi kopyaları, yerel kurulum ve takma ad eşleşmesi (kişisel veri depoya girmez)
-veri/
+/veri/
 *.db
 *.db-journal
 *_takma_adlar.csv
