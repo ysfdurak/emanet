@@ -732,6 +732,26 @@ kırmızı bir ekran "her şey riskli" der, yani hiçbir şey söylemez; yöneti
 kuralı bunun için var. Ama kural körlemesine uygulansa "yılda iki kez gelen ama depoyu durduran iş" de gizlenirdi;
 bu yüzden kritiklik 3 olan konu kuralın dışında.
 
+## 8c. Kuruma hazır paket ve yük testi (Aralık 2026)
+
+Ortak parçalar `ysfdurak.com/sablonlar/kurum-paketi`'den. Emanet'e: yedek aracı (`python -m emanet.yedek`, VACUUM INTO),
+1.0.0 → 1.1.0 sürüm geçişi testi (`tests/test_surum_gecisi.py`), `/healthz` sürüm + çalışma süresi. Excel'e aktarma zaten vardı
+(şablonun kuralı Emanet'in `_csv_hucre`'siyle aynı: sayı metni önek almaz). OIDC yok: tek kişinin analiz aracı.
+
+**Yük testi** (rol senaryosu `tests/yuk/senaryo.py`: çağrı açan menüden girer, sorunu yazar, ML önerisini bekler, konuyu seçer,
+soruları cevaplar, çağrıyı açar): 100 etkin kullanıcıda p95 53 ms, 200'de 517 ms, 500'de 4,1 sn; hata yok, bellek en çok 613/768 MB.
+Darboğaz tek uvicorn süreci (bir çekirdek). Tek istek hızlı (öneri 38 ms, çağrı açma 14-23 ms); 500 kişinin bu hızla çağrı açması
+2,5 dakikada 3.700 çağrı demek, gerçek depoda günde birkaç yüz. Bu yüzden "500'de yavaş" bir hata değil, kapasite bilgisi;
+kurum belgesinde (deploy/KURULUM.md) `workers=2` önerisiyle yazıldı.
+
+**Bulunan hata:** ziyaretçi kopyası bağlantı sınırı (40) aşılınca en eski bağlantı *hemen* kapatılıyordu; FastAPI eşzamanlı
+uçları iş parçacığı havuzunda çalıştığı için o kopyayı kullanan istek kapanmış bağlantıya düşebiliyordu (Kalkan ve Zimmet'teki
+hatanın Python karşılığı). `Ziyaretciler.baglanti()` artık sayar, ara katman yanıt bitince `birak()` çağırır; kullanımdaki kopya
+kapatılmaz ve silinmez (`tests/test_api.py::test_ziyaretci_baglantisi_kullanimdayken_kapanmaz`).
+
+**Mülakatta sorulabilir:** Python'da tek süreç neden 200 kullanıcıda yavaşlar, ne yaparsınız? (GIL, CPU'ya bağlı model;
+`workers=N` + süreç başına model önbelleği belleği → `mem_limit` artar; ya da öneriyi önbelleğe almak)
+
 ## 9. Mülakat soruları
 
 1. **Neden büyük dil modeli değil de klasik makine öğrenmesi?** Veri azken daha iyi ya da eşit, açıklanabilir, saniyede eğitilir, şirket verisi dışarı çıkmaz.
@@ -834,3 +854,4 @@ satırının nasıl değiştiğine bak. Değeri geri al.
 | 26 Kasım 2026 | Dış göz turu: metinden cevap önerisi (donma → WMS düzeldi), Bugün listesi kısaldı, risk etiketi, Ölçüler kişi listesi, Nasıl çalışır güncel, iki erişilebilirlik düzeltmesi; 150 test |
 | 26 Kasım 2026 | Altıncı tur: kişi hız farkı (VERI_SURUMU 9), belirtiye göre kendin dene, ayrılık tek akış, kütüphane ekip süzgeci, açılışta model ısıtma; ilk PR akışı; 153 test |
 | 2 Aralık 2026 | Gerçek veriyle kıyas (UCI 498 ServiceNow): ServiceNow/Jira dökümü olduğu gibi okunur, en yoğun pencere, seyrek konu "Az veri", eşitlikte hacim, vardiya uyarısı yalnız çalışılan vardiyada; tek sütun kuralı `sutunlar.py`; 6 MB döküm; bağımsız hesapla 286 konu aynı (docs/KIYAS.md) |
+| 2 Aralık 2026 | 1.1.0 · Kuruma hazır paket: yedek aracı, sürüm geçişi testi, /healthz sürüm; yük testi (100/200/500) ve ziyaretçi bağlantısı hatası (§8c) |
