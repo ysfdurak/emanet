@@ -12,3 +12,5 @@ __pycache__/
 *_takma_adlar.csv
 *_rapor.md
 tmp/
+# Sürüm geçişi testinin fikstürleri (canlıdaki sürümün ürettiği veritabanı) depoda durur
+!tests/veri/surum-*.db
