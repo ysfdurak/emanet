@@ -1311,9 +1311,13 @@ def saglik():
     return {"durum": "iyi", "surum": __version__}
 
 
+_BASLANGIC = time.monotonic()
+
+
 @api.get("/healthz")
 def healthz():
-    return {"ok": True}
+    # İzleme (Uptime Kuma vb.): sürüm ve çalışma süresi; süre küçülürse sunucu yeniden başlamıştır.
+    return {"ok": True, "surum": __version__, "calisma_sn": round(time.monotonic() - _BASLANGIC)}
 
 
 @api.get("/")
