@@ -11,3 +11,4 @@ __pycache__/
 *.db-journal
 *_takma_adlar.csv
 *_rapor.md
+tmp/

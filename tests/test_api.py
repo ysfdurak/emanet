@@ -224,3 +224,38 @@ def test_iki_asamali_cagri_formu(c):
     assert r["aciliyet"] == 1 and r["yer"] == "C koridoru"          # öncelik hesaplanır, gönderilen aciliyet yok sayılır
     assert any(b["id"] == r["id"] for b in c.get(f"/api/cagri/form/{kid}?yer=C koridoru").json()["benzer"])
     assert c.post("/api/cagri", json={"metin": m, "kategori_id": kid, "etki": "uydurma"}).status_code == 422
+
+
+def test_ziyaretci_baglantisi_kullanimdayken_kapanmaz(tmp_path):
+    """Yük testi (Aralık 2026): fazla bağlantı kapatılırken o kopyayı kullanan isteğin bağlantısı kapanıyordu."""
+    from emanet.api import Ziyaretciler
+    z = Ziyaretciler(tmp_path)
+    z.ACIK_BAGLANTI = 3
+    kimlikler = [f"{i:032x}" for i in range(6)]
+    for k in kimlikler:
+        assert z.olustur(k, "ip-" + k)
+    tutulan = z.baglanti(kimlikler[0])           # istek kopyayı aldı, iş parçacığında çalışıyor
+    for k in kimlikler[1:]:                     # bu sırada başka ziyaretçiler geldi ve gitti
+        z.baglanti(k)
+        z.birak(k)
+    tutulan.execute("SELECT 1")                 # kapanmadı
+    assert kimlikler[0] in z.baglantilar and len(z.baglantilar) <= 3
+    assert z.sil(kimlikler[0]) is False and (tmp_path / f"{kimlikler[0]}.db").exists()   # kullanımdayken silinmez
+    z.birak(kimlikler[0])
+    assert z.sil(kimlikler[0]) is True and not (tmp_path / f"{kimlikler[0]}.db").exists()
+
+
+def test_yuk_testi_anahtari(monkeypatch):
+    import emanet.api as a
+    monkeypatch.setattr(a, "OKUMA_SINIRI", 5)
+    monkeypatch.setattr(a, "_YUK_OZETI", a._ozet("y" * 40))
+    a._pencere.clear()
+    istemci = TestClient(app)
+    assert all(istemci.get("/api/ozet", headers={"x-yuk-testi": "y" * 40}).status_code == 200 for _ in range(8))
+    durumlar = [istemci.get("/api/ozet", headers={"x-yuk-testi": "z" * 40}).status_code for _ in range(8)]
+    assert 429 in durumlar                                   # yanlış anahtar sınıra girer
+    monkeypatch.setattr(a, "_YUK_OZETI", None)
+    a._pencere.clear()
+    durumlar = [istemci.get("/api/ozet", headers={"x-yuk-testi": "y" * 40}).status_code for _ in range(8)]
+    assert 429 in durumlar                                   # anahtar tanımlı değilken başlık etkisiz
+    a._pencere.clear()
