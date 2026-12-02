@@ -96,6 +96,9 @@ class Ziyaretciler:
     def __init__(self, dizin: Path):
         self.dizin = dizin
         self.baglantilar: OrderedDict = OrderedDict()
+        # Kullanımdaki bağlantı kapatılmaz (yük testi, Aralık 2026): fazla bağlantı kapatılırken o kopyayı az önce almış,
+        # iş parçacığında çalışan isteğin bağlantısı kapanıyordu. baglanti() sayar, birak() bırakır; fazlası boştakilerden kapanır.
+        self.kullanan: dict[str, int] = defaultdict(int)
         self.ip_sayac: dict[str, int] = defaultdict(int)
         self.ip_gun = date.today()
 
@@ -106,14 +109,27 @@ class Ziyaretciler:
         return self._yol(zid).exists()
 
     def baglanti(self, zid: str):
+        """Kopyanın bağlantısı; birak(zid) çağrılana kadar kullanımda sayılır."""
         if zid in self.baglantilar:
             self.baglantilar.move_to_end(zid)
-            return self.baglantilar[zid]
-        c = baglan(self._yol(zid))
-        self.baglantilar[zid] = c
-        while len(self.baglantilar) > self.ACIK_BAGLANTI:
-            self.baglantilar.popitem(last=False)[1].close()
-        return c
+        else:
+            self.baglantilar[zid] = baglan(self._yol(zid))
+        self.kullanan[zid] += 1
+        self._fazlayi_kapat()
+        return self.baglantilar[zid]
+
+    def birak(self, zid: str) -> None:
+        if self.kullanan.get(zid, 0) > 1:
+            self.kullanan[zid] -= 1
+        else:
+            self.kullanan.pop(zid, None)
+        self._fazlayi_kapat()
+
+    def _fazlayi_kapat(self) -> None:
+        for zid in [z for z in self.baglantilar if not self.kullanan.get(z)]:  # en eskiden yeniye
+            if len(self.baglantilar) <= self.ACIK_BAGLANTI:
+                break
+            self.baglantilar.pop(zid).close()
 
     def olustur(self, zid: str, ip: str) -> bool:
         if date.today() != self.ip_gun:
@@ -129,11 +145,15 @@ class Ziyaretciler:
         hedef.close()
         return True
 
-    def sil(self, zid: str) -> None:
+    def sil(self, zid: str) -> bool:
+        """Kopyayı siler; kullanımdaysa dokunmaz (False)."""
+        if self.kullanan.get(zid):
+            return False
         c = self.baglantilar.pop(zid, None)
         if c:
             c.close()
         self._yol(zid).unlink(missing_ok=True)
+        return True
 
     def _budama(self) -> None:
         dosyalar = sorted(self.dizin.glob("*.db"), key=lambda p: p.stat().st_mtime)
@@ -147,7 +167,8 @@ class Ziyaretciler:
             self.sil(zid)
         if self.dizin.exists():
             for p in self.dizin.glob("*.db"):
-                p.unlink(missing_ok=True)
+                if not self.kullanan.get(p.stem):  # süren isteğin kopyası bir sonraki temizlikte gider
+                    p.unlink(missing_ok=True)
 
 
 ziyaretciler = Ziyaretciler(DB_YOLU.parent / "ziyaretci")
@@ -230,6 +251,20 @@ def _ozet(v: str) -> bytes:
 
 _MCP_OZETLERI = [_ozet(a) for a in MCP_ANAHTARLARI]
 
+# Geçici yük testi anahtarı (EMANET_YUK_TESTI_ANAHTARI): yalnız tanımlıyken ve X-Yuk-Testi başlığı tutuyorsa istek hız ve
+# günlük kopya sınırlarına girmez (tek IP'den çok kullanıcıyı taklit eden test korumayı değil kapasiteyi ölçsün). Test bitince silinmeli.
+_yuk_anahtari = os.environ.get("EMANET_YUK_TESTI_ANAHTARI", "").strip()
+if _yuk_anahtari and not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", _yuk_anahtari):
+    raise SystemExit("EMANET_YUK_TESTI_ANAHTARI: en az 32 harf/rakam/tire olmalı (üretmek için: openssl rand -hex 32).")
+_YUK_OZETI = _ozet(_yuk_anahtari) if _yuk_anahtari else None
+if _YUK_OZETI:
+    log.warning("UYARI: yük testi anahtarı AÇIK (test bitince .env'den EMANET_YUK_TESTI_ANAHTARI satırını sil)")
+
+
+def _yuk_testi_mi(basliklar: dict) -> bool:
+    v = basliklar.get("x-yuk-testi", "")
+    return _YUK_OZETI is not None and bool(v) and hmac.compare_digest(_ozet(v), _YUK_OZETI)
+
 
 def _mcp_yetkili(basliklar: dict, yol: str) -> bool:
     yetki = basliklar.get("authorization", "")
@@ -269,6 +304,8 @@ async def app(scope, receive, send):
 
     ek_baslik: list = []
     token = None
+    kullanilan = None  # bu isteğin tuttuğu ziyaretçi kopyası (yanıt bitince bırakılır)
+    yuk = _yuk_testi_mi(basliklar)
     if yol == "/mcp" or yol.startswith("/mcp/"):
         if _sinir_asildi("mcp", ip, MCP_SINIRI):
             return await _yanit(send, 429, "Çok hızlı istek. Bir dakika sonra yeniden deneyin.", [(b"retry-after", b"60")])
@@ -279,7 +316,7 @@ async def app(scope, receive, send):
         scope = {**scope, "path": "/mcp", "raw_path": b"/mcp"}
     elif yol.startswith("/api/"):
         gunluk_kontrol()
-        if _sinir_asildi("okuma", ip, OKUMA_SINIRI):
+        if not yuk and _sinir_asildi("okuma", ip, OKUMA_SINIRI):
             return await _yanit(send, 429, "Çok fazla istek. Bir dakika sonra yeniden deneyin.", [(b"retry-after", b"60")])
         if yontem == "POST":
             # CSRF: tarayıcıdan gelen yazma isteği yalnız bu sitenin sayfasından
@@ -288,7 +325,7 @@ async def app(scope, receive, send):
                 return await _yanit(send, 403, "Bu istek başka bir siteden geldi.")
             if not kaynak and basliklar.get("sec-fetch-site") == "cross-site":
                 return await _yanit(send, 403, "Bu istek başka bir siteden geldi.")
-            if _sinir_asildi("yazma", ip, YAZMA_SINIRI):
+            if not yuk and _sinir_asildi("yazma", ip, YAZMA_SINIRI):
                 return await _yanit(send, 429, "Çok fazla istek. Bir dakika sonra yeniden deneyin.", [(b"retry-after", b"60")])
         # Ziyaretçi demosu: yazma isteği ziyaretçinin kendi kopyasına gider
         if ZIYARETCI_ACIK and not yerel_mi():
@@ -301,11 +338,14 @@ async def app(scope, receive, send):
                     return await _yanit(send, 200, "Kendi demo alanın başlangıç hâline döndü.")
                 if zid and ziyaretciler.var(zid):
                     token = _etkin.set(ziyaretciler.baglanti(zid))
+                    kullanilan = zid
                 elif yazma:
                     zid = zid or secrets.token_hex(16)
-                    if not ziyaretciler.olustur(zid, ip):
+                    # Yük testinde her kopya ayrı sayılır (IP başına günlük sınır ölçümü bozmasın); toplam sınır yine geçerli.
+                    if not ziyaretciler.olustur(zid, f"yuk:{zid}" if yuk else ip):
                         return await _yanit(send, 429, "Bugün bu adresten çok sayıda demo alanı açıldı. Yarın yeniden deneyin.")
                     token = _etkin.set(ziyaretciler.baglanti(zid))
+                    kullanilan = zid
                     ek_baslik.append((b"set-cookie", (f"emanet_z={zid}; Path=/; Max-Age={Ziyaretciler.OMUR_SN}; HttpOnly; "
                                                       f"SameSite=Lax{'; Secure' if GUVENLI_CEREZ else ''}").encode()))
 
@@ -328,6 +368,9 @@ async def app(scope, receive, send):
     finally:
         if token is not None:
             _etkin.reset(token)
+        if kullanilan is not None:
+            with KILIT:
+                ziyaretciler.birak(kullanilan)
 
 
 # ------------------------------------------------------------------ modeller
@@ -1268,9 +1311,13 @@ def saglik():
     return {"durum": "iyi", "surum": __version__}
 
 
+_BASLANGIC = time.monotonic()
+
+
 @api.get("/healthz")
 def healthz():
-    return {"ok": True}
+    # İzleme (Uptime Kuma vb.): sürüm ve çalışma süresi; süre küçülürse sunucu yeniden başlamıştır.
+    return {"ok": True, "surum": __version__, "calisma_sn": round(time.monotonic() - _BASLANGIC)}
 
 
 @api.get("/")

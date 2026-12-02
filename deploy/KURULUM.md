@@ -39,3 +39,46 @@ yeniden yükler. Tekrar çalıştırmak güvenlidir (güncelleme de budur).
 - Bellek sınırı 768 MB: scikit-learn ve en çok 6 eğitilmiş model.
 - Tek başına (ortak altyapı olmadan) kurulum: kök klasördeki `docker-compose.yml`, önüne kendi ters
   vekilini koyarak.
+
+## Kuruma hazır paket (Aralık 2026)
+
+Ortak parçalar `ysfdurak.com/sablonlar/kurum-paketi`'nden; nasıl çalıştıkları oradaki README'de. Emanet'e özgü olanlar:
+
+**Excel'e aktarma** önceden vardı (risk haritası, eğitim takvimi; `_csv_hucre` formül önlemli, şablonun kuralı bununla aynı).
+
+**Kurum girişi (OIDC)** yok: Emanet tek kişinin (süreç/BT yöneticisi) kendi verisiyle çalıştırdığı analiz aracıdır, çok
+kullanıcılı oturumu yoktur. Çağrı açma ekranı kurumda açılacaksa önce bir giriş katmanı (ters vekilde OIDC, ör. oauth2-proxy) konur.
+
+**Yedek ve geri yükleme** (yerel veriyle kullanılıyorsa; demo verisi her gece yeniden üretilir):
+
+```bash
+docker exec emanet python -m emanet.yedek al /veri/yedek        # çalışırken; en yeni 14 yedek kalır
+docker exec emanet python -m emanet.yedek dogrula /veri/yedek/<dosya>
+cd deploy && docker compose -f docker-compose.ortak.yml stop emanet
+docker compose -f docker-compose.ortak.yml run --rm emanet python -m emanet.yedek geri-yukle /veri/yedek/<dosya>
+docker compose -f docker-compose.ortak.yml start emanet
+```
+
+**Sürüm yükseltme:** `tests/test_surum_gecisi.py` canlıdaki 1.0.0'ın kendi koduyla ürettiği veritabanını açar; satır kaybı ve
+yedek → geri yükleme döngüsü her commit'te denetlenir.
+
+**İzleme:** `/healthz` → `{"ok":true,"surum":"1.1.0","calisma_sn":…}`.
+
+**Kapasite (yük testi, Aralık 2026)**, tek uvicorn süreci, 768 MB sınır, rol senaryosu `tests/yuk/senaryo.py`
+(çağrı açan 6 : çözen 2 : yönetici 1; çağrı açan her 5-10 saniyede bir çağrı açar):
+
+| Eşzamanlı etkin kullanıcı | p50 | p95 | p99 | Hata | En çok bellek |
+|---|---|---|---|---|---|
+| 100 | 12 ms | 53 ms | 101 ms | 0 | 410 MB |
+| 200 | 93 ms | 517 ms | 1,0 sn | 0 | 422 MB |
+| 500 | 2,3 sn | 4,1 sn | 7,0 sn | 0 | 613 MB |
+
+Darboğaz tek çekirdek (Python): istek tek başına hızlı (öneri 38 ms, çağrı açma 14-23 ms), 200'ün üstünde sıra oluşur.
+500 kişinin aynı anda bu hızla çağrı açması 2,5 dakikada 3.700 çağrı demek; gerçek bir depoda günde birkaç yüz çağrı açılır.
+200+ eşzamanlı etkin kullanıcı beklenen kurumda: `workers=2` ve `mem_limit: 1g` (model önbelleği süreç başına).
+
+Yük testi bir hata da buldu: ziyaretçi kopyası bağlantı sınırı (40) aşılınca, iş parçacığında o kopyayı kullanan isteğin
+bağlantısı kapanabiliyordu. Artık sayaçla tutulur; kullanımdaki kopya kapatılmaz ve silinmez (`tests/test_api.py`).
+
+Çalıştırma (yerelde): `EMANET_YUK_TESTI_ANAHTARI=$(openssl rand -hex 32) EMANET_GUVENLI_CEREZ=0 PORT=8097 python -m emanet`,
+sonra kurum paketi README → "Yük testi" komutları (`--adres http://127.0.0.1:8097/`).
