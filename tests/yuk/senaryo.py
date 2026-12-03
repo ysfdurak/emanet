@@ -84,8 +84,14 @@ def egitim(sayfa):
     menu(sayfa, "egitim")
 
 
+# Sahadaki oran (Aralık 2026, alan uzmanı gözüyle): depo çalışanı vardiyada bir-iki çağrı açar, arada açtığının durumuna
+# bakar; eski senaryoda her 3-12 sn'de bir çağrı açılıyordu (1000 kişide dakikada binlerce çağrı, gerçek bir depoda
+# günde birkaç yüz). Çözen masadadır, sık bakar; yönetici günde birkaç kez.
 ADIMLAR = {
-    "acan": [("cagri_ac", cagri_ac), ("cagri_ac", cagri_ac), ("bugun", bugun)],
+    "acan": [("cagri_ac", cagri_ac), ("bugun", bugun), ("bugun", bugun), ("bugun", bugun)],
     "cozen": [("kuyruk", kuyruk), ("cozum_notlari", cozum_notlari), ("olculer", olculer)],
     "yonetici": [("risk", risk), ("biri_yoksa", biri_yoksa), ("egitim", egitim), ("bugun", bugun)],
 }
+
+
+DUSUNME = {"acan": (30, 90), "cozen": (5, 20), "yonetici": (20, 60)}
