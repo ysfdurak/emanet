@@ -284,6 +284,7 @@ def _egit(con: sqlite3.Connection, anahtar) -> Model:
 ESZAMANLI_EGITIM = 2
 EN_COK_BEKLEYEN = 6
 _egitim_sinir = threading.BoundedSemaphore(ESZAMANLI_EGITIM)
+_ilk_egitim = threading.Lock()   # açılışta aynı anda gelen istekler ilk modeli bir kez eğitsin (her biri ayrı değil)
 _bekleyen: "OrderedDict[str, object]" = OrderedDict()   # veritabanı dosyası → istenen parmak izi
 _isci: threading.Thread | None = None
 
@@ -342,11 +343,17 @@ def model(con: sqlite3.Connection, zorla: bool = False) -> Model:
             _ob.modeller.move_to_end(anahtar)
             return _ob.modeller[anahtar][0]
         son = None if zorla or not _ob.modeller else next(reversed(_ob.modeller.values()))[0]
-    if son is None or zorla or _egitim_sinir.acquire(blocking=False):
+    if son is None and not zorla:
+        with _ilk_egitim:
+            with _ob.kilit:
+                if anahtar in _ob.modeller:
+                    return _ob.modeller[anahtar][0]
+            return _egit(con, anahtar)
+    if zorla or _egitim_sinir.acquire(blocking=False):
         try:
             return _egit(con, anahtar)
         finally:
-            if son is not None and not zorla:
+            if not zorla:
                 _egitim_sinir.release()
     if _arkada_egit(con, anahtar):
         return son
