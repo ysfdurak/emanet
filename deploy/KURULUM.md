@@ -82,3 +82,15 @@ bağlantısı kapanabiliyordu. Artık sayaçla tutulur; kullanımdaki kopya kapa
 
 Çalıştırma (yerelde): `EMANET_YUK_TESTI_ANAHTARI=$(openssl rand -hex 32) EMANET_GUVENLI_CEREZ=0 PORT=8097 python -m emanet`,
 sonra kurum paketi README → "Yük testi" komutları (`--adres http://127.0.0.1:8097/`).
+
+## Yapay zekâ bağlantısı (MCP) ve dışarıya giden veri
+
+MCP için ayrı bir "MCP'siz sürüm" yoktur: tek paket, bağlantı bir ayarla açılır. Kurum kurulumunda varsayılan **kapalıdır**;
+açma kararı kurumun BT'sinindir (yapay zekâ kullanım politikasına bakın).
+
+| Durum | Nasıl | Dışarıya ne gider |
+|---|---|---|
+| Kapalı (varsayılan) | Ayar yazılmaz | Hiçbir şey. `/mcp` 404 döner; yapay zekâ aracı sunucuya bağlanamaz. |
+| Açık | `EMANET_MCP=1` ve `EMANET_MCP_ANAHTARLARI` (en az 24 karakter) | Yalnız kurumun bağladığı yapay zekâ istemcisi (ör. Claude) bir araç çağırdığında, o aracın döndürdüğü kayıtlar o istemciye gider. Sunucu kendiliğinden hiçbir yere veri göndermez. Araç listesi: README → MCP. |
+
+Kapalı kipin testi CI'da koşar (`/mcp` → 404). Portföy demosu (ysfdurak.com) bağlantıyı açık çalıştırır.

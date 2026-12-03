@@ -8,6 +8,8 @@ services:
     build: ..
     container_name: emanet
     env_file: ../.env
+    environment:
+      EMANET_MCP: "1"          # portföy demosunda Claude bağlantısı açık; kurum kurulumunda varsayılan kapalı
     restart: unless-stopped
     read_only: true
     tmpfs:

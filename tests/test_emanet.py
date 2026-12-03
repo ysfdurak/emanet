@@ -212,3 +212,28 @@ def test_gh033_risk_ve_model_ciktisi_veri_kaynagi_ve_insan_onayi_tasir():
     assert "onay" in r["veri"]["insan_onayi"]
     m = mcp_sunucu.model_basarimi()
     assert m["veri"] == r["veri"]
+
+
+def test_yogunlukta_eski_modelle_yanitlar_yenisini_arkada_egitir(tmp_path):
+    """Yük testi (Aralık 2026): eğitim sınırı doluyken istek beklemez; son model döner, yenisi arkada eğitilir."""
+    import time as _t
+    from emanet import ogrenme
+    c = baglan(tmp_path / "y.db"); veri_uret.uret(c, BUGUN)
+    eski = ogrenme.model(c)
+    for _ in range(ogrenme.ESZAMANLI_EGITIM):
+        ogrenme._egitim_sinir.acquire()
+    try:
+        cg = usta.cagri_ac(c, "Yazıcı etiket basmıyor, ribon takılı", kategori_id=kid(c, "EL_TERMINALI"), vardiya="gunduz", simdi=GUNDUZ)
+        usta.cagri_kapat(c, cg["id"], sure_dk=5, cozum_notu="Ribon değiştirildi")
+        t0 = _t.perf_counter()
+        assert ogrenme.model(c) is eski
+        assert _t.perf_counter() - t0 < 0.5
+        assert ogrenme.bilgi(c).get("guncelleniyor") is True
+    finally:
+        for _ in range(ogrenme.ESZAMANLI_EGITIM):
+            ogrenme._egitim_sinir.release()
+    for _ in range(100):
+        if ogrenme._veri_anahtari(c) in ogrenme._ob.modeller:
+            break
+        _t.sleep(0.1)
+    assert ogrenme.model(c) is not eski

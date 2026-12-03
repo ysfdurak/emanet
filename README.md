@@ -146,7 +146,8 @@ docs/             PROJE.md (yaşayan doküman), HAKIMIYET.md (derin anlatım + s
 
 Sunucu çalışırken MCP adresi `/mcp` olur (Streamable HTTP) ve anahtar ister: Claude'da özel
 bağlayıcı adresi `https://<alan>/mcp`, anahtar istek başlığında `Authorization: Bearer <anahtar>` (önerilen; `…/mcp/<anahtar>` da çalışır ama anahtar adreste görünür). Anahtarlar
-`.env` içinde `EMANET_MCP_ANAHTARLARI` (virgülle, her biri en az 24 karakter; `openssl rand -hex 32`).
+`.env` içinde `EMANET_MCP=1` ve `EMANET_MCP_ANAHTARLARI` (virgülle, her biri en az 24 karakter; `openssl rand -hex 32`).
+MCP varsayılan **kapalı**: kurum kurulumunda yapay zekâ bağlantısı yalnız kurum açarsa çalışır (portföy demosunda `deploy/docker-compose.ortak.yml` açar).
 MCP ortak demo verisiyle çalışır, ziyaretçi kopyalarını görmez. 28 araç:
 
 | Araç | Ne yapar |

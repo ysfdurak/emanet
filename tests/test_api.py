@@ -4,6 +4,7 @@ import tempfile
 
 os.environ["EMANET_DB"] = os.path.join(tempfile.mkdtemp(), "api.db")
 os.environ["EMANET_GUVENLI_CEREZ"] = "0"          # TestClient http kullanır; Secure çerez geri gönderilmez
+os.environ["EMANET_MCP"] = "1"
 os.environ["EMANET_MCP_ANAHTARLARI"] = "test-anahtari-0123456789abcdef"
 MCP_ANAHTAR = os.environ["EMANET_MCP_ANAHTARLARI"]
 import pytest  # noqa: E402
@@ -259,3 +260,23 @@ def test_yuk_testi_anahtari(monkeypatch):
     durumlar = [istemci.get("/api/ozet", headers={"x-yuk-testi": "y" * 40}).status_code for _ in range(8)]
     assert 429 in durumlar                                   # anahtar tanımlı değilken başlık etkisiz
     a._pencere.clear()
+
+
+def test_mcp_varsayilan_kapali():
+    """Kurum kurulumu: EMANET_MCP yazılmamışsa anahtar olsa bile /mcp açılmaz (yapay zekâ bağlantısını kurum açar)."""
+    import subprocess
+    import sys
+    env = {k: v for k, v in os.environ.items() if k != "EMANET_MCP"}
+    env["EMANET_DB"] = os.path.join(tempfile.mkdtemp(), "kapali.db")
+    kod = "from emanet import api; print(api.MCP_ACIK, api.mcp_app is None)"
+    cikti = subprocess.run([sys.executable, "-c", kod], env=env, capture_output=True, text=True, check=True).stdout.split()
+    assert cikti == ["False", "True"]
+
+
+def test_ozet_onbellegi_yazinca_yenilenir(c):
+    """Yük testi (Aralık 2026): özet veri değişmedikçe önbellekten; yazınca hemen yeniden hesaplanır."""
+    a = c.get("/api/ozet").json()
+    assert c.get("/api/ozet").json() == a
+    r = c.post("/api/cagri", json={"metin": "Yazıcı etiketleri boş çıkarıyor, ribon bitmiş", "vardiya": "gunduz"})
+    assert r.status_code in (200, 201), r.text
+    assert c.get("/api/ozet").json()["usta"] != a["usta"]

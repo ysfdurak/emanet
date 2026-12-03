@@ -42,7 +42,7 @@ MCP_SINIRI = 60                                                       # IP baş�
 GOVDE_SINIRI = 2_200_000                                              # bayt (genel sınır)
 DOKUM_GOVDE_SINIRI = 6_600_000                                        # bayt (yalnız döküm analizi: 6 MB CSV, ~60.000 satır)
 MCP_ANAHTARLARI = [a.strip() for a in os.environ.get("EMANET_MCP_ANAHTARLARI", "").split(",") if len(a.strip()) >= 24]
-MCP_ACIK = os.environ.get("EMANET_MCP", "1") == "1"
+MCP_ACIK = os.environ.get("EMANET_MCP", "0") == "1"   # varsayılan KAPALI: kurum kurulumu yapay zekâ bağlantısını kendisi açar
 ZIYARETCI_ACIK = os.environ.get("EMANET_ZIYARETCI", "1") == "1"
 GUVENLI_CEREZ = os.environ.get("EMANET_GUVENLI_CEREZ", "1") == "1"   # yalnız yerel http testinde 0
 
@@ -78,6 +78,42 @@ class _EtkinBaglanti:
 con = _EtkinBaglanti()
 
 
+# --- Okuma önbelleği (yük testi, Aralık 2026) ---------------------------------------------------------------------
+# Özet ve risk ekranları her istekte tüm risk haritasını yeniden hesaplıyordu (özet ~37 ms işlemci). Tüm uçlar tek
+# kilitte sıralandığı için 1000 ziyaretçide süreç doyuyordu. Veri değişmedikçe sonuç aynıdır: veritabanı dosyalarının
+# (ana + -wal) değişim zamanı ve boyutu, bağlantının kendi yazma sayacı ve günün tarihi aynıysa en çok ONBELLEK_SN
+# saniye önceki sonuç döner. Ziyaretçi kopyası yazınca anahtar değişir; kendi değişikliğini hemen görür.
+ONBELLEK_SN = 30
+_sonuclar: OrderedDict = OrderedDict()
+
+
+def _veri_imi() -> tuple:
+    ham = _etkin.get(ana_con)
+    yol = ham.execute("PRAGMA database_list").fetchone()[2] or ":memory:"
+    im = [yol, id(ham), ham.total_changes, date.today().isoformat()]
+    for ek in ("", "-wal"):
+        try:
+            st = os.stat(yol + ek)
+            im += [st.st_mtime_ns, st.st_size]
+        except OSError:
+            im += [0, 0]
+    return tuple(im)
+
+
+def _onbellekli(ad: str, hesapla, *arg):
+    anahtar = (ad, arg, _veri_imi())
+    simdi = time.monotonic()
+    kayit = _sonuclar.get(anahtar)
+    if kayit and simdi - kayit[0] < ONBELLEK_SN:
+        _sonuclar.move_to_end(anahtar)
+        return kayit[1]
+    sonuc = hesapla(*arg)
+    _sonuclar[anahtar] = (simdi, sonuc)
+    while len(_sonuclar) > 256:
+        _sonuclar.popitem(last=False)
+    return sonuc
+
+
 def yerel_mi() -> bool:
     """Kendi verisiyle kurulmuş (python -m emanet.yerel) veritabanı mı? O zaman demo verisi üretilmez."""
     return meta_al(ana_con, "mod") == "yerel"
@@ -88,7 +124,7 @@ class Ziyaretciler:
     (çerezle tanınır). Ziyaretçiler birbirinin çağrılarını, notlarını görmez. Okuma istekleri kopya yoksa
     ortak demoya gider (yalnız okunur). Kopyalar 24 saat yaşar, gece sıfırlamasında hepsi silinir;
     en çok EN_FAZLA kopya, IP başına günde GUNLUK_IP yeni kopya."""
-    EN_FAZLA = 300
+    EN_FAZLA = int(os.environ.get("EMANET_ZIYARETCI_EN_FAZLA", "300"))   # yük testinde 2000
     GUNLUK_IP = 20
     OMUR_SN = 24 * 3600
     ACIK_BAGLANTI = 40
@@ -310,7 +346,7 @@ async def app(scope, receive, send):
         if _sinir_asildi("mcp", ip, MCP_SINIRI):
             return await _yanit(send, 429, "Çok hızlı istek. Bir dakika sonra yeniden deneyin.", [(b"retry-after", b"60")])
         if mcp_app is None:
-            return await _yanit(send, 404, "MCP bu kurulumda kapalı (EMANET_MCP_ANAHTARLARI tanımlı değil).")
+            return await _yanit(send, 404, "MCP bu kurulumda kapalı (EMANET_MCP=1 ve EMANET_MCP_ANAHTARLARI gerekli).")
         if not _mcp_yetkili(basliklar, yol):
             return await _yanit(send, 401, "Geçerli bir MCP erişim anahtarı gerekli.")
         scope = {**scope, "path": "/mcp", "raw_path": b"/mcp"}
@@ -511,13 +547,17 @@ class PlanIstek(BaseModel):
 @api.get("/api/ozet")
 def ozet():
     with KILIT:
-        h = risk.risk_haritasi(con)
-        pot = otomasyon.potansiyel(con)
-        return dict(surum=__version__, veri_tarihi=meta_al(con, "uretim_tarihi"), usta=usta.olculer(con),
-                    otomasyon=dict(insansiz_oran=pot["insansiz_oran"], kazanc_saat_ay=pot["kazanc_saat_ay"],
-                                   recete=len(pot["satirlar"]), **otomasyon.ozet(con)),
-                    emanet=risk.ozet(h), en_riskli=[dict(ad=r["ad"], puan=r["puan"]) for r in h[:3]],
-                    dikkat=takip.dikkat(con))
+        return _onbellekli("ozet", _ozet_hesapla)
+
+
+def _ozet_hesapla():
+    h = risk.risk_haritasi(con)
+    pot = otomasyon.potansiyel(con)
+    return dict(surum=__version__, veri_tarihi=meta_al(con, "uretim_tarihi"), usta=usta.olculer(con),
+                otomasyon=dict(insansiz_oran=pot["insansiz_oran"], kazanc_saat_ay=pot["kazanc_saat_ay"],
+                               recete=len(pot["satirlar"]), **otomasyon.ozet(con)),
+                emanet=risk.ozet(h), en_riskli=[dict(ad=r["ad"], puan=r["puan"]) for r in h[:3]],
+                dikkat=takip.dikkat(con))
 
 
 @api.get("/api/tanimlar")
@@ -898,12 +938,16 @@ def isten_cikis(i: CikisIstek):
 @api.get("/api/risk")
 def risk_listesi():
     with KILIT:
-        h = risk.risk_haritasi(con)
-        return dict(ozet=risk.ozet(h), konular=h, matris=risk.matris(con), kaynaklar=risk.veri_tazeligi(con),
-                    veri=risk.veri_bilgisi(con),
-                    formul=dict(yogunlasma=risk.A_YOGUNLASMA, yedek=risk.A_YEDEK, kart=risk.A_KART,
-                                kritiklik=risk.KRITIKLIK_CARPANI, kirmizi=risk.KIRMIZI, sari=risk.SARI,
-                                pencere_gun=risk.PENCERE_GUN, yetkin_esigi=risk.YETKIN_ESIGI))
+        return _onbellekli("risk", _risk_hesapla)
+
+
+def _risk_hesapla():
+    h = risk.risk_haritasi(con)
+    return dict(ozet=risk.ozet(h), konular=h, matris=risk.matris(con), kaynaklar=risk.veri_tazeligi(con),
+                veri=risk.veri_bilgisi(con),
+                formul=dict(yogunlasma=risk.A_YOGUNLASMA, yedek=risk.A_YEDEK, kart=risk.A_KART,
+                            kritiklik=risk.KRITIKLIK_CARPANI, kirmizi=risk.KIRMIZI, sari=risk.SARI,
+                            pencere_gun=risk.PENCERE_GUN, yetkin_esigi=risk.YETKIN_ESIGI))
 
 
 _SAYI = re.compile(r"^-?[\d.]+(,\d+)?$")
@@ -1189,7 +1233,7 @@ def egitim_takvimi_csv(butce_saat: int = 60, yontem: str = "optimum", haftalik_s
 @api.get("/api/tek-kisiye-kalanlar")
 def tek_kisi(gun_sayisi: int = 7):
     with KILIT:
-        return risk.tek_kisiye_kalanlar(con, gun_sayisi)
+        return _onbellekli("tek_kisi", lambda g: risk.tek_kisiye_kalanlar(con, g), gun_sayisi)
 
 
 @api.get("/api/dokum/usta-ornek.csv")
