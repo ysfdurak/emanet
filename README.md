@@ -40,6 +40,10 @@ son kararı açık bir kural verir: uzmanın üzerinde 3+ açık çağrı varsa 
 %60'ından fazlasını tek başına çözüyorsa, çağrı konuyu bilen başka birine gider. Ölçümler ve dürüst
 sonuç (demo verisinde fark küçük) `docs/HAKIMIYET.md` 2b bölümünde.
 
+**Gerçek veriyle sınandı.** Bir BT şirketinin ServiceNow olay kaydı (UCI 498, 24.905 olay) sütun adları değiştirilmeden
+yüklenir; Jira dışa aktarımı da okunur. Puanlanan 286 konunun hepsinde sonuç, Emanet'in kodunu kullanmayan ayrı bir
+hesapla aynıdır. İlk denemede bulunan yedi sorun ve düzeltmeleri: [docs/KIYAS.md](docs/KIYAS.md).
+
 ## Çalıştırma
 
 ```bash
@@ -142,7 +146,8 @@ docs/             PROJE.md (yaşayan doküman), HAKIMIYET.md (derin anlatım + s
 
 Sunucu çalışırken MCP adresi `/mcp` olur (Streamable HTTP) ve anahtar ister: Claude'da özel
 bağlayıcı adresi `https://<alan>/mcp`, anahtar istek başlığında `Authorization: Bearer <anahtar>` (önerilen; `…/mcp/<anahtar>` da çalışır ama anahtar adreste görünür). Anahtarlar
-`.env` içinde `EMANET_MCP_ANAHTARLARI` (virgülle, her biri en az 24 karakter; `openssl rand -hex 32`).
+`.env` içinde `EMANET_MCP=1` ve `EMANET_MCP_ANAHTARLARI` (virgülle, her biri en az 24 karakter; `openssl rand -hex 32`).
+MCP varsayılan **kapalı**: kurum kurulumunda yapay zekâ bağlantısı yalnız kurum açarsa çalışır (portföy demosunda `deploy/docker-compose.ortak.yml` açar).
 MCP ortak demo verisiyle çalışır, ziyaretçi kopyalarını görmez. 28 araç:
 
 | Araç | Ne yapar |

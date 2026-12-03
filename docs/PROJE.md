@@ -618,6 +618,8 @@ Hiçbiri başka kişiye ya da şirket verisine bağlı değil.
 
 **Durum (25 Kasım 2026):** 2 ve 3 tamam; 1 ve 4 süreye bağlı (9 Aralık).
 
+**Durum (2 Aralık 2026, pilot çıkışı denetimi):** Ölçüt 3 yeniden yapıldı: Bugün, Çağrılar, Riskler, Eğitim ve Değişimler telefonda ve masaüstünde temiz tarayıcıyla gezildi; axe 8 görünümde 0 ihlal, yatay taşma ve konsol hatası yok. Ölçüt 2'nin gürültü testi CI'da her gönderimde geçiyor (154 test). Tek bulgu: eğitim takviminin kapalı özeti "haftada 2 sa" diyordu, 1. haftada ise "11 oturum, 11 saat" yazıyordu; sınır kişi başı olduğu hâlde toplam gibi okunuyordu. Özet artık "kişi başı haftada 2 sa" diyor. Ölçüt 1 (14 gün kararlılık, 9 Aralık) ve 4 (demo + 10 soru) kullanıcıda.
+
 **Ölçüt 2 — gürültü testi** (`python -m araclar.gurultu_testi`, ayrıca `tests/test_gurultu.py`).
 Yanlış etiket yalnız eğitime konuldu, test etiketleri doğru: "kirli geçmişten öğrenen model yeni
 çağrıda doğruyu buluyor mu?" ölçülür.
@@ -708,6 +710,48 @@ Bulunan ve düzeltilen üç takılma:
 Ders: 13 ekranın hepsi "hata yok, CSP yok" testinden geçmişti; bu üç sorunu teknik test değil,
 görev odaklı bakış buldu.
 
+### Gerçek veriyle kıyas (2 Aralık 2026)
+
+Emanet ilk kez başkasının gerçek verisiyle çalıştırıldı: UCI 498 ServiceNow olay kaydı (24.905 çözülmüş olay). Ayrıntı,
+önce/sonra sayıları ve testler: [KIYAS.md](KIYAS.md). Kısaca:
+
+```
+Önce                                           Sonra
+ServiceNow dökümü → "Eksik sütun"              olduğu gibi okunur (ServiceNow, Jira, Türkçe adlar: sutunlar.py)
+Pencere son geç kayda kayar → 666/673 kırmızı  pencere en yoğun 90 güne oturur, dışarıda kalan sayı yazılır
+"?" bir kişi, 0 dk çözüm atlanır               "?" boş sayılır; 0 dk = 1 dk; birimsiz satıra çözenin birimi
+434 küçük konu asıl kırmızıları gömer          5'ten az çözümlü konu "Az veri" (kritiklik 3 hariç)
+Eşit puanda 6 çağrılı konu önde                eşitlikte çok çağrılı önde; "90 günde N çözüm" yazılı
+```
+
+Sonuçta puanlanan 286 konunun hepsinde pay, yetkin sayısı ve puan, Emanet'in kodunu kullanmayan ayrı bir hesapla aynı
+(`tests/test_kiyas_gercek.py`).
+
+**Bu yapı neden önemli?** Bir risk ekranının değeri, ilk açıldığında kırmızının *az ve doğru* olmasındadır. %99'u
+kırmızı bir ekran "her şey riskli" der, yani hiçbir şey söylemez; yönetici bir hafta sonra açmayı bırakır. Seyrek konu
+kuralı bunun için var. Ama kural körlemesine uygulansa "yılda iki kez gelen ama depoyu durduran iş" de gizlenirdi;
+bu yüzden kritiklik 3 olan konu kuralın dışında.
+
+## 8c. Kuruma hazır paket ve yük testi (Aralık 2026)
+
+Ortak parçalar `ysfdurak.com/sablonlar/kurum-paketi`'den. Emanet'e: yedek aracı (`python -m emanet.yedek`, VACUUM INTO),
+1.0.0 → 1.1.0 sürüm geçişi testi (`tests/test_surum_gecisi.py`), `/healthz` sürüm + çalışma süresi. Excel'e aktarma zaten vardı
+(şablonun kuralı Emanet'in `_csv_hucre`'siyle aynı: sayı metni önek almaz). OIDC yok: tek kişinin analiz aracı.
+
+**Yük testi** (rol senaryosu `tests/yuk/senaryo.py`: çağrı açan menüden girer, sorunu yazar, ML önerisini bekler, konuyu seçer,
+soruları cevaplar, çağrıyı açar): 100 etkin kullanıcıda p95 53 ms, 200'de 517 ms, 500'de 4,1 sn; hata yok, bellek en çok 613/768 MB.
+Darboğaz tek uvicorn süreci (bir çekirdek). Tek istek hızlı (öneri 38 ms, çağrı açma 14-23 ms); 500 kişinin bu hızla çağrı açması
+2,5 dakikada 3.700 çağrı demek, gerçek depoda günde birkaç yüz. Bu yüzden "500'de yavaş" bir hata değil, kapasite bilgisi;
+kurum belgesinde (deploy/KURULUM.md) `workers=2` önerisiyle yazıldı.
+
+**Bulunan hata:** ziyaretçi kopyası bağlantı sınırı (40) aşılınca en eski bağlantı *hemen* kapatılıyordu; FastAPI eşzamanlı
+uçları iş parçacığı havuzunda çalıştığı için o kopyayı kullanan istek kapanmış bağlantıya düşebiliyordu (Kalkan ve Zimmet'teki
+hatanın Python karşılığı). `Ziyaretciler.baglanti()` artık sayar, ara katman yanıt bitince `birak()` çağırır; kullanımdaki kopya
+kapatılmaz ve silinmez (`tests/test_api.py::test_ziyaretci_baglantisi_kullanimdayken_kapanmaz`).
+
+**Mülakatta sorulabilir:** Python'da tek süreç neden 200 kullanıcıda yavaşlar, ne yaparsınız? (GIL, CPU'ya bağlı model;
+`workers=N` + süreç başına model önbelleği belleği → `mem_limit` artar; ya da öneriyi önbelleğe almak)
+
 ## 9. Mülakat soruları
 
 1. **Neden büyük dil modeli değil de klasik makine öğrenmesi?** Veri azken daha iyi ya da eşit, açıklanabilir, saniyede eğitilir, şirket verisi dışarı çıkmaz.
@@ -722,6 +766,11 @@ görev odaklı bakış buldu.
    oturum. Açgözlü yerleştirme en kısa takvimi garanti etmez ama "en tehlikeli iş önce" kuralını korur ve
    sonucu bir amirin kafasında yeniden yapabileceği kadar basittir. Takvimin uzunluğunu genelde tek kişi
    belirler (darboğaz); ekran onu adıyla gösterir: "Süreyi Kemal belirliyor".
+
+8. **Risk hesabının doğru olduğunu nasıl gösterdin?** Başkasının gerçek verisiyle (UCI 498, ServiceNow, 24.905 olay)
+   ve Emanet'in kodunu kullanmayan ayrı bir hesapla: 286 konunun hepsinde aynı sonuç. İlk denemede ekranın %99'u
+   kırmızıydı: analiz penceresi son geç kayda kayıyordu. Kendi üreticimizin verisinde tarih hep yoğun olduğu için hiçbir
+   test bunu yakalamamıştı (docs/KIYAS.md).
 
 Daha fazlası: HAKIMIYET.md, 1–44. sorular (39–44: eğitim içeriği, devir, çağrı formu).
 
@@ -804,3 +853,5 @@ satırının nasıl değiştiğine bak. Değeri geri al.
 | 26 Kasım 2026 | Kullanıcı gözüyle dördüncü tur: Ölçüler özet cümlesi ve açılır bölümler (5808 → 3781 px), eğitim takviminde sonraki haftalar kapalı (12 636 → 6455 px), kuyruk sırası öncelik + en eski, Risk ilk ekranında eylem, Çağrılar alt menüsü satır kırar; dal koruması durumu belgelendi |
 | 26 Kasım 2026 | Dış göz turu: metinden cevap önerisi (donma → WMS düzeldi), Bugün listesi kısaldı, risk etiketi, Ölçüler kişi listesi, Nasıl çalışır güncel, iki erişilebilirlik düzeltmesi; 150 test |
 | 26 Kasım 2026 | Altıncı tur: kişi hız farkı (VERI_SURUMU 9), belirtiye göre kendin dene, ayrılık tek akış, kütüphane ekip süzgeci, açılışta model ısıtma; ilk PR akışı; 153 test |
+| 2 Aralık 2026 | Gerçek veriyle kıyas (UCI 498 ServiceNow): ServiceNow/Jira dökümü olduğu gibi okunur, en yoğun pencere, seyrek konu "Az veri", eşitlikte hacim, vardiya uyarısı yalnız çalışılan vardiyada; tek sütun kuralı `sutunlar.py`; 6 MB döküm; bağımsız hesapla 286 konu aynı (docs/KIYAS.md) |
+| 2 Aralık 2026 | 1.1.0 · Kuruma hazır paket: yedek aracı, sürüm geçişi testi, /healthz sürüm; yük testi (100/200/500) ve ziyaretçi bağlantısı hatası (§8c) |

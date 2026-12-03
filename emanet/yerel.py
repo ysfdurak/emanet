@@ -32,6 +32,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from . import sutunlar
 from .ice_aktar import _tarih, _vardiya
 from .ogrenme import kucult
 
@@ -41,31 +42,11 @@ ONERILEN_CAGRI = 300
 EN_AZ_KONU_CAGRI = 5
 EN_FAZLA_SATIR = 100_000
 
-ESANLAMLI = {
-    "metin": ["metin", "aciklama", "açıklama", "sorun", "problem", "baslik", "başlık", "ozet", "özet", "talep",
-              "cagri_metni", "çağrı_metni", "konu_detayi", "detay", "description", "summary"],
-    "konu": ["konu", "kategori", "alt_kategori", "sorun_turu", "sorun_türü", "category"],
-    "birim": ["birim", "grup", "ekip", "destek_grubu", "çözüm_grubu", "cozum_grubu", "team", "group"],
-    "cozen": ["cozen", "çözen", "cozen_kisi", "çözen_kişi", "kapatan", "resolved_by", "cozumleyen", "çözümleyen"],
-    "tarih": ["tarih", "acilis", "açılış", "acilis_tarihi", "açılış_tarihi", "olusturma", "oluşturma", "created"],
-    "kapanis": ["kapanis", "kapanış", "kapanis_tarihi", "kapanış_tarihi", "closed"],
-    "sure_dk": ["sure_dk", "süre_dk", "sure", "süre", "cozum_suresi", "çözüm_süresi"],
-    "cozum_notu": ["cozum_notu", "çözüm_notu", "cozum", "çözüm", "cozum_aciklamasi", "çözüm_açıklaması", "not",
-                   "resolution"],
-    "vardiya": ["vardiya"], "aciliyet": ["aciliyet", "öncelik", "oncelik", "priority"],
-    "kritiklik": ["kritiklik"], "acan_birim": ["acan_birim", "açan_birim", "talep_eden_birim", "departman"],
-    "atanan": ["atanan", "ilk_atanan", "assigned_to"],
-}
-_ESLE = {kucult(a): hedef for hedef, adlar in ESANLAMLI.items() for a in adlar}
+ESANLAMLI = sutunlar.ESANLAMLI      # sütun adları tek yerde: sutunlar.py (ice_aktar.py de aynısını kullanır)
 
 DURAK = set("ve ile bir bu şu da de mi mı için gibi çok daha var yok ama ya ki olarak olan oldu olmuyor "
             "değil sonra önce şimdi hala hâlâ yine lütfen acil merhaba rica ederim teşekkürler sistem "
             "sorun hata problem çalışmıyor yapamıyorum".split())
-
-
-def _sutun(ad: str) -> str:
-    a = re.sub(r"[^\w]+", "_", kucult(ad.strip())).strip("_")      # "Süre (dk)" → "süre_dk"
-    return _ESLE.get(a, a)
 
 
 def oku(metin: str) -> tuple[list[dict], list[str]]:
@@ -75,7 +56,7 @@ def oku(metin: str) -> tuple[list[dict], list[str]]:
         raise ValueError("Dosya boş")
     ayrac = max([";", ",", "\t"], key=metin.splitlines()[0].count)
     r = csv.DictReader(io.StringIO(metin), delimiter=ayrac)
-    r.fieldnames = [_sutun(a) for a in (r.fieldnames or [])]
+    r.fieldnames, _ = sutunlar.eslestir(r.fieldnames or [])
     eksik = [z for z in ZORUNLU if z not in r.fieldnames]
     if eksik:
         raise ValueError(f"Eksik sütun: {', '.join(eksik)}. Bulunan sütunlar: {', '.join(r.fieldnames)}. "
@@ -86,7 +67,7 @@ def oku(metin: str) -> tuple[list[dict], list[str]]:
             hatalar.append(f"{EN_FAZLA_SATIR} satırdan sonrası alınmadı")
             break
         try:
-            s = {k: (x.get(k) or "").strip() for k in ESANLAMLI}
+            s = {k: sutunlar.deger(x.get(k)) for k in ESANLAMLI}
             if not all(s[z] for z in ZORUNLU if z != "tarih"):
                 raise ValueError("metin, konu, birim ve çözen boş olamaz")
             s["tarih"] = _tarih(s["tarih"])
