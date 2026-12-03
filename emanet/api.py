@@ -88,7 +88,7 @@ class Ziyaretciler:
     (çerezle tanınır). Ziyaretçiler birbirinin çağrılarını, notlarını görmez. Okuma istekleri kopya yoksa
     ortak demoya gider (yalnız okunur). Kopyalar 24 saat yaşar, gece sıfırlamasında hepsi silinir;
     en çok EN_FAZLA kopya, IP başına günde GUNLUK_IP yeni kopya."""
-    EN_FAZLA = 300
+    EN_FAZLA = int(os.environ.get("EMANET_ZIYARETCI_EN_FAZLA", "300"))   # yük testinde 2000
     GUNLUK_IP = 20
     OMUR_SN = 24 * 3600
     ACIK_BAGLANTI = 40
