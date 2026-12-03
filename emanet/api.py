@@ -42,7 +42,7 @@ MCP_SINIRI = 60                                                       # IP baş�
 GOVDE_SINIRI = 2_200_000                                              # bayt (genel sınır)
 DOKUM_GOVDE_SINIRI = 6_600_000                                        # bayt (yalnız döküm analizi: 6 MB CSV, ~60.000 satır)
 MCP_ANAHTARLARI = [a.strip() for a in os.environ.get("EMANET_MCP_ANAHTARLARI", "").split(",") if len(a.strip()) >= 24]
-MCP_ACIK = os.environ.get("EMANET_MCP", "1") == "1"
+MCP_ACIK = os.environ.get("EMANET_MCP", "0") == "1"   # varsayılan KAPALI: kurum kurulumu yapay zekâ bağlantısını kendisi açar
 ZIYARETCI_ACIK = os.environ.get("EMANET_ZIYARETCI", "1") == "1"
 GUVENLI_CEREZ = os.environ.get("EMANET_GUVENLI_CEREZ", "1") == "1"   # yalnız yerel http testinde 0
 
@@ -310,7 +310,7 @@ async def app(scope, receive, send):
         if _sinir_asildi("mcp", ip, MCP_SINIRI):
             return await _yanit(send, 429, "Çok hızlı istek. Bir dakika sonra yeniden deneyin.", [(b"retry-after", b"60")])
         if mcp_app is None:
-            return await _yanit(send, 404, "MCP bu kurulumda kapalı (EMANET_MCP_ANAHTARLARI tanımlı değil).")
+            return await _yanit(send, 404, "MCP bu kurulumda kapalı (EMANET_MCP=1 ve EMANET_MCP_ANAHTARLARI gerekli).")
         if not _mcp_yetkili(basliklar, yol):
             return await _yanit(send, 401, "Geçerli bir MCP erişim anahtarı gerekli.")
         scope = {**scope, "path": "/mcp", "raw_path": b"/mcp"}
