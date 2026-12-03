@@ -15,4 +15,7 @@ VOLUME /veri
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s \
   CMD python -c "import urllib.request,os,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','8000')+'/healthz', timeout=4).status==200 else 1)"
+# Yük testi (Aralık 2026): çok iş parçacıklı Python'da glibc her iş parçacığına ayrı bellek alanı (arena) açar;
+# 150 eşzamanlı ziyaretçide bellek 748 MB'a çıkıp kabı öldürüyordu. 2 alanla 329 MB (aynı yük, hız değişmedi).
+ENV MALLOC_ARENA_MAX=2
 CMD ["python", "-m", "emanet"]

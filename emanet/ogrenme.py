@@ -261,28 +261,114 @@ def _veri_anahtari(con: sqlite3.Connection, once: str | None = None):
     return (*tuple(r), *tuple(g), *tuple(k))
 
 
-def model(con: sqlite3.Connection, zorla: bool = False) -> Model:
-    """Güncel modeli döndürür. Kapalı çağrılar değiştiyse yeniden eğitir."""
+def _egit(con: sqlite3.Connection, anahtar) -> Model:
+    """Eğitir ve önbelleğe koyar. Kilit eğitim sırasında TUTULMAZ: başka istekler önbellekteki modelle devam eder."""
+    t = time.perf_counter()
+    satirlar = _egitim_verisi(con)
+    m = Model(satirlar)
+    b = dict(egitim_zamani=datetime.now().isoformat(timespec="seconds"),
+             egitim_suresi_sn=round(time.perf_counter() - t, 2), ornek=len(satirlar),
+             konu_sayisi=len(m.konu.classes_), kisi_sayisi=len(m.kisi.classes_),
+             cozum_notlu=sum(1 for s in satirlar if s["cozum_notu"]))
     with _ob.kilit:
-        anahtar = _veri_anahtari(con)
+        _ob.koy(_ob.modeller, anahtar, (m, b), _ob.MODEL_SAYISI)
+    return m
+
+
+# Eğitim sınırı (yük testi, Aralık 2026): her kapanan çağrı verinin parmak izini değiştirir. Eskiden model() eğitimi
+# kilit altında, isteğin içinde yapıyordu; 1000 eşzamanlı ziyaretçide her kapanış bir yeniden eğitim demekti ve tüm
+# yönlendirme istekleri o kilitte sıraya giriyordu (bellek sınırı aşıldı, kap öldü). Şimdi: eğitim kilit dışında ve
+# aynı anda en çok ESZAMANLI_EGITIM tane istek içinde yapılır (normal kullanımda kapanan çağrıdan hemen öğrenir).
+# Sınır doluysa istek son eğitilmiş modelle hemen yanıtlanır, yeni model tek bir arka iş parçacığında eğitilir
+# (veritabanı başına bekleyen tek iş; en çok EN_COK_BEKLEYEN). Yoğunlukta model birkaç saniye geriden gelir.
+ESZAMANLI_EGITIM = 2
+EN_COK_BEKLEYEN = 6
+_egitim_sinir = threading.BoundedSemaphore(ESZAMANLI_EGITIM)
+_ilk_egitim = threading.Lock()   # açılışta aynı anda gelen istekler ilk modeli bir kez eğitsin (her biri ayrı değil)
+_bekleyen: "OrderedDict[str, object]" = OrderedDict()   # veritabanı dosyası → istenen parmak izi
+_isci: threading.Thread | None = None
+
+
+def _dosya(con: sqlite3.Connection) -> str:
+    try:
+        return con.execute("PRAGMA database_list").fetchone()[2] or ""
+    except sqlite3.Error:
+        return ""
+
+
+def _arkada_calis() -> None:
+    from .db import baglan
+    global _isci
+    while True:
+        with _ob.kilit:
+            if not _bekleyen:
+                _isci = None
+                return
+            yol, anahtar = _bekleyen.popitem(last=False)
+            if anahtar in _ob.modeller:
+                continue
+        try:
+            con = baglan(yol)
+            try:
+                if _veri_anahtari(con) == anahtar:
+                    _egit(con, anahtar)
+            finally:
+                con.close()
+        except Exception:  # noqa: BLE001 — kopya silinmiş olabilir; bir sonraki istek yeniden ister
+            pass
+
+
+def _arkada_egit(con: sqlite3.Connection, anahtar) -> bool:
+    global _isci
+    yol = _dosya(con)
+    if not yol:
+        return False
+    with _ob.kilit:
+        _bekleyen[yol] = anahtar
+        _bekleyen.move_to_end(yol)
+        while len(_bekleyen) > EN_COK_BEKLEYEN:
+            _bekleyen.popitem(last=False)
+        if _isci is None:
+            _isci = threading.Thread(target=_arkada_calis, name="model-egitimi", daemon=True)
+            _isci.start()
+    return True
+
+
+def model(con: sqlite3.Connection, zorla: bool = False) -> Model:
+    """Güncel model. Veri değiştiyse istek içinde yeniden eğitir; aynı anda ESZAMANLI_EGITIM eğitim sürüyorsa
+    son modeli döndürür ve yenisini arkada eğitir. zorla=True ya da hiç model yoksa (ilk açılış) her zaman istek içinde."""
+    anahtar = _veri_anahtari(con)
+    with _ob.kilit:
         if not zorla and anahtar in _ob.modeller:
             _ob.modeller.move_to_end(anahtar)
             return _ob.modeller[anahtar][0]
-        t = time.perf_counter()
-        satirlar = _egitim_verisi(con)
-        m = Model(satirlar)
-        b = dict(egitim_zamani=datetime.now().isoformat(timespec="seconds"),
-                 egitim_suresi_sn=round(time.perf_counter() - t, 2), ornek=len(satirlar),
-                 konu_sayisi=len(m.konu.classes_), kisi_sayisi=len(m.kisi.classes_),
-                 cozum_notlu=sum(1 for s in satirlar if s["cozum_notu"]))
-        _ob.koy(_ob.modeller, anahtar, (m, b), _ob.MODEL_SAYISI)
-        return m
+        son = None if zorla or not _ob.modeller else next(reversed(_ob.modeller.values()))[0]
+    if son is None and not zorla:
+        with _ilk_egitim:
+            with _ob.kilit:
+                if anahtar in _ob.modeller:
+                    return _ob.modeller[anahtar][0]
+            return _egit(con, anahtar)
+    if zorla or _egitim_sinir.acquire(blocking=False):
+        try:
+            return _egit(con, anahtar)
+        finally:
+            if not zorla:
+                _egitim_sinir.release()
+    if _arkada_egit(con, anahtar):
+        return son
+    return _egit(con, anahtar)
 
 
 def bilgi(con: sqlite3.Connection) -> dict:
-    model(con)
+    m = model(con)
+    anahtar = _veri_anahtari(con)
     with _ob.kilit:
-        return dict(_ob.modeller[_veri_anahtari(con)][1])
+        if anahtar in _ob.modeller:
+            return dict(_ob.modeller[anahtar][1])
+        b = next((dict(v[1]) for v in _ob.modeller.values() if v[0] is m), {})
+    b["guncelleniyor"] = True   # yeni veriyle eğitim arkada sürüyor
+    return b
 
 
 # ---------------------------------------------------------------- değerlendirme

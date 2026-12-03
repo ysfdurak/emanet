@@ -46,6 +46,12 @@ A_YOGUNLASMA, A_YEDEK, A_KART = 0.45, 0.35, 0.20
 KRITIKLIK_CARPANI = {1: 0.6, 2: 0.8, 3: 1.0}
 YEDEK_RISKI = {0: 1.0, 1: 1.0, 2: 0.5, 3: 0.2}
 KIRMIZI, SARI = 60, 35
+# Seyrek konu: pencerede bu kadardan az çözülmüş, kritikliği 3 olmayan konu. Puanı hesaplanır ama seviyesi "seyrek"tir:
+# kırmızı/sarı/yeşil sayımına, ortalamaya ve eğitim planına girmez. Neden: gerçek bir ServiceNow kaydında (UCI 498)
+# konu × destek grubu birleşimlerinin 434'ü 90 günde 10'dan az çağrı aldı (çoğu 0-2: yanlış gruba düşüp orada kapanan
+# olay). Hepsi "kimse düzenli çözmüyor" diye kırmızı görünüyor ve asıl 49 kırmızıyı gömüyordu. Nadir ama kritik konu
+# (kritiklik 3) bu kurala girmez: yılda birkaç kez gelen ama durduran iş, tam da Emanet'in araması gereken risktir.
+SEYREK_ESIK = 5
 KART_YAZMA_SAATI = 2
 
 
@@ -62,6 +68,10 @@ def yetkin_esigi(toplam_cozum: int) -> int:
     kritik konularda kimse yetkin görünmez.
     """
     return YETKIN_ESIGI if toplam_cozum >= 9 else 2
+
+
+def seyrek_mi(toplam: int, kritiklik: int, yeni_konu: bool = False) -> bool:
+    return toplam < SEYREK_ESIK and kritiklik < 3 and not yeni_konu
 
 
 def seviye(puan: float) -> str:
@@ -250,6 +260,11 @@ def risk_haritasi(con: sqlite3.Connection, simdi: datetime | None = None, haric_
         vardiya = {vd: sum(1 for p in yetkinler if v["kisiler"][p]["vardiya"] == vd) for vd in VARDIYALAR}
         en_cok = sirali[0] if sirali else None
         nedenler = []
+        seyrek = seyrek_mi(sum(tam.values()), k["kritiklik"], bool(yeni))
+        if seyrek:
+            h["seviye"] = "seyrek"
+            nedenler.append(f"Son {PENCERE_GUN} günde {sum(tam.values())} çözüm: karar için az veri. "
+                            "Konu kritikse kritikliği 3 yapın, puana girsin.")
         gecis = v["gecis"].get(k["id"])
         adaylar = gecis_adaylari(v, k["id"], haric_kisi)
         if yeni and yeni["erken_uyari"]:
@@ -271,7 +286,10 @@ def risk_haritasi(con: sqlite3.Connection, simdi: datetime | None = None, haric_
         nedenler.extend(k["oto_uyari"])
         for e in eskiyen[:2]:
             nedenler.append(f"Pratiği kalmamış yedek: {e['ad']} (son çözüm {e['ay_once']} ay önce)")
-        bos = [vd for vd in VARDIYALAR if vardiya[vd] == 0]
+        # Yalnız birimin gerçekten çalıştığı vardiyalar sayılır: gündüz çalışan bir BT masasında "gece bilen yok" uyarısı
+        # her konuda çıkıp asıl nedeni gömüyordu (gerçek ServiceNow dökümü, docs/KIYAS.md).
+        birim_vardiya = {p["vardiya"] for p in v["kisiler"].values() if p["birim_id"] == k["birim_id"]}
+        bos = [vd for vd in VARDIYALAR if vardiya[vd] == 0 and vd in birim_vardiya]
         if bos and h["yetkin_sayisi"] > 0:
             ad = {"gunduz": "gündüz", "aksam": "akşam", "gece": "gece"}
             nedenler.append(f"{', '.join(ad[b] for b in bos)} vardiyasında bilen yok")
@@ -294,7 +312,8 @@ def risk_haritasi(con: sqlite3.Connection, simdi: datetime | None = None, haric_
             azaltanlar=([f"Çağrıların {yuzde(h['oto_payi'], 'i')} otomasyonla kapanabiliyor"] if h["oto_payi"] else [])
             + (["Taslak otomatik çözüm var (adım adım rehber)"] if k["recete_turu"] == "taslak" else []),
         ))
-    sonuc.sort(key=lambda r: (-r["puan"], r["ad"]))
+    # Eşit puanda çok çağrılı konu önce: aynı 80 puanlı iki konudan 400 çağrılısı 6 çağrılısından önce görülmeli.
+    sonuc.sort(key=lambda r: (-r["puan"], -r["toplam_cozum"], r["ad"]))
     return sonuc
 
 
@@ -335,11 +354,13 @@ def veri_bilgisi(con: sqlite3.Connection) -> dict:
 
 
 def ozet(harita: list[dict]) -> dict:
+    sayilan = [r for r in harita if r["seviye"] != "seyrek"]
     return dict(
-        ortalama=round(sum(r["puan"] for r in harita) / max(1, len(harita)), 1),
+        ortalama=round(sum(r["puan"] for r in sayilan) / max(1, len(sayilan)), 1),
         kirmizi=sum(r["seviye"] == "kirmizi" for r in harita),
         sari=sum(r["seviye"] == "sari" for r in harita),
         yesil=sum(r["seviye"] == "yesil" for r in harita),
+        seyrek=len(harita) - len(sayilan),
     )
 
 
@@ -520,7 +541,8 @@ def egitim_plani(con: sqlite3.Connection, butce_saat: int = 40, yontem: str = "o
     gecenler = {k["id"]: gecis_adaylari(v, k["id"]) for k in v["kategoriler"]}
     etkin = {k["id"]: etkin_sayim(v, k)[0] for k in v["kategoriler"]}
     konular = [(k, _secenekler(k, etkin[k["id"]], [TAZELEME_ORANI] * len(eskiyen[k["id"]])
-                               + [GECIS_ORANI] * len(gecenler[k["id"]]))) for k in v["kategoriler"]]
+                               + [GECIS_ORANI] * len(gecenler[k["id"]]))) for k in v["kategoriler"]
+               if not seyrek_mi(sum(etkin[k["id"]].values()), k["kritiklik"], bool(etkin_sayim(v, k)[1]))]
     secimler = {"kural": _kural_sec(konular, butce), "optimum": _optimum_sec(konular, butce)}
     secim = secimler[yontem]
 

@@ -39,9 +39,10 @@ log = logging.getLogger("emanet")
 YAZMA_SINIRI = int(os.environ.get("EMANET_ISTEK_SINIRI", "40"))      # IP başına dakikada yazma (POST) isteği
 OKUMA_SINIRI = int(os.environ.get("EMANET_OKUMA_SINIRI", "300"))     # IP başına dakikada tüm /api istekleri
 MCP_SINIRI = 60                                                       # IP başına dakikada MCP isteği
-GOVDE_SINIRI = 2_200_000                                              # bayt (en büyük gövde: 2 MB döküm CSV'si)
+GOVDE_SINIRI = 2_200_000                                              # bayt (genel sınır)
+DOKUM_GOVDE_SINIRI = 6_600_000                                        # bayt (yalnız döküm analizi: 6 MB CSV, ~60.000 satır)
 MCP_ANAHTARLARI = [a.strip() for a in os.environ.get("EMANET_MCP_ANAHTARLARI", "").split(",") if len(a.strip()) >= 24]
-MCP_ACIK = os.environ.get("EMANET_MCP", "1") == "1"
+MCP_ACIK = os.environ.get("EMANET_MCP", "0") == "1"   # varsayılan KAPALI: kurum kurulumu yapay zekâ bağlantısını kendisi açar
 ZIYARETCI_ACIK = os.environ.get("EMANET_ZIYARETCI", "1") == "1"
 GUVENLI_CEREZ = os.environ.get("EMANET_GUVENLI_CEREZ", "1") == "1"   # yalnız yerel http testinde 0
 
@@ -77,6 +78,42 @@ class _EtkinBaglanti:
 con = _EtkinBaglanti()
 
 
+# --- Okuma önbelleği (yük testi, Aralık 2026) ---------------------------------------------------------------------
+# Özet ve risk ekranları her istekte tüm risk haritasını yeniden hesaplıyordu (özet ~37 ms işlemci). Tüm uçlar tek
+# kilitte sıralandığı için 1000 ziyaretçide süreç doyuyordu. Veri değişmedikçe sonuç aynıdır: veritabanı dosyalarının
+# (ana + -wal) değişim zamanı ve boyutu, bağlantının kendi yazma sayacı ve günün tarihi aynıysa en çok ONBELLEK_SN
+# saniye önceki sonuç döner. Ziyaretçi kopyası yazınca anahtar değişir; kendi değişikliğini hemen görür.
+ONBELLEK_SN = 30
+_sonuclar: OrderedDict = OrderedDict()
+
+
+def _veri_imi() -> tuple:
+    ham = _etkin.get(ana_con)
+    yol = ham.execute("PRAGMA database_list").fetchone()[2] or ":memory:"
+    im = [yol, id(ham), ham.total_changes, date.today().isoformat()]
+    for ek in ("", "-wal"):
+        try:
+            st = os.stat(yol + ek)
+            im += [st.st_mtime_ns, st.st_size]
+        except OSError:
+            im += [0, 0]
+    return tuple(im)
+
+
+def _onbellekli(ad: str, hesapla, *arg):
+    anahtar = (ad, arg, _veri_imi())
+    simdi = time.monotonic()
+    kayit = _sonuclar.get(anahtar)
+    if kayit and simdi - kayit[0] < ONBELLEK_SN:
+        _sonuclar.move_to_end(anahtar)
+        return kayit[1]
+    sonuc = hesapla(*arg)
+    _sonuclar[anahtar] = (simdi, sonuc)
+    while len(_sonuclar) > 256:
+        _sonuclar.popitem(last=False)
+    return sonuc
+
+
 def yerel_mi() -> bool:
     """Kendi verisiyle kurulmuş (python -m emanet.yerel) veritabanı mı? O zaman demo verisi üretilmez."""
     return meta_al(ana_con, "mod") == "yerel"
@@ -87,7 +124,7 @@ class Ziyaretciler:
     (çerezle tanınır). Ziyaretçiler birbirinin çağrılarını, notlarını görmez. Okuma istekleri kopya yoksa
     ortak demoya gider (yalnız okunur). Kopyalar 24 saat yaşar, gece sıfırlamasında hepsi silinir;
     en çok EN_FAZLA kopya, IP başına günde GUNLUK_IP yeni kopya."""
-    EN_FAZLA = 300
+    EN_FAZLA = int(os.environ.get("EMANET_ZIYARETCI_EN_FAZLA", "300"))   # yük testinde 2000
     GUNLUK_IP = 20
     OMUR_SN = 24 * 3600
     ACIK_BAGLANTI = 40
@@ -95,6 +132,9 @@ class Ziyaretciler:
     def __init__(self, dizin: Path):
         self.dizin = dizin
         self.baglantilar: OrderedDict = OrderedDict()
+        # Kullanımdaki bağlantı kapatılmaz (yük testi, Aralık 2026): fazla bağlantı kapatılırken o kopyayı az önce almış,
+        # iş parçacığında çalışan isteğin bağlantısı kapanıyordu. baglanti() sayar, birak() bırakır; fazlası boştakilerden kapanır.
+        self.kullanan: dict[str, int] = defaultdict(int)
         self.ip_sayac: dict[str, int] = defaultdict(int)
         self.ip_gun = date.today()
 
@@ -105,14 +145,27 @@ class Ziyaretciler:
         return self._yol(zid).exists()
 
     def baglanti(self, zid: str):
+        """Kopyanın bağlantısı; birak(zid) çağrılana kadar kullanımda sayılır."""
         if zid in self.baglantilar:
             self.baglantilar.move_to_end(zid)
-            return self.baglantilar[zid]
-        c = baglan(self._yol(zid))
-        self.baglantilar[zid] = c
-        while len(self.baglantilar) > self.ACIK_BAGLANTI:
-            self.baglantilar.popitem(last=False)[1].close()
-        return c
+        else:
+            self.baglantilar[zid] = baglan(self._yol(zid))
+        self.kullanan[zid] += 1
+        self._fazlayi_kapat()
+        return self.baglantilar[zid]
+
+    def birak(self, zid: str) -> None:
+        if self.kullanan.get(zid, 0) > 1:
+            self.kullanan[zid] -= 1
+        else:
+            self.kullanan.pop(zid, None)
+        self._fazlayi_kapat()
+
+    def _fazlayi_kapat(self) -> None:
+        for zid in [z for z in self.baglantilar if not self.kullanan.get(z)]:  # en eskiden yeniye
+            if len(self.baglantilar) <= self.ACIK_BAGLANTI:
+                break
+            self.baglantilar.pop(zid).close()
 
     def olustur(self, zid: str, ip: str) -> bool:
         if date.today() != self.ip_gun:
@@ -128,11 +181,15 @@ class Ziyaretciler:
         hedef.close()
         return True
 
-    def sil(self, zid: str) -> None:
+    def sil(self, zid: str) -> bool:
+        """Kopyayı siler; kullanımdaysa dokunmaz (False)."""
+        if self.kullanan.get(zid):
+            return False
         c = self.baglantilar.pop(zid, None)
         if c:
             c.close()
         self._yol(zid).unlink(missing_ok=True)
+        return True
 
     def _budama(self) -> None:
         dosyalar = sorted(self.dizin.glob("*.db"), key=lambda p: p.stat().st_mtime)
@@ -146,7 +203,8 @@ class Ziyaretciler:
             self.sil(zid)
         if self.dizin.exists():
             for p in self.dizin.glob("*.db"):
-                p.unlink(missing_ok=True)
+                if not self.kullanan.get(p.stem):  # süren isteğin kopyası bir sonraki temizlikte gider
+                    p.unlink(missing_ok=True)
 
 
 ziyaretciler = Ziyaretciler(DB_YOLU.parent / "ziyaretci")
@@ -229,6 +287,20 @@ def _ozet(v: str) -> bytes:
 
 _MCP_OZETLERI = [_ozet(a) for a in MCP_ANAHTARLARI]
 
+# Geçici yük testi anahtarı (EMANET_YUK_TESTI_ANAHTARI): yalnız tanımlıyken ve X-Yuk-Testi başlığı tutuyorsa istek hız ve
+# günlük kopya sınırlarına girmez (tek IP'den çok kullanıcıyı taklit eden test korumayı değil kapasiteyi ölçsün). Test bitince silinmeli.
+_yuk_anahtari = os.environ.get("EMANET_YUK_TESTI_ANAHTARI", "").strip()
+if _yuk_anahtari and not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", _yuk_anahtari):
+    raise SystemExit("EMANET_YUK_TESTI_ANAHTARI: en az 32 harf/rakam/tire olmalı (üretmek için: openssl rand -hex 32).")
+_YUK_OZETI = _ozet(_yuk_anahtari) if _yuk_anahtari else None
+if _YUK_OZETI:
+    log.warning("UYARI: yük testi anahtarı AÇIK (test bitince .env'den EMANET_YUK_TESTI_ANAHTARI satırını sil)")
+
+
+def _yuk_testi_mi(basliklar: dict) -> bool:
+    v = basliklar.get("x-yuk-testi", "")
+    return _YUK_OZETI is not None and bool(v) and hmac.compare_digest(_ozet(v), _YUK_OZETI)
+
 
 def _mcp_yetkili(basliklar: dict, yol: str) -> bool:
     yetki = basliklar.get("authorization", "")
@@ -263,22 +335,24 @@ async def app(scope, receive, send):
             uzunluk = -1
         if uzunluk < 0 and "chunked" in basliklar.get("transfer-encoding", ""):
             return await _yanit(send, 411, "İstek gövdesinin uzunluğu belirtilmeli.")
-        if uzunluk > GOVDE_SINIRI:
+        if uzunluk > (DOKUM_GOVDE_SINIRI if yol == "/api/dokum/analiz" else GOVDE_SINIRI):
             return await _yanit(send, 413, "İstek çok büyük.")
 
     ek_baslik: list = []
     token = None
+    kullanilan = None  # bu isteğin tuttuğu ziyaretçi kopyası (yanıt bitince bırakılır)
+    yuk = _yuk_testi_mi(basliklar)
     if yol == "/mcp" or yol.startswith("/mcp/"):
         if _sinir_asildi("mcp", ip, MCP_SINIRI):
             return await _yanit(send, 429, "Çok hızlı istek. Bir dakika sonra yeniden deneyin.", [(b"retry-after", b"60")])
         if mcp_app is None:
-            return await _yanit(send, 404, "MCP bu kurulumda kapalı (EMANET_MCP_ANAHTARLARI tanımlı değil).")
+            return await _yanit(send, 404, "MCP bu kurulumda kapalı (EMANET_MCP=1 ve EMANET_MCP_ANAHTARLARI gerekli).")
         if not _mcp_yetkili(basliklar, yol):
             return await _yanit(send, 401, "Geçerli bir MCP erişim anahtarı gerekli.")
         scope = {**scope, "path": "/mcp", "raw_path": b"/mcp"}
     elif yol.startswith("/api/"):
         gunluk_kontrol()
-        if _sinir_asildi("okuma", ip, OKUMA_SINIRI):
+        if not yuk and _sinir_asildi("okuma", ip, OKUMA_SINIRI):
             return await _yanit(send, 429, "Çok fazla istek. Bir dakika sonra yeniden deneyin.", [(b"retry-after", b"60")])
         if yontem == "POST":
             # CSRF: tarayıcıdan gelen yazma isteği yalnız bu sitenin sayfasından
@@ -287,7 +361,7 @@ async def app(scope, receive, send):
                 return await _yanit(send, 403, "Bu istek başka bir siteden geldi.")
             if not kaynak and basliklar.get("sec-fetch-site") == "cross-site":
                 return await _yanit(send, 403, "Bu istek başka bir siteden geldi.")
-            if _sinir_asildi("yazma", ip, YAZMA_SINIRI):
+            if not yuk and _sinir_asildi("yazma", ip, YAZMA_SINIRI):
                 return await _yanit(send, 429, "Çok fazla istek. Bir dakika sonra yeniden deneyin.", [(b"retry-after", b"60")])
         # Ziyaretçi demosu: yazma isteği ziyaretçinin kendi kopyasına gider
         if ZIYARETCI_ACIK and not yerel_mi():
@@ -300,11 +374,14 @@ async def app(scope, receive, send):
                     return await _yanit(send, 200, "Kendi demo alanın başlangıç hâline döndü.")
                 if zid and ziyaretciler.var(zid):
                     token = _etkin.set(ziyaretciler.baglanti(zid))
+                    kullanilan = zid
                 elif yazma:
                     zid = zid or secrets.token_hex(16)
-                    if not ziyaretciler.olustur(zid, ip):
+                    # Yük testinde her kopya ayrı sayılır (IP başına günlük sınır ölçümü bozmasın); toplam sınır yine geçerli.
+                    if not ziyaretciler.olustur(zid, f"yuk:{zid}" if yuk else ip):
                         return await _yanit(send, 429, "Bugün bu adresten çok sayıda demo alanı açıldı. Yarın yeniden deneyin.")
                     token = _etkin.set(ziyaretciler.baglanti(zid))
+                    kullanilan = zid
                     ek_baslik.append((b"set-cookie", (f"emanet_z={zid}; Path=/; Max-Age={Ziyaretciler.OMUR_SN}; HttpOnly; "
                                                       f"SameSite=Lax{'; Secure' if GUVENLI_CEREZ else ''}").encode()))
 
@@ -327,6 +404,9 @@ async def app(scope, receive, send):
     finally:
         if token is not None:
             _etkin.reset(token)
+        if kullanilan is not None:
+            with KILIT:
+                ziyaretciler.birak(kullanilan)
 
 
 # ------------------------------------------------------------------ modeller
@@ -410,7 +490,7 @@ class CikisIstek(BaseModel):
 
 
 class DokumIstek(BaseModel):
-    csv: str = Field(min_length=10, max_length=2_000_000)
+    csv: str = Field(min_length=10, max_length=6_000_000)
 
 
 class YaGiderseIstek(BaseModel):
@@ -467,13 +547,17 @@ class PlanIstek(BaseModel):
 @api.get("/api/ozet")
 def ozet():
     with KILIT:
-        h = risk.risk_haritasi(con)
-        pot = otomasyon.potansiyel(con)
-        return dict(surum=__version__, veri_tarihi=meta_al(con, "uretim_tarihi"), usta=usta.olculer(con),
-                    otomasyon=dict(insansiz_oran=pot["insansiz_oran"], kazanc_saat_ay=pot["kazanc_saat_ay"],
-                                   recete=len(pot["satirlar"]), **otomasyon.ozet(con)),
-                    emanet=risk.ozet(h), en_riskli=[dict(ad=r["ad"], puan=r["puan"]) for r in h[:3]],
-                    dikkat=takip.dikkat(con))
+        return _onbellekli("ozet", _ozet_hesapla)
+
+
+def _ozet_hesapla():
+    h = risk.risk_haritasi(con)
+    pot = otomasyon.potansiyel(con)
+    return dict(surum=__version__, veri_tarihi=meta_al(con, "uretim_tarihi"), usta=usta.olculer(con),
+                otomasyon=dict(insansiz_oran=pot["insansiz_oran"], kazanc_saat_ay=pot["kazanc_saat_ay"],
+                               recete=len(pot["satirlar"]), **otomasyon.ozet(con)),
+                emanet=risk.ozet(h), en_riskli=[dict(ad=r["ad"], puan=r["puan"]) for r in h[:3]],
+                dikkat=takip.dikkat(con))
 
 
 @api.get("/api/tanimlar")
@@ -854,12 +938,16 @@ def isten_cikis(i: CikisIstek):
 @api.get("/api/risk")
 def risk_listesi():
     with KILIT:
-        h = risk.risk_haritasi(con)
-        return dict(ozet=risk.ozet(h), konular=h, matris=risk.matris(con), kaynaklar=risk.veri_tazeligi(con),
-                    veri=risk.veri_bilgisi(con),
-                    formul=dict(yogunlasma=risk.A_YOGUNLASMA, yedek=risk.A_YEDEK, kart=risk.A_KART,
-                                kritiklik=risk.KRITIKLIK_CARPANI, kirmizi=risk.KIRMIZI, sari=risk.SARI,
-                                pencere_gun=risk.PENCERE_GUN, yetkin_esigi=risk.YETKIN_ESIGI))
+        return _onbellekli("risk", _risk_hesapla)
+
+
+def _risk_hesapla():
+    h = risk.risk_haritasi(con)
+    return dict(ozet=risk.ozet(h), konular=h, matris=risk.matris(con), kaynaklar=risk.veri_tazeligi(con),
+                veri=risk.veri_bilgisi(con),
+                formul=dict(yogunlasma=risk.A_YOGUNLASMA, yedek=risk.A_YEDEK, kart=risk.A_KART,
+                            kritiklik=risk.KRITIKLIK_CARPANI, kirmizi=risk.KIRMIZI, sari=risk.SARI,
+                            pencere_gun=risk.PENCERE_GUN, yetkin_esigi=risk.YETKIN_ESIGI))
 
 
 _SAYI = re.compile(r"^-?[\d.]+(,\d+)?$")
@@ -889,7 +977,7 @@ def risk_csv():
                 "Kâğıtta bilen", "Yazılı çözüm", "Otomasyon payı", "Nedenler"])
     for r in h:
         w.writerow([_csv_hucre(x) for x in [r["ad"], r["birim"], r["kaynak"], r["kritiklik"], r["puan"],
-                    {"kirmizi": "Yüksek", "sari": "Orta", "yesil": "Düşük"}[r["seviye"]] + (" (geçici)" if r["gecici"] else ""),
+                    {"kirmizi": "Yüksek", "sari": "Orta", "yesil": "Düşük", "seyrek": "Az veri"}[r["seviye"]] + (" (geçici)" if r["gecici"] else ""),
                     r["en_cok_cozen"]["ad"] if r["en_cok_cozen"] else "", str(r["yogunlasma"]).replace(".", ","),
                     r["yetkin_sayisi"], r["beyan_sayisi"], "yok" if r["kartsiz"] else "var",
                     str(r["otomasyon_payi"]).replace(".", ","), " · ".join(r["nedenler"])]])
@@ -1145,7 +1233,7 @@ def egitim_takvimi_csv(butce_saat: int = 60, yontem: str = "optimum", haftalik_s
 @api.get("/api/tek-kisiye-kalanlar")
 def tek_kisi(gun_sayisi: int = 7):
     with KILIT:
-        return risk.tek_kisiye_kalanlar(con, gun_sayisi)
+        return _onbellekli("tek_kisi", lambda g: risk.tek_kisiye_kalanlar(con, g), gun_sayisi)
 
 
 @api.get("/api/dokum/usta-ornek.csv")
@@ -1267,9 +1355,13 @@ def saglik():
     return {"durum": "iyi", "surum": __version__}
 
 
+_BASLANGIC = time.monotonic()
+
+
 @api.get("/healthz")
 def healthz():
-    return {"ok": True}
+    # İzleme (Uptime Kuma vb.): sürüm ve çalışma süresi; süre küçülürse sunucu yeniden başlamıştır.
+    return {"ok": True, "surum": __version__, "calisma_sn": round(time.monotonic() - _BASLANGIC)}
 
 
 @api.get("/")

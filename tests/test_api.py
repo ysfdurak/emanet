@@ -4,6 +4,7 @@ import tempfile
 
 os.environ["EMANET_DB"] = os.path.join(tempfile.mkdtemp(), "api.db")
 os.environ["EMANET_GUVENLI_CEREZ"] = "0"          # TestClient http kullanır; Secure çerez geri gönderilmez
+os.environ["EMANET_MCP"] = "1"
 os.environ["EMANET_MCP_ANAHTARLARI"] = "test-anahtari-0123456789abcdef"
 MCP_ANAHTAR = os.environ["EMANET_MCP_ANAHTARLARI"]
 import pytest  # noqa: E402
@@ -160,7 +161,9 @@ def test_kaynak_denetimi_govde_ve_mcp_anahtari(c):
     assert c.post("/api/cagri/oneri", json={"metin": "Yazıcı basmıyor"}, headers={"origin": "https://kotu.example"}).status_code == 403
     assert c.post("/api/cagri/oneri", json={"metin": "Yazıcı basmıyor"}, headers={"sec-fetch-site": "cross-site"}).status_code == 403
     assert c.post("/api/cagri/oneri", json={"metin": "Yazıcı basmıyor"}, headers={"origin": "http://testserver"}).status_code == 200
-    assert c.post("/api/dokum/analiz", content=b"x" * 2_300_000, headers={"content-type": "application/json"}).status_code == 413
+    # Döküm analizi 6 MB'a kadar kabul eder (gerçek ServiceNow dökümü: 3 ayda ~2 MB); öteki yollar 2,2 MB'ta keser.
+    assert c.post("/api/dokum/analiz", content=b"x" * 6_700_000, headers={"content-type": "application/json"}).status_code == 413
+    assert c.post("/api/cagri/oneri", content=b"x" * 2_300_000, headers={"content-type": "application/json"}).status_code == 413
     istek = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
     temel = {k: v for k, v in BASLIK.items() if k != "authorization"}
     assert c.post("/mcp", headers=temel, json=istek).status_code == 401
@@ -222,3 +225,58 @@ def test_iki_asamali_cagri_formu(c):
     assert r["aciliyet"] == 1 and r["yer"] == "C koridoru"          # öncelik hesaplanır, gönderilen aciliyet yok sayılır
     assert any(b["id"] == r["id"] for b in c.get(f"/api/cagri/form/{kid}?yer=C koridoru").json()["benzer"])
     assert c.post("/api/cagri", json={"metin": m, "kategori_id": kid, "etki": "uydurma"}).status_code == 422
+
+
+def test_ziyaretci_baglantisi_kullanimdayken_kapanmaz(tmp_path):
+    """Yük testi (Aralık 2026): fazla bağlantı kapatılırken o kopyayı kullanan isteğin bağlantısı kapanıyordu."""
+    from emanet.api import Ziyaretciler
+    z = Ziyaretciler(tmp_path)
+    z.ACIK_BAGLANTI = 3
+    kimlikler = [f"{i:032x}" for i in range(6)]
+    for k in kimlikler:
+        assert z.olustur(k, "ip-" + k)
+    tutulan = z.baglanti(kimlikler[0])           # istek kopyayı aldı, iş parçacığında çalışıyor
+    for k in kimlikler[1:]:                     # bu sırada başka ziyaretçiler geldi ve gitti
+        z.baglanti(k)
+        z.birak(k)
+    tutulan.execute("SELECT 1")                 # kapanmadı
+    assert kimlikler[0] in z.baglantilar and len(z.baglantilar) <= 3
+    assert z.sil(kimlikler[0]) is False and (tmp_path / f"{kimlikler[0]}.db").exists()   # kullanımdayken silinmez
+    z.birak(kimlikler[0])
+    assert z.sil(kimlikler[0]) is True and not (tmp_path / f"{kimlikler[0]}.db").exists()
+
+
+def test_yuk_testi_anahtari(monkeypatch):
+    import emanet.api as a
+    monkeypatch.setattr(a, "OKUMA_SINIRI", 5)
+    monkeypatch.setattr(a, "_YUK_OZETI", a._ozet("y" * 40))
+    a._pencere.clear()
+    istemci = TestClient(app)
+    assert all(istemci.get("/api/ozet", headers={"x-yuk-testi": "y" * 40}).status_code == 200 for _ in range(8))
+    durumlar = [istemci.get("/api/ozet", headers={"x-yuk-testi": "z" * 40}).status_code for _ in range(8)]
+    assert 429 in durumlar                                   # yanlış anahtar sınıra girer
+    monkeypatch.setattr(a, "_YUK_OZETI", None)
+    a._pencere.clear()
+    durumlar = [istemci.get("/api/ozet", headers={"x-yuk-testi": "y" * 40}).status_code for _ in range(8)]
+    assert 429 in durumlar                                   # anahtar tanımlı değilken başlık etkisiz
+    a._pencere.clear()
+
+
+def test_mcp_varsayilan_kapali():
+    """Kurum kurulumu: EMANET_MCP yazılmamışsa anahtar olsa bile /mcp açılmaz (yapay zekâ bağlantısını kurum açar)."""
+    import subprocess
+    import sys
+    env = {k: v for k, v in os.environ.items() if k != "EMANET_MCP"}
+    env["EMANET_DB"] = os.path.join(tempfile.mkdtemp(), "kapali.db")
+    kod = "from emanet import api; print(api.MCP_ACIK, api.mcp_app is None)"
+    cikti = subprocess.run([sys.executable, "-c", kod], env=env, capture_output=True, text=True, check=True).stdout.split()
+    assert cikti == ["False", "True"]
+
+
+def test_ozet_onbellegi_yazinca_yenilenir(c):
+    """Yük testi (Aralık 2026): özet veri değişmedikçe önbellekten; yazınca hemen yeniden hesaplanır."""
+    a = c.get("/api/ozet").json()
+    assert c.get("/api/ozet").json() == a
+    r = c.post("/api/cagri", json={"metin": "Yazıcı etiketleri boş çıkarıyor, ribon bitmiş", "vardiya": "gunduz"})
+    assert r.status_code in (200, 201), r.text
+    assert c.get("/api/ozet").json()["usta"] != a["usta"]
