@@ -43,13 +43,40 @@ const sev = p => p >= 60 ? "kirmizi" : p >= 35 ? "sari" : "yesil";
 let T = null;
 const durum = {sayfa: "genel"};
 
-async function api(yol, govde) {
-  const y = await fetch("/api/" + yol, govde ? {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(govde)} : undefined);
+/*
+ * Ekran geçiş numarası. Her git() çağrısında artar. Sunucu yanıtı geldiğinde numara değişmişse kullanıcı başka ekrana
+ * geçmiştir: eski ekranın kodu devam ederse ya yeni ekranı kendi içeriğiyle ezer ya da artık olmayan bir öğeye yazar
+ * ("Cannot set properties of null"). api() bu durumda Eskidi fırlatır; git() ve tarayıcı bunu sessizce yutar.
+ * (Kullanıcı gibi deneyen ajan, yük altında, Aralık 2026: yonetici/risk ve acan/cagri_ac ekranlarında yakaladı.)
+ */
+let gezinti = 0;
+class Eskidi extends Error {}
+window.addEventListener("unhandledrejection", e => { if (e.reason instanceof Eskidi) e.preventDefault(); });
+/* fetch ağ hatasında tarayıcının ham iletisiyle düşer ("Failed to fetch", "Load failed"): kullanıcıya Türkçesi gösterilir. */
+const BAGLANTI_OKU = "Sunucuya ulaşılamıyor. İnternet bağlantını kontrol edip sayfayı yenile.";
+const BAGLANTI_YAZ = "Bağlantı yok, işlem kaydedilmedi. Bağlantı gelince tekrar dene; yazdıkların silinmedi.";
+
+/* okuma: POST ile soru sorulan ama bir şey kaydetmeyen uçlar (öneri, öncelik): bağlantı iletisi "kaydedilmedi" demez. */
+async function api(yol, govde, {okuma = false} = {}) {
+  const no = gezinti;
+  const kayit = govde && !okuma;
+  let y;
+  try {
+    y = await fetch("/api/" + yol, govde ? {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(govde)} : undefined);
+  } catch {
+    if (no !== gezinti && !kayit) throw new Eskidi();
+    const m = kayit ? BAGLANTI_YAZ : BAGLANTI_OKU;
+    bildir(m); throw new Error(m);
+  }
   const v = await y.json().catch(() => ({}));
   if (!y.ok) {
     const m = typeof v.detail === "string" ? v.detail : Array.isArray(v.detail) ? "Girdi geçersiz: " + v.detail.map(d => d.loc.at(-1)).join(", ") : "İstek tamamlanamadı.";
-    bildir(m); throw new Error(m);
+    // Kayıt hatası ekran değişse de söylenir (kullanıcı kaydettiğini sanmasın); okuma hatası eski ekranınsa söylenmez.
+    if (kayit || no === gezinti) bildir(m);
+    if (no !== gezinti) throw new Eskidi(m);
+    throw new Error(m);
   }
+  if (no !== gezinti) throw new Eskidi();
   return v;
 }
 let _zaman;
@@ -89,6 +116,7 @@ function navCiz() {
 let _geri = false;
 window.addEventListener("popstate", e => { const s = (e.state && e.state.sayfa) || location.hash.slice(1) || "genel"; if (!CIZ[s]) return; _geri = true; git(s, e.state && e.state.veri && !SENARYO[e.state.veri] ? e.state.veri : undefined).finally(() => { _geri = false; }); });
 async function git(sayfa, veri) {
+  gezinti++;
   const ayni = durum.sayfa === sayfa;
   durum.sayfa = sayfa; durum.veri = veri; navCiz();
   olc("ekran", sayfa);
@@ -96,7 +124,12 @@ async function git(sayfa, veri) {
   if (!_geri && !ayni) history.pushState({sayfa, veri}, "", "#" + sayfa); else if (!_geri) history.replaceState({sayfa, veri}, "", "#" + sayfa);
   const ana = $("#ana"); ana.onclick = ana.onchange = ana.oninput = null;
   ana.innerHTML = '<p class="kucuk">Yükleniyor…</p>';
-  try { await CIZ[sayfa](veri); if (sayfa === "giderse" || sayfa === "izin") surenDevirler(); } catch (e) { ana.innerHTML = `<div class="kart">Bu bölüm yüklenemedi: ${kac(e.message)}</div>`; }
+  const no = gezinti;
+  try { await CIZ[sayfa](veri); if (no === gezinti && (sayfa === "giderse" || sayfa === "izin")) surenDevirler(); } catch (e) {
+    if (e instanceof Eskidi || no !== gezinti) return;   // kullanıcı başka ekrana geçti: yeni ekrana dokunma
+    ana.innerHTML = `<div class="kart">Bu bölüm yüklenemedi: ${kac(e.message)}</div>`;
+  }
+  if (no !== gezinti) return;
   window.scrollTo(0, 0);
   const b = $(`#altnav [aria-current=page]`); if (b) b.scrollIntoView({inline: "nearest", block: "nearest"});
 }
@@ -343,7 +376,7 @@ CIZ.cagri = async (veri) => {
     $("#ekip").innerHTML = a.alan ? `Gideceği ekip: <b>${kac(ad)}</b> <span class="kucuk">· ${a.kaynak === "belirti" ? "cevabına göre" + (calan && calan !== a.alan ? ` (seçtiğin ${kac((T.alanlar.find(x => x.kod === calan) || {}).ad)} yerine)` : "") : a.kaynak === "secim" ? "seçtiğin alan" : "konunun alanı"}</span>` : "";
     if (a.alan !== sonAlan) {   // ekip değişince atama önizlemesi de değişir
       sonAlan = a.alan;
-      const o = await api("cagri/onizle", {...parametre(), kategori_id: F.kategori_id, alan: a.alan, cevaplar: F.cevaplar});
+      const o = await api("cagri/onizle", {...parametre(), kategori_id: F.kategori_id, alan: a.alan, cevaplar: F.cevaplar}, {okuma: true});
       $("#atama").innerHTML = atamaKart(o.atama);
     }
   }
@@ -388,13 +421,21 @@ CIZ.cagri = async (veri) => {
     const ek = F ? eksikZorunlu() : [];
     if ($("#eksik")) $("#eksik").textContent = ek.length ? "Gerekli: " + ek.map(s => s.soru).join(", ") : "";
     if (!hazir()) return;
-    const o = await api("cagri/oncelik", {kategori_id: F.kategori_id, etki: F.etki, kapsam: F.kapsam, sevkiyat: F.sevkiyat, ne_zaman: F.ne_zaman});
+    const o = await api("cagri/oncelik", {kategori_id: F.kategori_id, etki: F.etki, kapsam: F.kapsam, sevkiyat: F.sevkiyat, ne_zaman: F.ne_zaman}, {okuma: true});
     $("#oncelik").innerHTML = `Öncelik: ${rozet(o.seviye === 3 ? "kirmizi" : o.seviye === 2 ? "sari" : "gri", o.ad)} <span class="kucuk">${kac(o.gerekce)}</span>`;
   }
   async function oner() {
     const p = parametre(), no = ++sayac;
     if (p.metin.length < 5) { $("#oneri").innerHTML = $("#atama").innerHTML = ""; secili = null; await ikinciAsama(); return; }
-    const o = await api("cagri/oneri", p); if (no !== sayac) return;
+    let o;
+    try { o = await api("cagri/oneri", p, {okuma: true}); } catch (e) {
+      if (no !== sayac || e instanceof Eskidi) return;
+      // Bildirim 4 sn'de kaybolur; yazan kişi ne olduğunu ve ne yapacağını öneri alanında kalıcı olarak görsün
+      $("#oneri").innerHTML = `<div class="not uyari"><b>Konu önerisi alınamadı.</b> ${kac(e.message)} <button type="button" class="dugme kucuk ikincil" id="oneri-tekrar">Tekrar dene</button></div>`;
+      $("#oneri-tekrar").onclick = () => oner();
+      return;
+    }
+    if (no !== sayac) return;
     secili = o.soru_gerekli ? null : o.oneriler[0].kategori_id;
     const ilk = o.oneriler[0];
     if (o.kapsam_disi) {
@@ -419,7 +460,7 @@ CIZ.cagri = async (veri) => {
   }
   async function konuSec(id) {
     secili = id; manuel = true; await ikinciAsama(); soruladaGec();
-    const o = await api("cagri/onizle", {...parametre(), kategori_id: id});
+    const o = await api("cagri/onizle", {...parametre(), kategori_id: id}, {okuma: true});
     $("#atama").innerHTML = atamaKart(o.atama); $("#yan").innerHTML = yolKart(o.yol);
     if (F && F.kategori_id === secili) { sonAlan = null; ekipGuncelle(); }
   }
@@ -1255,7 +1296,7 @@ CIZ.izin = async () => {
   <div id="is"></div>
   <div class="kart"><h3>Kayıtlı izinler</h3>${izl.length ? `<ul class="liste">${izl.map(i => `<li>${rozet(i.tur === "rapor" ? "sari" : "gri", i.tur === "rapor" ? "Rapor" : "İzin")}<div class="govde">${kac(i.ad)}<div class="kucuk">${kac(i.baslangic)} – ${kac(i.bitis)}</div></div></li>`).join("")}</ul>` : '<p class="kucuk">Önümüzde kayıtlı izin yok.</p>'}</div>`;
   async function kontrol() {
-    const k = await api("izin/kontrol", {kisi_id: +$("#ik").value, baslangic: $("#ib").value, bitis: $("#ie").value});
+    const k = await api("izin/kontrol", {kisi_id: +$("#ik").value, baslangic: $("#ib").value, bitis: $("#ie").value}, {okuma: true});
     const renk = {dikkat: "kirmizi", uyari: "sari", uygun: "yesil"}[k.karar];
     $("#is").innerHTML = `<div class="not ${k.karar === "uygun" ? "" : "uyari"}">${rozet(renk, {dikkat: "Dikkat", uyari: "Uyarı", uygun: "Uygun"}[k.karar])} <b>${kac(k.kisi.ad)}, ${kac(k.baslangic)} – ${kac(k.bitis)} (${k.gun} gün).</b> ${kac(k.mesaj)}</div>
       ${k.alternatif ? `<div class="kart"><b>Daha uygun tarih:</b> ${kac(k.alternatif.baslangic)} – ${kac(k.alternatif.bitis)} <span class="kucuk">(${k.alternatif.fark_gun > 0 ? k.alternatif.fark_gun + " gün sonra" : -k.alternatif.fark_gun + " gün önce"}; sorun puanı ${k.sorun_puani} → ${k.alternatif.sorun_puani})</span>
@@ -1316,7 +1357,7 @@ CIZ.giderse = async (ad) => {
     ${varsayilan ? `<p class="kucuk">Örnek olarak en riskli konunun ustası seçildi; başka birini seçip <b>Hesapla</b>'ya bas.</p>` : ""}</div>
   <div id="gs"></div>`;
   async function hesapla() {
-    const y = await api("ya-giderse", {kisi_id: +$("#gk").value, gun: +$("#gg").value || 21, dakika_maliyeti: +$("#gm").value || 0});
+    const y = await api("ya-giderse", {kisi_id: +$("#gk").value, gun: +$("#gg").value || 21, dakika_maliyeti: +$("#gm").value || 0}, {okuma: true});
     $("#gs").innerHTML = `
     <div class="not ${y.yedeksiz_kalan.length ? "uyari" : ""}"><b>${kac(y.ozet)}</b></div>
     <div class="izgara">
@@ -1805,7 +1846,11 @@ CIZ.ekibim = async () => {
   }
   $("#df").onchange = async e => { const f = e.target.files[0]; if (!f) return; if (f.size > 6e6) { bildir("Dosya 6 MB’tan büyük. Son 6 ayı ya da gereken sütunları (tarih, birim, konu, çözen, süre) dışa aktarın."); return; } $("#dt").value = (await f.text()).slice(0, 6e6); };
   $("#da").onclick = () => { const v = $("#dt").value.trim(); if (v.length < 10) { bildir("Önce bir döküm seç ya da yapıştır."); return; } analiz(v); };
-  $("#do").onclick = async () => { const t = await (await fetch("/api/dokum/ornek.csv")).text(); $("#dt").value = t.replace(/^﻿/, ""); analiz($("#dt").value); };
+  $("#do").onclick = async () => {
+    let t;
+    try { t = await (await fetch("/api/dokum/ornek.csv")).text(); } catch { bildir(BAGLANTI_OKU); return; }
+    $("#dt").value = t.replace(/^﻿/, ""); analiz($("#dt").value);
+  };
 };
 
 /* ---------------------------------------------------------------- Nasıl çalışır */

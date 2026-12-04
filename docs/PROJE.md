@@ -749,6 +749,27 @@ uçları iş parçacığı havuzunda çalıştığı için o kopyayı kullanan i
 hatanın Python karşılığı). `Ziyaretciler.baglanti()` artık sayar, ara katman yanıt bitince `birak()` çağırır; kullanımdaki kopya
 kapatılmaz ve silinmez (`tests/test_api.py::test_ziyaretci_baglantisi_kullanimdayken_kapanmaz`).
 
+**Yük altında kullanıcı gibi deneyen ajan (4 Aralık 2026).** Ortak gece yük testine eklenen ajan
+(`ysfdurak.com/sablonlar/kurum-paketi/yuk/ajan.py`), 1000 kullanıcı yükteyken Emanet'i rollerle gezdi ve iki şey buldu:
+
+1. **Yakalanmamış hata: "Cannot set properties of null (setting 'innerHTML')"** (yonetici/risk, acan/cagri_ac; 4 işin 3'ünde).
+   *İçeride ne oluyordu?* "Biri yoksa" ve "İzin" ekranları açılınca `hesapla()` / `kontrol()` sunucuya soru sorar. Yanıt gelmeden
+   kullanıcı başka ekrana geçerse eski ekranın kodu yanıtı alınca devam eder ve `#gs` / `#is`'e yazmaya çalışır; o öğeler artık yoktur.
+   Aynı yarış `CIZ.giderse` başında yeni ekranın içeriğini eskisiyle ezebilirdi. Yükte yanıtlar geciktiği için sık görüldü;
+   gecikmeli ağda (1,5 sn) hızlı ekran geçişiyle her seferinde tekrarlandı.
+   *Çözüm (tek noktada):* `git()` her geçişte `gezinti` numarasını artırır; `api()` isteği başlatırken numarayı alır, yanıt gelince
+   numara değişmişse `Eskidi` fırlatır. `git()` ve `unhandledrejection` bunu sessizce yutar: eski ekranın kodu yeni ekrana dokunamaz.
+   Kayıt (POST) hatası ekran değişse de bildirilir, kullanıcı kaydettiğini sanmasın. *Neden her fonksiyona `if ($("#gs"))` değil?*
+   Ekranda yazılan her yeni `await` aynı hatayı yeniden yapar; kural tek yerde olunca yeni kod onu kendiliğinden alır.
+2. **Bağlantı kopunca ham metin:** "Bu bölüm yüklenemedi: Failed to fetch". `api()` artık ağ hatasında Türkçe ileti gösterir
+   (okuma: "Sunucuya ulaşılamıyor…", kayıt: "Bağlantı yok, işlem kaydedilmedi…"); örnek döküm düğmesindeki doğrudan `fetch` de.
+   POST ile soru sorup bir şey kaydetmeyen uçlar (öneri, öncelik, önizleme, izin kontrolü, "biri yoksa") `api(…, {okuma: true})`
+   ile çağrılır: bağlantı iletisi "kaydedilmedi" demez ve eski ekranınsa hiç gösterilmez. Çağrı formunda öneri alınamazsa
+   bildirim 4 sn'de kaybolduğu için öneri alanına kalıcı not ve **Tekrar dene** düğmesi çıkar (ajan da yazan kişi gibi bunu
+   "ekranda uyarı yok" diye yakalamıştı).
+
+Doğrulama: yerel yarış betiği (gecikmeli ağ, 8 hızlı ekran geçişi) önce 2 sayfa hatası, sonra 0; ajan önce 4 bulgu, sonra 0 bulgu / 25 geçen deneme; `pytest` 169 test.
+
 **Mülakatta sorulabilir:** Python'da tek süreç neden 200 kullanıcıda yavaşlar, ne yaparsınız? (GIL, CPU'ya bağlı model;
 `workers=N` + süreç başına model önbelleği belleği → `mem_limit` artar; ya da öneriyi önbelleğe almak)
 
@@ -855,3 +876,4 @@ satırının nasıl değiştiğine bak. Değeri geri al.
 | 26 Kasım 2026 | Altıncı tur: kişi hız farkı (VERI_SURUMU 9), belirtiye göre kendin dene, ayrılık tek akış, kütüphane ekip süzgeci, açılışta model ısıtma; ilk PR akışı; 153 test |
 | 2 Aralık 2026 | Gerçek veriyle kıyas (UCI 498 ServiceNow): ServiceNow/Jira dökümü olduğu gibi okunur, en yoğun pencere, seyrek konu "Az veri", eşitlikte hacim, vardiya uyarısı yalnız çalışılan vardiyada; tek sütun kuralı `sutunlar.py`; 6 MB döküm; bağımsız hesapla 286 konu aynı (docs/KIYAS.md) |
 | 2 Aralık 2026 | 1.1.0 · Kuruma hazır paket: yedek aracı, sürüm geçişi testi, /healthz sürüm; yük testi (100/200/500) ve ziyaretçi bağlantısı hatası (§8c) |
+| 4 Aralık 2026 | Kullanıcı gibi deneyen ajanın bulguları: ekran geçiş yarışı (`gezinti` + `Eskidi`), bağlantı hatası Türkçe (bkz. 8c) |
