@@ -280,3 +280,16 @@ def test_ozet_onbellegi_yazinca_yenilenir(c):
     r = c.post("/api/cagri", json={"metin": "Yazıcı etiketleri boş çıkarıyor, ribon bitmiş", "vardiya": "gunduz"})
     assert r.status_code in (200, 201), r.text
     assert c.get("/api/ozet").json()["usta"] != a["usta"]
+
+
+def test_kurumda_ip_siniri_nat_icin_genis():
+    """Kurumda bütün çalışanlar tek dış IP'den (NAT) gelebilir: demo sınırı (40/300) tüm şirkete yetmez."""
+    import subprocess, sys
+    kod = "import emanet.api as a; print(a.YAZMA_SINIRI, a.OKUMA_SINIRI)"
+    def oku(**env):
+        import os
+        e = {**os.environ, **env}
+        return subprocess.run([sys.executable, "-c", kod], env=e, capture_output=True, text=True, check=True).stdout.split()
+    assert oku(EMANET_ZIYARETCI="1") == ["40", "300"]
+    assert oku(EMANET_ZIYARETCI="0") == ["400", "3000"]
+    assert oku(EMANET_ZIYARETCI="0", EMANET_ISTEK_SINIRI="55") == ["55", "3000"]
