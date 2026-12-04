@@ -36,8 +36,11 @@ WEB = Path(__file__).resolve().parent.parent / "web"
 log = logging.getLogger("emanet")
 
 # --- Sınırlar ve ayarlar (ortam değişkenleri) -----------------------------------------------------------
-YAZMA_SINIRI = int(os.environ.get("EMANET_ISTEK_SINIRI", "40"))      # IP başına dakikada yazma (POST) isteği
-OKUMA_SINIRI = int(os.environ.get("EMANET_OKUMA_SINIRI", "300"))     # IP başına dakikada tüm /api istekleri
+# IP başına dakikada istek. Kurumda (EMANET_ZIYARETCI=0) bütün çalışanlar tek dış IP'den (NAT) gelebilir; demo
+# değerleri (40/300) tüm şirket için paylaşılınca çağrı açılışları 429 alırdı. Kurumda 10 katı (4 Aralık 2026).
+_KURUM = os.environ.get("EMANET_ZIYARETCI", "1") != "1"
+YAZMA_SINIRI = int(os.environ.get("EMANET_ISTEK_SINIRI", "400" if _KURUM else "40"))     # yazma (POST)
+OKUMA_SINIRI = int(os.environ.get("EMANET_OKUMA_SINIRI", "3000" if _KURUM else "300"))   # tüm /api istekleri
 MCP_SINIRI = 60                                                       # IP başına dakikada MCP isteği
 GOVDE_SINIRI = 2_200_000                                              # bayt (genel sınır)
 DOKUM_GOVDE_SINIRI = 6_600_000                                        # bayt (yalnız döküm analizi: 6 MB CSV, ~60.000 satır)
