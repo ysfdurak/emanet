@@ -6,7 +6,7 @@ Her sürümde ya da doğrulamada güncellenir; `tools/durum-kontrol.mjs` CI'da t
 | Alan | Değer |
 |---|---|
 | **Sürüm** | sürüm numarası yok, yayın tarihleri sürüm notlarında / commit geçmişinde |
-| **Son doğrulama** | 2026-12-02 · kurum paketi: yedek aracı, 1.0.0 → 1.1.0 geçiş testi, /healthz sürüm; yük testi 100 etkin kullanıcı p95 53 ms, 200'de 517 ms, 500'de 4,1 sn (tek süreç; deploy/KURULUM.md), ziyaretçi bağlantısı hatası düzeltildi; gerçek veriyle kıyas (UCI ServiceNow); 166 test (docs/KIYAS.md) |
+| **Son doğrulama** | 2026-12-04 · kullanıcı gibi deneyen ajan (1000 kişi yük altında) bulguları düzeltildi: ekran geçiş yarışı, Türkçe bağlantı iletisi; 169 test · önceki: kurum paketi: yedek aracı, 1.0.0 → 1.1.0 geçiş testi, /healthz sürüm; yük testi 100 etkin kullanıcı p95 53 ms, 200'de 517 ms, 500'de 4,1 sn (tek süreç; deploy/KURULUM.md), ziyaretçi bağlantısı hatası düzeltildi; gerçek veriyle kıyas (UCI ServiceNow); 166 test (docs/KIYAS.md) |
 | **Test** | `pytest -q` (risk, API, MCP) |
 | **Demo** | yok: VPS kurulumu bekliyor; depodaki örnek veriyle yerelde çalışır |
 | **Yayın** | VPS, Docker Compose + Caddy (ters vekil); elle `docker compose up -d` |
