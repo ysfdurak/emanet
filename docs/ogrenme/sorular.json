@@ -1,0 +1,1915 @@
+{
+  "surum": 1,
+  "proje": "emanet",
+  "ad": "Emanet + Usta",
+  "depo": "https://github.com/ysfdurak/emanet",
+  "aciklama": "Hâkimiyet Atölyesi soru bankası. HAKIMIYET.md'deki sorulardan ve 5 Aralık 2026 sınavından üretildi. Kaynak alıntısı dosyada aynen geçmelidir; tools/ogrenme-kontrol.mjs bunu denetler.",
+  "uniteler": [
+    {
+      "id": "u0",
+      "ad": "Projeyi anlatmak (mülakat)"
+    },
+    {
+      "id": "u1",
+      "ad": "Veri ve iki kaynak"
+    },
+    {
+      "id": "u2",
+      "ad": "Usta: makine öğrenmesi"
+    },
+    {
+      "id": "u3",
+      "ad": "Kişi modeli ve paylaştırma"
+    },
+    {
+      "id": "u4",
+      "ad": "Usta: iş kuralları"
+    },
+    {
+      "id": "u5",
+      "ad": "Otomasyon"
+    },
+    {
+      "id": "u6",
+      "ad": "Risk puanı"
+    },
+    {
+      "id": "u7",
+      "ad": "Ya giderse ve eğitim planı"
+    },
+    {
+      "id": "u8",
+      "ad": "Görmekten ölçmeye"
+    },
+    {
+      "id": "u9",
+      "ad": "Değişimler: geçiş, yeni personel, ayrılış"
+    },
+    {
+      "id": "u10",
+      "ad": "Kendi verinle yerelde"
+    },
+    {
+      "id": "u11",
+      "ad": "Eğitim içeriği, devir ve çağrı formu"
+    },
+    {
+      "id": "u12",
+      "ad": "Arayüz, API, MCP ve yayın"
+    }
+  ],
+  "sorular": [
+    {
+      "id": "em-s01",
+      "unite": "u0",
+      "tur": "mulakatci",
+      "soru": "Emanet'i 30 saniyede, teknik terim kullanmadan bir İK direktörüne anlat. Şirketler bugün bu sorunu nasıl yönetiyor, sen ne farklı yaptın?",
+      "cevap": "İK kilit kişi riskine organizasyon şemasından ve beyan edilen yetkinliklerden bakar. Emanet operasyon verisinden bakar: işi fiilen kim çözüyor. Kâğıtta 5 kişi yetkin, veride 1 kişi çıkabiliyor; aradaki fark riskin kendisi. Emanet hangi konunun tek kişiye kaldığını puanlar, o kişi giderse ne olacağını hesaplar ve eğitim saatini en çok riski düşürecek yere dağıtır. Usta da sistemsel çağrıları geçmişten öğrenerek doğru kişiye yönlendirir ve sorunun nasıl çözüldüğünü gösterir.",
+      "anahtar": [
+        "organizasyon şeması|beyan",
+        "fiilen|kim çözüyor",
+        "kâğıtta|fark",
+        "eğitim",
+        "Usta|yönlendir"
+      ],
+      "ipuclari": [
+        "docs/HAKIMIYET.md",
+        "Mülakatta gelebilecek üç soru › Bunu neden yaptın?",
+        "İK kilit kişi…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "İK kilit kişi riskine organizasyon şemasından bakar"
+        }
+      ]
+    },
+    {
+      "id": "em-s02",
+      "unite": "u0",
+      "tur": "mulakatci",
+      "soru": "Bir kişiye bağımlılık riskini nasıl puanlıyorsun? Formülü, girdileri ve ağırlıkları söyle. Riski ne düşürür?",
+      "cevap": "puan = 100 × (0,45 × yoğunlaşma + 0,35 × yedek riski + 0,20 × yazısızlık) × kritiklik çarpanı. Yoğunlaşma: son 90 günde konuyu en çok çözen kişinin payı. Yedek riski: konuyu en az 3 kez çözmüş kişi sayısı (0-1 → 1,0; 2 → 0,5; 3 → 0,2; 4+ → 0). Yazısızlık: çözüm kartı yoksa 1. Kritiklik çarpanı 0,6 / 0,8 / 1,0. 60 ve üstü kırmızı, 35-59 sarı. Riski düşürenler: yeni yedek eğitmek, çözüm kartı yazdırmak, otomasyon (otomasyonla kapanan pay yoğunlaşma ve yedek bileşenlerini küçültür). Ağırlıklar bir tercih, veriyle kanıtlanmış değil.",
+      "anahtar": [
+        "0,45",
+        "0,35",
+        "0,20",
+        "90 gün",
+        "en az 3",
+        "kart",
+        "otomasyon"
+      ],
+      "ipuclari": [
+        "emanet/risk.py › puan_hesapla",
+        "HAKIMIYET.md › 4. Emanet: risk puanı",
+        "Üç bileşen ve bir çarpan"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "puan = 100 × (0,45 × yoğunlaşma + 0,35 × yedek riski + 0,20 × yazısızlık) × kritiklik çarpanı"
+        },
+        {
+          "dosya": "emanet/risk.py",
+          "alinti": "PENCERE_GUN = 90"
+        }
+      ]
+    },
+    {
+      "id": "em-s03",
+      "unite": "u0",
+      "tur": "mulakatci",
+      "soru": "Emanet ile Usta neden tek bir projede? Ayrı olsalar ne kaybederdin?",
+      "cevap": "Usta tek başına geçmişte kimin çözdüğünü öğrenir; iş hep aynı kişiye gittiyse onu önerir ve Emanet'in azaltmaya çalıştığı bağımlılığı besler. Birlikteyken döngü kapanır: Usta'nın kapanan çağrıları Emanet'in risk verisi olur, Emanet'in eğitim planı da Usta'nın çırak modunu ve paylaştırmasını yönlendirir. Emanet Usta olmadan da çalışır (rapor düzeyinde bir döküm yeter), ama o zaman yalnız riski görür, değiştiremez.",
+      "anahtar": [
+        "bağımlılığı besler|aynı kişiye",
+        "döngü",
+        "çırak|paylaştırma",
+        "döküm|Usta olmadan"
+      ],
+      "ipuclari": [
+        "emanet/ogrenme.py",
+        "HAKIMIYET.md › 2b. Kişi modeli",
+        "İş hep aynı kişiye…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Usta, Emanet'in"
+        }
+      ]
+    },
+    {
+      "id": "em-s04",
+      "unite": "u0",
+      "tur": "mulakatci",
+      "soru": "Usta yeni bir çağrıyı kime vereceğine nasıl karar veriyor? 'İyi çözdü'yü neyle ölçüyorsun?",
+      "cevap": "İki model var: harf parçaları (3-5 harf) üzerinde TF-IDF ve lojistik regresyonla konu modeli, aynı yöntemle kişi modeli. Kişi modeli herkese olasılık verir; izindekiler ve vardiyada olmayanlar elenir. Eğitimde her çağrı 'konunun ortanca süresi ÷ bu çağrının süresi' kadar ağırlık alır (0,5-1,5), açan kişi 'çözüldü' dediyse ×1,1. Sonra kurallar: kişinin 3+ açık çağrısı varsa konuyu bilen daha boş biri; vardiyada konunun %60'ından fazlasını tek kişi çözüyorsa paylaştırma (acil ve kritikte yok). Hacme değil hıza ve teyide bakılır, çünkü 'kim çözdü' aslında 'kime verildi'yi yansıtır.",
+      "anahtar": [
+        "TF-IDF|lojistik",
+        "ortanca süre",
+        "1,1|çözüldü",
+        "%60|paylaştır",
+        "kime verildi"
+      ],
+      "ipuclari": [
+        "emanet/ogrenme.py › kalite_agirliklari",
+        "HAKIMIYET.md › 2b. Kişi modeli",
+        "Yavaş çözülenler az sayılır"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "konunun ortanca süresi / bu çağrının süresi"
+        },
+        {
+          "dosya": "emanet/ogrenme.py",
+          "alinti": "def kalite_agirliklari"
+        }
+      ]
+    },
+    {
+      "id": "em-s05",
+      "unite": "u0",
+      "tur": "senaryo",
+      "soru": "WMS değişti; yeni sistem için hiç geçmiş çağrı yok. Risk puanı ve yönlendirme ne yapar?",
+      "cevap": "Geçiş kaydedilince yeni konu ilk 60 gün (ya da 10 çağrıya kadar) 'yeni' sayılır ve puanı geçicidir: kâğıtta yetkin olanlar ve anahtar kullanıcılar 3 çözümlü sayılır. En az 5 çağrıda tek kişinin payı %60'ı geçerse geçici puan bırakılır ve 'bilgi tek kişide toplanıyor' uyarısı çıkar. Eski konunun çağrıları konu modelinde yeni etiketle öğrenilir; kişi modelinde ağırlıkları 0,4. Metin belirsizse (en yüksek olasılık %45'in altında) sistem tahmin etmez, kullanıcıya konuyu seçtirir.",
+      "anahtar": [
+        "60 gün",
+        "geçici|beyan",
+        "5 çağrı",
+        "%60",
+        "0,4",
+        "%45"
+      ],
+      "ipuclari": [
+        "emanet/degisim.py › gecis_kaydet",
+        "HAKIMIYET.md › 6c. Değişimler",
+        "Yeni konu ilk 60 gün…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Yeni konu ilk 60 gün"
+        },
+        {
+          "dosya": "emanet/degisim.py",
+          "alinti": "def gecis_kaydet"
+        }
+      ]
+    },
+    {
+      "id": "em-s06",
+      "unite": "u0",
+      "tur": "mulakatci",
+      "soru": "Usta otomatik bir işlem yaptı ve yanlış gitti. Ne olur? Yetki sınırını nerede çiziyorsun?",
+      "cevap": "Makine öğrenmesi yalnız 'bu ne tür çağrı' der; 'otomatik yap' kararını yazılı kurallar verir. Üç yetki seviyesi var: otomatik (kilit açma, yazıcı onarımı, işe giriş paketi), onaylı otomatik (yöneticinin Teams onayından sonra; lisanslı yazılım, rol), yalnızca insan. Bir kontrol takılırsa çağrı nedeniyle insana kalır. Açan kişi 'çözülmedi' derse çağrı yeniden açılır, çözüm notu öğrenmeden çıkar ve reçetenin 'tutmadı' sayacı artar. 8 denemede başarı %40'ın altına düşerse reçete kendiliğinden askıya alınır; çağrı zaten insana gittiği için bu güvenli taraf.",
+      "anahtar": [
+        "kural",
+        "üç|yetki seviye",
+        "onaylı|Teams",
+        "çözülmedi|yeniden açılır",
+        "%40|askı"
+      ],
+      "ipuclari": [
+        "emanet/otomasyon.py",
+        "HAKIMIYET.md › 3b. Otomasyon ve 6c. Otomasyon sağlığı",
+        "Model ne der, kural ne der?"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "**Yetki seviyeleri:**"
+        },
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "%40'ın altı **askıya alma**"
+        }
+      ]
+    },
+    {
+      "id": "em-s07",
+      "unite": "u0",
+      "tur": "mulakatci",
+      "soru": "Bir şirket kendi çağrı verisiyle denemek istiyor. Veri nereden nereye gider? Sitede ziyaretçi ne yükleyebilir?",
+      "cevap": "Sitede çağrı verisi yüklenmez. Yalnızca metinsiz risk dökümü (kim, hangi konu, ne zaman) yüklenebilir: sunucuda bellekte geçici bir veritabanında analiz edilir, diske hiçbir şey yazılmaz. Çağrı metniyle deneme kişinin kendi makinesinde yapılır (yerel.py ile, istenirse takma adlarla); veri dışarı çıkmaz. MCP ziyaretçi kopyalarını görmez, yalnız ortak demo verisiyle çalışır. (Sınavda verilen 'veri Almanya'ya, MCP ile ABD'ye gider' cevabı yanlıştı.)",
+      "anahtar": [
+        "metinsiz|döküm",
+        "bellek",
+        "diske yazılmaz|diske",
+        "kendi makine|yerel",
+        "MCP ziyaretçi|ortak demo"
+      ],
+      "ipuclari": [
+        "emanet/yerel.py",
+        "HAKIMIYET.md › 6d. Kendi verinle yerelde",
+        "Şirket verisi dışarı…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Gerçek veriyle deneme sitede değil"
+        },
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "hiçbir şey diske yazılmaz"
+        }
+      ]
+    },
+    {
+      "id": "em-s08",
+      "unite": "u0",
+      "tur": "mulakatci",
+      "soru": "Emanet nerede ve nasıl çalışıyor? MCP neden var, kurumda neden varsayılan kapalı?",
+      "cevap": "VPS'te Docker konteynerinde: sabit sürümlü Python imajı, root olmayan kullanıcı, salt okunur kök, yalnız /veri ve küçük /tmp yazılabilir, cap_drop ALL, bellek ve süreç sınırı. Port açılmaz; Caddy ters vekili isteği konteynere iletir. Veri SQLite'ta. MCP, Claude'un web ile aynı çekirdek fonksiyonlarını araç olarak çağırmasını sağlar; kural tek yerde yazılı olduğu için iki yol aynı sonucu verir. Kurumda EMANET_MCP=0 varsayılan: yapay zekâ bağlantısını kurum kendisi açar; açıksa Bearer anahtarı ister.",
+      "anahtar": [
+        "Docker|konteyner",
+        "Caddy",
+        "SQLite",
+        "aynı çekirdek|aynı fonksiyon",
+        "varsayılan|EMANET_MCP"
+      ],
+      "ipuclari": [
+        "emanet/api.py › MCP_ACIK",
+        "HAKIMIYET.md › 8. MCP ve 9. Yayın",
+        "Konteyner, vekil, veri"
+      ],
+      "kaynak": [
+        {
+          "dosya": "emanet/api.py",
+          "alinti": "varsayılan KAPALI"
+        },
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "**Konteyner:** salt okunur kök"
+        }
+      ]
+    },
+    {
+      "id": "em-s09",
+      "unite": "u0",
+      "tur": "mulakatci",
+      "soru": "Emanet'in yanlış sonuç vereceği bir durum anlat. En zayıf varsayımı hangisi?",
+      "cevap": "Üç güçlü cevap: 1) Ağırlıklar (0,45 / 0,35 / 0,20) bir tercih, veriyle kanıtlanmadı; kurum tek satırda değiştirebilir. 2) 'Kim çözdü' aslında 'kime verildi'yi yansıtır; geçmiş atama alışkanlığı bağımlılığın kendisi olabilir. 3) Döküm 14 günden uzun gelmezse son haftaların çözümleri eksik kalır, yetkin sayısı düşer ve risk yapay olarak yükselir. Ayrıca sentetik veride %93 çıkan konu doğruluğu gerçek veride düşer.",
+      "anahtar": [
+        "ağırlık|tercih",
+        "kime verildi|atama",
+        "döküm|14 gün",
+        "sentetik|%93"
+      ],
+      "ipuclari": [
+        "emanet/risk.py",
+        "HAKIMIYET.md › 4. Emanet: risk puanı, iki ince nokta",
+        "Ağırlıklar…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Ağırlıklar (0,45 / 0,35 / 0,20) bir tercihtir"
+        }
+      ]
+    },
+    {
+      "id": "em-s10",
+      "unite": "u0",
+      "tur": "mulakatci",
+      "soru": "Pilotu hangi ölçütlerle başarılı sayarsın? Gerçek bir şirkette ilk 90 günde neyi ölçerdin?",
+      "cevap": "Emanet tarafı: kırmızı konu sayısı ve risk seyri, konu başına yedek sayısı, tek kişide toplanma payı, plan tutma oranı (öğrenen plan tarihinden sonra o konuda 3 çağrı çözdü mü, kart yazıldı mı) ve hedef puana inen konu sayısı. Usta tarafı: konuyu bilen kişiye gitme oranı, çözüm süresi, yeniden açılan çağrı oranı, otomasyonla kapanan pay. 'Doğru kişiyi tahmin etti mi' (isabet) tek başına yanlış ölçü, çünkü paylaştırma bilerek başka birini seçer.",
+      "anahtar": [
+        "kırmızı|risk seyri",
+        "yedek",
+        "tutma oranı|3 çağrı",
+        "bilene gitme|süre",
+        "isabet"
+      ],
+      "ipuclari": [
+        "emanet/takip.py › plan_takibi",
+        "HAKIMIYET.md › 6b. Görmekten ölçmeye",
+        "Riski gör → karar al → ölç"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Tutma oranı ve hedef puana inen konu sayısı"
+        },
+        {
+          "dosya": "emanet/takip.py",
+          "alinti": "def plan_takibi"
+        }
+      ]
+    },
+    {
+      "id": "em-1",
+      "unite": "u1",
+      "tur": "yaz",
+      "soru": "Emanet neden kendi veri tablosuna ihtiyaç duymuyor?",
+      "cevap": "Her şey kapalı çağrılardaki \"kim çözdü\" bilgisinden türetiliyor.",
+      "anahtar": [
+        "kim çözdü",
+        "kapalı çağrı"
+      ],
+      "ipuclari": [
+        "emanet/ice_aktar.py",
+        "HAKIMIYET.md › 1. Veri (db.py, katalog.py, veri_uret.py, ice_aktar.py)",
+        "Her şey kapalı…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Emanet neden kendi veri tablosuna ihtiyaç duymuyor?"
+        },
+        {
+          "dosya": "emanet/ice_aktar.py",
+          "alinti": "def yukle"
+        }
+      ]
+    },
+    {
+      "id": "em-2",
+      "unite": "u1",
+      "tur": "yaz",
+      "soru": "Tohum (seed) ne işe yarıyor, neden sabit?",
+      "cevap": "Rastgele seçimleri tekrarlanabilir yapar; aynı veri çıktığı için testler ve demo tutarlı kalır.",
+      "anahtar": [
+        "tekrarlanabilir",
+        "tutarlı|aynı veri"
+      ],
+      "ipuclari": [
+        "emanet/ice_aktar.py",
+        "HAKIMIYET.md › 1. Veri (db.py, katalog.py, veri_uret.py, ice_aktar.py)",
+        "Rastgele seçimleri tekrarlanabilir…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Tohum (seed) ne işe yarıyor, neden sabit?"
+        },
+        {
+          "dosya": "emanet/ice_aktar.py",
+          "alinti": "def yukle"
+        }
+      ]
+    },
+    {
+      "id": "em-3",
+      "unite": "u1",
+      "tur": "yaz",
+      "soru": "Teknik arızalar neden Usta'da değil de döküm olarak geliyor?",
+      "cevap": "Gerçekte teknik arızalar bakım sisteminde tutulur ve Usta'nın yönlendirme işi değildir; ama bilgi",
+      "anahtar": [
+        "bakım sistemi",
+        "yönlendirme işi değil|Usta'nın",
+        "bilgi riski|döküm"
+      ],
+      "ipuclari": [
+        "emanet/ice_aktar.py",
+        "HAKIMIYET.md › 1. Veri (db.py, katalog.py, veri_uret.py, ice_aktar.py)",
+        "Gerçekte teknik arızalar…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Teknik arızalar neden Usta'da değil de döküm olarak geliyor?"
+        },
+        {
+          "dosya": "emanet/ice_aktar.py",
+          "alinti": "def yukle"
+        }
+      ]
+    },
+    {
+      "id": "em-4",
+      "unite": "u2",
+      "tur": "yaz",
+      "soru": "\"Sistem hata veriyor\" yazınca sistem neden soru soruyor?",
+      "cevap": "Metinde ayırt edici bir ifade yok; en yüksek olasılık %45'in altında kalıyor.",
+      "anahtar": [
+        "ayırt edici|belirleyici",
+        "%45"
+      ],
+      "ipuclari": [
+        "emanet/ogrenme.py",
+        "HAKIMIYET.md › 2. Usta: makine öğrenmesi (ogrenme.py)",
+        "Metinde ayırt edici…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "\"Sistem hata veriyor\" yazınca sistem neden soru soruyor?"
+        },
+        {
+          "dosya": "emanet/ogrenme.py",
+          "alinti": "def kalite_agirliklari"
+        }
+      ]
+    },
+    {
+      "id": "em-5",
+      "unite": "u2",
+      "tur": "bozarak",
+      "soru": "Harf parçaları yerine bütün sözcükler kullanılsaydı ne bozulurdu?",
+      "cevap": "\"terminali\", \"terminalde\", \"termnal\" üç ayrı sözcük olurdu; model birinden öğrendiğini",
+      "anahtar": [
+        "üç ayrı|ayrı sözcük",
+        "aktaramaz"
+      ],
+      "ipuclari": [
+        "emanet/ogrenme.py",
+        "HAKIMIYET.md › 2. Usta: makine öğrenmesi (ogrenme.py)",
+        "\"terminali\", \"terminalde\", \"termnal\"…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Harf parçaları yerine bütün sözcükler kullanılsaydı ne bozul"
+        },
+        {
+          "dosya": "emanet/ogrenme.py",
+          "alinti": "def kalite_agirliklari"
+        }
+      ]
+    },
+    {
+      "id": "em-6",
+      "unite": "u2",
+      "tur": "yaz",
+      "soru": "Test kümesi neden rastgele değil de tarihe göre ayrıldı?",
+      "cevap": "Gerçek kullanımda model hep geçmişle eğitilip gelecekte kullanılır. Rastgele bölmek, aynı",
+      "anahtar": [
+        "geçmişle eğit|gelecek",
+        "şişir"
+      ],
+      "ipuclari": [
+        "emanet/ogrenme.py",
+        "HAKIMIYET.md › 2. Usta: makine öğrenmesi (ogrenme.py)",
+        "Gerçek kullanımda model…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Test kümesi neden rastgele değil de tarihe göre ayrıldı?"
+        },
+        {
+          "dosya": "emanet/ogrenme.py",
+          "alinti": "def kalite_agirliklari"
+        }
+      ]
+    },
+    {
+      "id": "em-7",
+      "unite": "u2",
+      "tur": "senaryo",
+      "soru": "Model bir kişiye %98 diyor ama çağrı başkasına gidiyor. Neden?",
+      "cevap": "O kişi izinde ya da vardiyada değil; atama yalnızca müsait olanlar arasından yapılır.",
+      "anahtar": [
+        "izin|vardiya",
+        "müsait"
+      ],
+      "ipuclari": [
+        "emanet/ogrenme.py",
+        "HAKIMIYET.md › 2. Usta: makine öğrenmesi (ogrenme.py)",
+        "O kişi izinde…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Model bir kişiye %98 diyor ama çağrı başkasına gidiyor. Nede"
+        },
+        {
+          "dosya": "emanet/ogrenme.py",
+          "alinti": "def kalite_agirliklari"
+        }
+      ]
+    },
+    {
+      "id": "em-33",
+      "unite": "u3",
+      "tur": "yaz",
+      "soru": "Kişi modelinin isabeti neden \"doğru atama\" demek değil?",
+      "cevap": "Etiket \"kim çözdü\"; bu da kime verildiğini yansıtır. Model geçmiş atama alışkanlığını tekrar etmekte başarılı olabilir, ama o alışkanlık bağımlılığın kendisi olabilir.",
+      "anahtar": [
+        "kime verildi|atama alışkanlığı",
+        "bağımlılık"
+      ],
+      "ipuclari": [
+        "emanet/ogrenme.py",
+        "HAKIMIYET.md › 2b. Kişi modeli: \"kime verilirdi\" değil \"kim iyi çözer\" (ogrenme.py → kalite_agirliklari, paylastirma_secimi)",
+        "Etiket \"kim çözdü\";…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Kişi modelinin isabeti neden \"doğru atama\" demek değil?"
+        },
+        {
+          "dosya": "emanet/ogrenme.py",
+          "alinti": "def paylastirma_secimi"
+        }
+      ]
+    },
+    {
+      "id": "em-34",
+      "unite": "u3",
+      "tur": "yaz",
+      "soru": "Paylaştırmayı ölçerken neden isabet kullanılmadı?",
+      "cevap": "Paylaştırma bilerek modelin (ve geçmişin) seçmediği kişiyi seçer; isabeti düşük çıkması amacına ulaştığını gösterir. Doğru soru \"konuyu bilen birine mi gitti, iş ne kadar sürdü, bilgi dağıldı mı?\"",
+      "anahtar": [
+        "bilerek",
+        "bilen|süre|dağıldı"
+      ],
+      "ipuclari": [
+        "emanet/ogrenme.py",
+        "HAKIMIYET.md › 2b. Kişi modeli: \"kime verilirdi\" değil \"kim iyi çözer\" (ogrenme.py → kalite_agirliklari, paylastirma_secimi)",
+        "Paylaştırma bilerek modelin…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Paylaştırmayı ölçerken neden isabet kullanılmadı?"
+        },
+        {
+          "dosya": "emanet/ogrenme.py",
+          "alinti": "def paylastirma_secimi"
+        }
+      ]
+    },
+    {
+      "id": "em-35",
+      "unite": "u3",
+      "tur": "yaz",
+      "soru": "Paylaştırma neden sipariş dalgası konusunda hiç devreye girmiyor?",
+      "cevap": "Vardiyada konuyu bilen ikinci kimse yok; paylaştırma yetkinliği olmayan birine çağrı vermez. Orada çözüm, eğitim planıyla yeni bir yedek yetiştirmek.",
+      "anahtar": [
+        "ikinci kimse yok|bilen",
+        "eğitim planı|yedek"
+      ],
+      "ipuclari": [
+        "emanet/ogrenme.py",
+        "HAKIMIYET.md › 2b. Kişi modeli: \"kime verilirdi\" değil \"kim iyi çözer\" (ogrenme.py → kalite_agirliklari, paylastirma_secimi)",
+        "Vardiyada konuyu bilen…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Paylaştırma neden sipariş dalgası konusunda hiç devreye girm"
+        },
+        {
+          "dosya": "emanet/ogrenme.py",
+          "alinti": "def paylastirma_secimi"
+        }
+      ]
+    },
+    {
+      "id": "em-8",
+      "unite": "u4",
+      "tur": "yaz",
+      "soru": "Model neden doğrudan \"kişiyi\" seçmiyor, araya `usta.py` neden giriyor?",
+      "cevap": "Model \"geçmişte kim çözerdi\" der; \"şu an kim müsait\" bilgisi modelde yok. İzin ve vardiya kesin",
+      "anahtar": [
+        "müsait",
+        "kural",
+        "modelde yok|öğrenilecek"
+      ],
+      "ipuclari": [
+        "emanet/usta.py",
+        "HAKIMIYET.md › 3. Usta: iş kuralları (usta.py)",
+        "Model \"geçmişte kim…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Model neden doğrudan \"kişiyi\" seçmiyor, araya `usta.py` nede"
+        },
+        {
+          "dosya": "emanet/usta.py",
+          "alinti": "def _cirak_sec"
+        }
+      ]
+    },
+    {
+      "id": "em-19",
+      "unite": "u5",
+      "tur": "yaz",
+      "soru": "Makine öğrenmesi neden \"otomatik yap\" kararını vermiyor?",
+      "cevap": "Model yanılabilir; yanlış bir otomatik işlem geri alınması zor bir sonuç doğurabilir. Kurallar açık ve denetlenebilir; model yalnızca hangi kuralın devreye gireceğini önerir.",
+      "anahtar": [
+        "yanılabilir",
+        "geri alın",
+        "kural|denetlenebilir"
+      ],
+      "ipuclari": [
+        "emanet/otomasyon.py",
+        "HAKIMIYET.md › 3b. Otomasyon (otomasyon.py)",
+        "Model yanılabilir; yanlış…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Makine öğrenmesi neden \"otomatik yap\" kararını vermiyor?"
+        },
+        {
+          "dosya": "emanet/otomasyon.py",
+          "alinti": "def otomasyon_paylari"
+        }
+      ]
+    },
+    {
+      "id": "em-20",
+      "unite": "u5",
+      "tur": "yaz",
+      "soru": "Notlardan çıkan reçete neden hemen çalıştırılmıyor?",
+      "cevap": "Not insan için yazılmış bir cümle; bir programın çalıştırabilmesi için her adımın hangi sistemde hangi işlemle ve nasıl doğrulanacağı tanımlanmalı. Bu tanım BT'nin onayıyla yapılır.",
+      "anahtar": [
+        "insan için",
+        "hangi sistem|hangi işlem",
+        "BT"
+      ],
+      "ipuclari": [
+        "emanet/otomasyon.py",
+        "HAKIMIYET.md › 3b. Otomasyon (otomasyon.py)",
+        "Not insan için…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Notlardan çıkan reçete neden hemen çalıştırılmıyor?"
+        },
+        {
+          "dosya": "emanet/otomasyon.py",
+          "alinti": "def otomasyon_paylari"
+        }
+      ]
+    },
+    {
+      "id": "em-21",
+      "unite": "u5",
+      "tur": "yaz",
+      "soru": "Kullanıcı \"çözülmedi\" derse sistemde neler değişir?",
+      "cevap": "Çağrı yeniden açılır, çözüm notu silinir (öğrenmeye girmez), otomasyonsa reçetenin \"tutmadı\" sayacı artar ve çalışma \"tutmadı\" durumuna geçer.",
+      "anahtar": [
+        "yeniden açılır",
+        "öğrenmeye girmez|not silinir",
+        "tutmadı"
+      ],
+      "ipuclari": [
+        "emanet/otomasyon.py",
+        "HAKIMIYET.md › 3b. Otomasyon (otomasyon.py)",
+        "Çağrı yeniden açılır,…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Kullanıcı \"çözülmedi\" derse sistemde neler değişir?"
+        },
+        {
+          "dosya": "emanet/otomasyon.py",
+          "alinti": "def otomasyon_paylari"
+        }
+      ]
+    },
+    {
+      "id": "em-22",
+      "unite": "u5",
+      "tur": "yaz",
+      "soru": "Üç kişi aynı anda kurulum istedi. Neden toplu arıza sayılmıyor?",
+      "cevap": "Talepler kişiye özgüdür, aynı arızanın belirtisi değildir; ayrıca aynı kişinin çağrıları sayılmaz.",
+      "anahtar": [
+        "kişiye özgü",
+        "aynı arıza|belirti"
+      ],
+      "ipuclari": [
+        "emanet/otomasyon.py",
+        "HAKIMIYET.md › 3b. Otomasyon (otomasyon.py)",
+        "Talepler kişiye özgüdür,…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Üç kişi aynı anda kurulum istedi. Neden toplu arıza sayılmıy"
+        },
+        {
+          "dosya": "emanet/otomasyon.py",
+          "alinti": "def otomasyon_paylari"
+        }
+      ]
+    },
+    {
+      "id": "em-9",
+      "unite": "u6",
+      "tur": "senaryo",
+      "soru": "Bir konunun kartı var, 4 kişi düzenli çözüyor, kritikliği 3. Puanı kabaca kaç olur?",
+      "cevap": "Yoğunlaşma 0,3 civarıysa 100 × 0,45 × 0,3 ≈ 14.",
+      "anahtar": [
+        "0,3|yoğunlaşma",
+        "14"
+      ],
+      "ipuclari": [
+        "emanet/risk.py",
+        "HAKIMIYET.md › 4. Emanet: risk puanı (risk.py → puan_hesapla, risk_haritasi)",
+        "Yoğunlaşma 0,3 civarıysa…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Bir konunun kartı var, 4 kişi düzenli çözüyor, kritikliği 3."
+        },
+        {
+          "dosya": "emanet/risk.py",
+          "alinti": "def puan_hesapla"
+        }
+      ]
+    },
+    {
+      "id": "em-10",
+      "unite": "u6",
+      "tur": "senaryo",
+      "soru": "Kâğıtta 5 kişi yetkin, haritada 1. Bu farkı sistem nereden çıkarıyor?",
+      "cevap": "Beyan `yetkinlik_beyan` tablosundan, gerçek sayı son 90 günde en az 3 çözümü olanlardan.",
+      "anahtar": [
+        "beyan|yetkinlik_beyan",
+        "90 gün",
+        "en az 3|3 çözüm"
+      ],
+      "ipuclari": [
+        "emanet/risk.py",
+        "HAKIMIYET.md › 4. Emanet: risk puanı (risk.py → puan_hesapla, risk_haritasi)",
+        "Beyan `yetkinlik_beyan` tablosundan,…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Kâğıtta 5 kişi yetkin, haritada 1. Bu farkı sistem nereden ç"
+        },
+        {
+          "dosya": "emanet/risk.py",
+          "alinti": "def puan_hesapla"
+        }
+      ]
+    },
+    {
+      "id": "em-10b",
+      "unite": "u6",
+      "tur": "yaz",
+      "soru": "Çözüm notları neden puana dahil değil?",
+      "cevap": "Notlar dağınık ve kimse onaylamamış; kart ise üzerinde anlaşılmış yazılı yoldur. Not oranı",
+      "anahtar": [
+        "dağınık",
+        "onaylama",
+        "kart"
+      ],
+      "ipuclari": [
+        "emanet/risk.py",
+        "HAKIMIYET.md › 4. Emanet: risk puanı (risk.py → puan_hesapla, risk_haritasi)",
+        "Notlar dağınık ve…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Çözüm notları neden puana dahil değil?"
+        },
+        {
+          "dosya": "emanet/risk.py",
+          "alinti": "def puan_hesapla"
+        }
+      ]
+    },
+    {
+      "id": "em-11",
+      "unite": "u7",
+      "tur": "yaz",
+      "soru": "Çözüm kartı \"ya giderse\" sonucunu nasıl değiştiriyor?",
+      "cevap": "Geride bilen yoksa çarpan yazılı çözümle 1,5, onsuz 2,5; ayrıca yazısızlık puana 20 ekler.",
+      "anahtar": [
+        "1,5",
+        "2,5",
+        "20|yazısızlık"
+      ],
+      "ipuclari": [
+        "emanet/risk.py",
+        "HAKIMIYET.md › 5. Emanet: ya giderse (risk.py → ya_giderse)",
+        "Geride bilen yoksa…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Çözüm kartı \"ya giderse\" sonucunu nasıl değiştiriyor?"
+        },
+        {
+          "dosya": "emanet/risk.py",
+          "alinti": "def ya_giderse"
+        }
+      ]
+    },
+    {
+      "id": "em-12",
+      "unite": "u7",
+      "tur": "yaz",
+      "soru": "TL rakamı neden varsayılan olarak kapalı?",
+      "cevap": "Bekleme maliyeti kuruma göre değişir; uydurma bir rakam göstermektense kullanıcıya bırakıldı.",
+      "anahtar": [
+        "kuruma göre",
+        "uydurma"
+      ],
+      "ipuclari": [
+        "emanet/risk.py",
+        "HAKIMIYET.md › 5. Emanet: ya giderse (risk.py → ya_giderse)",
+        "Bekleme maliyeti kuruma…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "TL rakamı neden varsayılan olarak kapalı?"
+        },
+        {
+          "dosya": "emanet/risk.py",
+          "alinti": "def ya_giderse"
+        }
+      ]
+    },
+    {
+      "id": "em-13",
+      "unite": "u7",
+      "tur": "yaz",
+      "soru": "Basit kural neden her zaman en iyi sonucu vermez? Bir örnek düşün.",
+      "cevap": "Oranı iyi küçük adımlar bütçeyi yer, kalan saat büyük ve değerli bir adıma yetmez.",
+      "anahtar": [
+        "küçük adım|oranı iyi",
+        "bütçe",
+        "büyük"
+      ],
+      "ipuclari": [
+        "emanet/risk.py",
+        "HAKIMIYET.md › 6. Emanet: eğitim planı (risk.py → egitim_plani)",
+        "Oranı iyi küçük…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Basit kural neden her zaman en iyi sonucu vermez? Bir örnek "
+        },
+        {
+          "dosya": "emanet/risk.py",
+          "alinti": "def egitim_plani"
+        }
+      ]
+    },
+    {
+      "id": "em-14",
+      "unite": "u7",
+      "tur": "bozarak",
+      "soru": "Amaç fonksiyonu yalnızca \"toplam puan düşüşü\" olsaydı ne olurdu?",
+      "cevap": "Plan ucuz, düşük riskli konulara dağılır; kırmızı konular kırmızı kalırdı.",
+      "anahtar": [
+        "ucuz|düşük riskli",
+        "kırmızı"
+      ],
+      "ipuclari": [
+        "emanet/risk.py",
+        "HAKIMIYET.md › 6. Emanet: eğitim planı (risk.py → egitim_plani)",
+        "Plan ucuz, düşük…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Amaç fonksiyonu yalnızca \"toplam puan düşüşü\" olsaydı ne olu"
+        },
+        {
+          "dosya": "emanet/risk.py",
+          "alinti": "def egitim_plani"
+        }
+      ]
+    },
+    {
+      "id": "em-23",
+      "unite": "u8",
+      "tur": "yaz",
+      "soru": "Otomasyon payı neden yazısızlık bileşenini değil de bağımlılık bileşenlerini azaltıyor?",
+      "cevap": "Yazısızlık \"çözüm yazıya geçmiş mi\" sorusu; otomasyon ise o işin bir kısmını kişiye muhtaç olmaktan çıkarır. Otomasyonla kapanan çağrı uzmanı beklemez, bu yüzden bağımlılık bileşenleri küçülür.",
+      "anahtar": [
+        "muhtaç|uzmanı beklemez",
+        "bağımlılık bileşen"
+      ],
+      "ipuclari": [
+        "emanet/takip.py",
+        "HAKIMIYET.md › 6b. Emanet: görmekten ölçmeye (risk.py, takip.py)",
+        "Yazısızlık \"çözüm yazıya…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Otomasyon payı neden yazısızlık bileşenini değil de bağımlıl"
+        },
+        {
+          "dosya": "emanet/takip.py",
+          "alinti": "def plan_takibi"
+        }
+      ]
+    },
+    {
+      "id": "em-24",
+      "unite": "u8",
+      "tur": "senaryo",
+      "soru": "İzin kontrolünde \"tarih kaydırmak çözmez\" mesajı ne zaman çıkar?",
+      "cevap": "Kritik bir konunun, izinli kişi dışında hiç yetkin yedeği yoksa: hangi tarih seçilse sonuç aynıdır.",
+      "anahtar": [
+        "kritik",
+        "yedeği yok|yetkin yedeği",
+        "tarih"
+      ],
+      "ipuclari": [
+        "emanet/takip.py",
+        "HAKIMIYET.md › 6b. Emanet: görmekten ölçmeye (risk.py, takip.py)",
+        "Kritik bir konunun,…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "İzin kontrolünde \"tarih kaydırmak çözmez\" mesajı ne zaman çı"
+        },
+        {
+          "dosya": "emanet/takip.py",
+          "alinti": "def plan_takibi"
+        }
+      ]
+    },
+    {
+      "id": "em-25",
+      "unite": "u8",
+      "tur": "yaz",
+      "soru": "Pratiği kalmamış yedek neden puanı değiştirmiyor da planı değiştiriyor?",
+      "cevap": "Pratiği kalmamış kişi bugün işi çözemeyebilir, yedek sayılmaz; ama onu yeniden yetiştirmek sıfırdan birini yetiştirmekten ucuzdur. Bu yüzden riski değil, planın maliyetini değiştirir.",
+      "anahtar": [
+        "çözemeyebilir|yedek sayılmaz",
+        "ucuz",
+        "plan"
+      ],
+      "ipuclari": [
+        "emanet/takip.py",
+        "HAKIMIYET.md › 6b. Emanet: görmekten ölçmeye (risk.py, takip.py)",
+        "Pratiği kalmamış kişi…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Pratiği kalmamış yedek neden puanı değiştirmiyor da planı de"
+        },
+        {
+          "dosya": "emanet/takip.py",
+          "alinti": "def plan_takibi"
+        }
+      ]
+    },
+    {
+      "id": "em-26",
+      "unite": "u8",
+      "tur": "yaz",
+      "soru": "Seyir grafiğinde ilk tarih neden verinin başı değil?",
+      "cevap": "İlk noktanın 90 günlük penceresinin tamamı veride olmalı; veri 180 gün olduğu için ilk nokta 90. günde başlar.",
+      "anahtar": [
+        "90 gün|pencere",
+        "180"
+      ],
+      "ipuclari": [
+        "emanet/takip.py",
+        "HAKIMIYET.md › 6b. Emanet: görmekten ölçmeye (risk.py, takip.py)",
+        "İlk noktanın 90…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Seyir grafiğinde ilk tarih neden verinin başı değil?"
+        },
+        {
+          "dosya": "emanet/takip.py",
+          "alinti": "def plan_takibi"
+        }
+      ]
+    },
+    {
+      "id": "em-27",
+      "unite": "u9",
+      "tur": "yaz",
+      "soru": "Yeni konunun puanı neden ilk günlerde gerçek veriyle değil beyanla hesaplanıyor? Ne zaman bırakılıyor?",
+      "cevap": "Birkaç çağrıyla hesaplanan yoğunlaşma gürültüdür: ilk çağrıyı kim alırsa %100 çıkar. Beyan zayıf ama elde olan tek bilgi. En az 5 çağrıda tek kişinin payı %60'ı geçince veri konuşmuş sayılır ve gerçek puan kullanılır; 60 gün ya da 10 çağrı dolunca konu normal hesaplanır.",
+      "anahtar": [
+        "gürültü|%100",
+        "beyan",
+        "5 çağrı",
+        "%60"
+      ],
+      "ipuclari": [
+        "emanet/degisim.py",
+        "HAKIMIYET.md › 6c. Değişimler (degisim.py, usta.py → çırak modu, otomasyon.py → sağlık)",
+        "Birkaç çağrıyla hesaplanan…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Yeni konunun puanı neden ilk günlerde gerçek veriyle değil b"
+        },
+        {
+          "dosya": "emanet/degisim.py",
+          "alinti": "def gecis_kaydet"
+        }
+      ]
+    },
+    {
+      "id": "em-28",
+      "unite": "u9",
+      "tur": "yaz",
+      "soru": "Çırak modunda neden kritik konular ve acil çağrılar öğrenene gitmiyor?",
+      "cevap": "Yanlış çözümün bedeli orada yüksek. Öğrenme, işi durdurmayacak çağrılarda ve yanında usta varken yapılmalı.",
+      "anahtar": [
+        "bedel",
+        "durdurmayacak|acil",
+        "usta|yanında"
+      ],
+      "ipuclari": [
+        "emanet/degisim.py",
+        "HAKIMIYET.md › 6c. Değişimler (degisim.py, usta.py → çırak modu, otomasyon.py → sağlık)",
+        "Yanlış çözümün bedeli…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Çırak modunda neden kritik konular ve acil çağrılar öğrenene"
+        },
+        {
+          "dosya": "emanet/degisim.py",
+          "alinti": "def gecis_kaydet"
+        }
+      ]
+    },
+    {
+      "id": "em-29",
+      "unite": "u9",
+      "tur": "yaz",
+      "soru": "Askıya alma neden kendiliğinden, insan onayı beklemeden yapılıyor?",
+      "cevap": "Bozuk otomasyon her çağrıda zaman kaybettirir ve kullanıcıya yanlış \"çözüldü\" diyebilir. Durdurmak güvenli tarafa düşmektir: çağrı zaten insana gider. Yeniden açmak ise bilinçli bir karardır.",
+      "anahtar": [
+        "zaman kaybı|yanlış",
+        "güvenli",
+        "insana gider"
+      ],
+      "ipuclari": [
+        "emanet/degisim.py",
+        "HAKIMIYET.md › 6c. Değişimler (degisim.py, usta.py → çırak modu, otomasyon.py → sağlık)",
+        "Bozuk otomasyon her…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Askıya alma neden kendiliğinden, insan onayı beklemeden yapı"
+        },
+        {
+          "dosya": "emanet/degisim.py",
+          "alinti": "def gecis_kaydet"
+        }
+      ]
+    },
+    {
+      "id": "em-30",
+      "unite": "u9",
+      "tur": "bozarak",
+      "soru": "Eski konunun çağrılarıyla yeni konuyu öğrenmenin riski ne?",
+      "cevap": "Yeni sistemde sorunlar değişmiş olabilir; model eski kalıpla yanlış konu önerebilir. Bu yüzden kişi modelinde eski çağrıların ağırlığı düşük ve her yeni çağrı modeli güncelliyor.",
+      "anahtar": [
+        "sorunlar değiş",
+        "ağırlık|0,4"
+      ],
+      "ipuclari": [
+        "emanet/degisim.py",
+        "HAKIMIYET.md › 6c. Değişimler (degisim.py, usta.py → çırak modu, otomasyon.py → sağlık)",
+        "Yeni sistemde sorunlar…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Eski konunun çağrılarıyla yeni konuyu öğrenmenin riski ne?"
+        },
+        {
+          "dosya": "emanet/degisim.py",
+          "alinti": "def gecis_kaydet"
+        }
+      ]
+    },
+    {
+      "id": "em-31",
+      "unite": "u9",
+      "tur": "yaz",
+      "soru": "Otomasyon riski düşürüyorsa neden \"sahip\" ayrıca izleniyor?",
+      "cevap": "Reçete bozulduğunda onu düzeltebilen tek kişi giderse otomasyon askıya düşer ve o konunun riski birden geri gelir. Bağımlılık ortadan kalkmaz, yer değiştirir.",
+      "anahtar": [
+        "yer değiştirir",
+        "askı",
+        "giderse"
+      ],
+      "ipuclari": [
+        "emanet/degisim.py",
+        "HAKIMIYET.md › 6c. Değişimler (degisim.py, usta.py → çırak modu, otomasyon.py → sağlık)",
+        "Reçete bozulduğunda onu…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Otomasyon riski düşürüyorsa neden \"sahip\" ayrıca izleniyor?"
+        },
+        {
+          "dosya": "emanet/degisim.py",
+          "alinti": "def gecis_kaydet"
+        }
+      ]
+    },
+    {
+      "id": "em-32",
+      "unite": "u9",
+      "tur": "bozarak",
+      "soru": "Döküm güncellenmezse risk neden düşmez de yükselir?",
+      "cevap": "Puan \"son 90 günde kim çözdü\"ye bakar. Son haftaların kayıtları gelmezse kişilerin çözüm sayısı eşiğin altına düşer, yetkin sayısı azalır.",
+      "anahtar": [
+        "90 gün",
+        "eşiğin altına|azalır"
+      ],
+      "ipuclari": [
+        "emanet/degisim.py",
+        "HAKIMIYET.md › 6c. Değişimler (degisim.py, usta.py → çırak modu, otomasyon.py → sağlık)",
+        "Puan \"son 90…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Döküm güncellenmezse risk neden düşmez de yükselir?"
+        },
+        {
+          "dosya": "emanet/degisim.py",
+          "alinti": "def gecis_kaydet"
+        }
+      ]
+    },
+    {
+      "id": "em-36",
+      "unite": "u10",
+      "tur": "yaz",
+      "soru": "Neden sitede çağrı yükleme yok da risk dökümü yükleme var?",
+      "cevap": "Risk dökümünde metin yok, yalnızca \"kim, hangi konu, ne zaman\"; bellekte işlenip silinir. Çağrı metni ise kişisel ve teknik bilgi taşır; onu kişisel bir siteye istemek projenin veri ilkesiyle çelişir.",
+      "anahtar": [
+        "metin yok|metinsiz",
+        "bellek",
+        "kişisel|veri ilkesi"
+      ],
+      "ipuclari": [
+        "emanet/yerel.py",
+        "HAKIMIYET.md › 6d. Kendi verinle yerelde (yerel.py)",
+        "Risk dökümünde metin…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Neden sitede çağrı yükleme yok da risk dökümü yükleme var?"
+        },
+        {
+          "dosya": "emanet/yerel.py",
+          "alinti": "def usta_yukle"
+        }
+      ]
+    },
+    {
+      "id": "em-37",
+      "unite": "u10",
+      "tur": "yaz",
+      "soru": "Süre sütunu yoksa ne çalışmaz?",
+      "cevap": "Kalite ağırlığı (süreye bakar), \"ya giderse\" ek bekleme süresi ve tahmini süre ölçüsü. Konu ve kişi tahmini, nasıl çözüldü ve risk haritası çalışır.",
+      "anahtar": [
+        "kalite ağırlığı",
+        "ek bekleme|ya giderse",
+        "süre"
+      ],
+      "ipuclari": [
+        "emanet/yerel.py",
+        "HAKIMIYET.md › 6d. Kendi verinle yerelde (yerel.py)",
+        "Kalite ağırlığı (süreye…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Süre sütunu yoksa ne çalışmaz?"
+        },
+        {
+          "dosya": "emanet/yerel.py",
+          "alinti": "def usta_yukle"
+        }
+      ]
+    },
+    {
+      "id": "em-38",
+      "unite": "u10",
+      "tur": "yaz",
+      "soru": "Sentetik veride %91 çıkan konu doğruluğu gerçek veride neden düşebilir, rapor bunu nasıl gösterir?",
+      "cevap": "Sentetik cümleler sınırlı kalıplardan üretildi. Gerçek çağrılar dağınık, kısa ve yanlış konuya atanmış olabilir. Rapor, modelin kullanıcının kendi verisinde, eğitimde görmediği en yeni çağrılardaki başarısını ve eski kurala göre farkını yazar.",
+      "anahtar": [
+        "sınırlı kalıp",
+        "dağınık",
+        "en yeni|eski kural"
+      ],
+      "ipuclari": [
+        "emanet/yerel.py",
+        "HAKIMIYET.md › 6d. Kendi verinle yerelde (yerel.py)",
+        "Sentetik cümleler sınırlı…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Sentetik veride %91 çıkan konu doğruluğu gerçek veride neden"
+        },
+        {
+          "dosya": "emanet/yerel.py",
+          "alinti": "def usta_yukle"
+        }
+      ]
+    },
+    {
+      "id": "em-39",
+      "unite": "u11",
+      "tur": "yaz",
+      "soru": "Devralanın konuyu öğrendiğini neye bakarak söylüyorsun; neden \"izledi\" elle işaretleniyor?",
+      "cevap": "Devralanın devir başladıktan sonra o konuda kendi kapattığı çağrı sayısına. İzlemek kayıt bırakmaz; sistemin göremediğini uydurmak yerine elle işaretletiyorum.",
+      "anahtar": [
+        "kendi kapattığı|kapattığı çağrı",
+        "elle|uydurmak"
+      ],
+      "ipuclari": [
+        "emanet/cagri_formu.py",
+        "HAKIMIYET.md › 6e. Eğitim içeriği, devir süreci ve çağrı formu (egitim.py, devir.py, cagri_formu.py)",
+        "Devralanın devir başladıktan…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Devralanın konuyu öğrendiğini neye bakarak söylüyorsun; nede"
+        },
+        {
+          "dosya": "emanet/cagri_formu.py",
+          "alinti": "def metinden_cevaplar"
+        }
+      ]
+    },
+    {
+      "id": "em-40",
+      "unite": "u11",
+      "tur": "yaz",
+      "soru": "Kartı neden ayrılan değil devralan yazıyor, bunun bedeli ne?",
+      "cevap": "Devralan eski vakaları tek tek açıp yazarken öğrenir; ayrılanın saati düşer (Murat'ta 15 → 9) ve devir ilk hafta başlar. Bedeli devralanın yükünün artması (11 → 13 saat); ama bu saat onun gelecekteki işi.",
+      "anahtar": [
+        "öğrenir",
+        "ayrılanın saati",
+        "yük"
+      ],
+      "ipuclari": [
+        "emanet/cagri_formu.py",
+        "HAKIMIYET.md › 6e. Eğitim içeriği, devir süreci ve çağrı formu (egitim.py, devir.py, cagri_formu.py)",
+        "Devralan eski vakaları…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Kartı neden ayrılan değil devralan yazıyor, bunun bedeli ne?"
+        },
+        {
+          "dosya": "emanet/cagri_formu.py",
+          "alinti": "def metinden_cevaplar"
+        }
+      ]
+    },
+    {
+      "id": "em-41",
+      "unite": "u11",
+      "tur": "yaz",
+      "soru": "Takvim çıkışa yetişmiyorsa sistem hangi saati önerir, neden önce ayrılanınkine bakar?",
+      "cevap": "Önce ayrılanınkine: genelde darboğaz odur ve bıraktığı işin yükü azalır. O yetmezse devralanınkine, o da yetmezse ikisine birden; 20 saati aşan öneri yapmaz, konuyu bölmeyi ya da çıkışı ertelemeyi söyler.",
+      "anahtar": [
+        "ayrılan|darboğaz",
+        "devralan",
+        "20 saat"
+      ],
+      "ipuclari": [
+        "emanet/cagri_formu.py",
+        "HAKIMIYET.md › 6e. Eğitim içeriği, devir süreci ve çağrı formu (egitim.py, devir.py, cagri_formu.py)",
+        "Önce ayrılanınkine: genelde…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Takvim çıkışa yetişmiyorsa sistem hangi saati önerir, neden "
+        },
+        {
+          "dosya": "emanet/cagri_formu.py",
+          "alinti": "def metinden_cevaplar"
+        }
+      ]
+    },
+    {
+      "id": "em-42",
+      "unite": "u11",
+      "tur": "yaz",
+      "soru": "Önceliği neden kullanıcıya seçtirmiyorsun?",
+      "cevap": "Seçtirilen öncelik herkesin \"yüksek\" dediği alan olur. Kişinin bildiğini soruyorum (iş durdu mu, kaç kişi, araç bekliyor mu); önceliği kuralla hesaplayıp gerekçesini gösteriyorum. Sunucu kendi hesaplar.",
+      "anahtar": [
+        "yüksek",
+        "kural",
+        "iş durdu|kaç kişi"
+      ],
+      "ipuclari": [
+        "emanet/cagri_formu.py",
+        "HAKIMIYET.md › 6e. Eğitim içeriği, devir süreci ve çağrı formu (egitim.py, devir.py, cagri_formu.py)",
+        "Seçtirilen öncelik herkesin…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Önceliği neden kullanıcıya seçtirmiyorsun?"
+        },
+        {
+          "dosya": "emanet/cagri_formu.py",
+          "alinti": "def metinden_cevaplar"
+        }
+      ]
+    },
+    {
+      "id": "em-43",
+      "unite": "u11",
+      "tur": "yaz",
+      "soru": "Form cevaplarını neden çağrı metnine eklemiyorsun?",
+      "cevap": "Metin modelin öğrenme verisi. \"Yazıcı numarası: YZ-07\" gibi form cümleleri her çağrıda tekrar ederek modelin belirleyici sözcüklerini bozar.",
+      "anahtar": [
+        "öğrenme verisi",
+        "bozar|tekrar"
+      ],
+      "ipuclari": [
+        "emanet/cagri_formu.py",
+        "HAKIMIYET.md › 6e. Eğitim içeriği, devir süreci ve çağrı formu (egitim.py, devir.py, cagri_formu.py)",
+        "Metin modelin öğrenme…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Form cevaplarını neden çağrı metnine eklemiyorsun?"
+        },
+        {
+          "dosya": "emanet/cagri_formu.py",
+          "alinti": "def metinden_cevaplar"
+        }
+      ]
+    },
+    {
+      "id": "em-44",
+      "unite": "u11",
+      "tur": "yaz",
+      "soru": "\"Önce bunu dene\" adımlarını neden çözüm notlarından türetmedin?",
+      "cevap": "Notlar uzmanın uzmana yazdığı adımlar (\"entegrasyon günlüğünde belgeyi bul\"); çağrıyı açan depo çalışanı bunları yapamaz. Yalnız kullanıcının güvenle yapabileceği adımları elle yazdım.",
+      "anahtar": [
+        "uzman",
+        "yapamaz|depo çalışanı",
+        "güvenle"
+      ],
+      "ipuclari": [
+        "emanet/cagri_formu.py",
+        "HAKIMIYET.md › 6e. Eğitim içeriği, devir süreci ve çağrı formu (egitim.py, devir.py, cagri_formu.py)",
+        "Notlar uzmanın uzmana…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "\"Önce bunu dene\" adımlarını neden çözüm notlarından türetmed"
+        },
+        {
+          "dosya": "emanet/cagri_formu.py",
+          "alinti": "def metinden_cevaplar"
+        }
+      ]
+    },
+    {
+      "id": "em-45",
+      "unite": "u11",
+      "tur": "yaz",
+      "soru": "Cihaz numarasını neden ayrı sütunda tutup tek biçime getiriyorsun?",
+      "cevap": "Tekrarlayan arızayı saymak için: \"yz 7\" ile \"YZ-07\" aynı cihaz olmalı, yoksa geçmiş bölünür ve 30 günde 3 çağrı eşiği hiç tutmaz. Ayrı sütun indekslenir; JSON içinde aramak hem yavaş hem kırılgan olurdu.",
+      "anahtar": [
+        "aynı cihaz",
+        "30 günde 3|tekrarlayan",
+        "indeks"
+      ],
+      "ipuclari": [
+        "emanet/cagri_formu.py",
+        "HAKIMIYET.md › 6e. Eğitim içeriği, devir süreci ve çağrı formu (egitim.py, devir.py, cagri_formu.py)",
+        "Tekrarlayan arızayı saymak…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Cihaz numarasını neden ayrı sütunda tutup tek biçime getiriy"
+        },
+        {
+          "dosya": "emanet/cagri_formu.py",
+          "alinti": "def metinden_cevaplar"
+        }
+      ]
+    },
+    {
+      "id": "em-46",
+      "unite": "u11",
+      "tur": "yaz",
+      "soru": "Çağrının neden iki durumu var (durum ve asama)? \"Çözüldü\" hangi tarafta sayılıyor?",
+      "cevap": "Kaba durum (açık/kapalı) modelin ve risk hesabının dili: çözen ve çözüm notu belli mi? İnce durum iş akışının dili: kim ne bekliyor? \"Çözüldü\" kaba durumda kapalı (çözen belli, öğrenmeye girer), ince durumda onay bekliyor; açan \"devam ediyor\" derse not öğrenmeden çıkarılır ve çağrı yeniden açılır.",
+      "anahtar": [
+        "kaba durum|açık/kapalı",
+        "ince durum|iş akışı",
+        "onay bekliyor"
+      ],
+      "ipuclari": [
+        "emanet/cagri_formu.py",
+        "HAKIMIYET.md › 6e. Eğitim içeriği, devir süreci ve çağrı formu (egitim.py, devir.py, cagri_formu.py)",
+        "Kaba durum (açık/kapalı)…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Çağrının neden iki durumu var (durum ve asama)? \"Çözüldü\" ha"
+        },
+        {
+          "dosya": "emanet/cagri_formu.py",
+          "alinti": "def metinden_cevaplar"
+        }
+      ]
+    },
+    {
+      "id": "em-47",
+      "unite": "u11",
+      "tur": "yaz",
+      "soru": "Envanterde olmayan bir numara gelince sistem onu neden kendisi eklemiyor?",
+      "cevap": "Envanterin sahibi demirbaş sistemi. Yazım hatası (\"YZ-70\") kendiliğinden eklenirse sahte cihaz doğar ve geçmiş bölünür. Bu yüzden ayrı listelenir; düzeltme ya da envanter güncellemesi insanın kararı.",
+      "anahtar": [
+        "demirbaş|envanterin sahibi",
+        "sahte cihaz|yazım hatası",
+        "insan"
+      ],
+      "ipuclari": [
+        "emanet/cagri_formu.py",
+        "HAKIMIYET.md › 6e. Eğitim içeriği, devir süreci ve çağrı formu (egitim.py, devir.py, cagri_formu.py)",
+        "Envanterin sahibi demirbaş…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Envanterde olmayan bir numara gelince sistem onu neden kendi"
+        },
+        {
+          "dosya": "emanet/cagri_formu.py",
+          "alinti": "def metinden_cevaplar"
+        }
+      ]
+    },
+    {
+      "id": "em-48",
+      "unite": "u11",
+      "tur": "yaz",
+      "soru": "Kişilerin çözüm süresini neden doğrudan karşılaştırmıyorsun, \"konuya göre\" ne demek?",
+      "cevap": "Konular doğal olarak farklı sürer (ERP saatler, şifre dakikalar). Ham süreyle zor işleri alan kişi yavaş görünür ve kimse zor işi almak istemez. Her çağrının süresi o konunun ortancasına bölünür; kişinin bu oranların ortancası 1,0 ise konunun tipik hızındadır. Kişiler ada göre sıralı: amaç yük dengesi.",
+      "anahtar": [
+        "ortanca",
+        "zor iş",
+        "konuya göre|ortancasına"
+      ],
+      "ipuclari": [
+        "emanet/cagri_formu.py",
+        "HAKIMIYET.md › 6e. Eğitim içeriği, devir süreci ve çağrı formu (egitim.py, devir.py, cagri_formu.py)",
+        "Konular doğal olarak…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Kişilerin çözüm süresini neden doğrudan karşılaştırmıyorsun,"
+        },
+        {
+          "dosya": "emanet/cagri_formu.py",
+          "alinti": "def metinden_cevaplar"
+        }
+      ]
+    },
+    {
+      "id": "em-49",
+      "unite": "u11",
+      "tur": "senaryo",
+      "soru": "Gece 02:00'de açılan ERP çağrısı gündüzcü Murat'a gidip 09:00'da kapandı. Süre kime yazılır?",
+      "cevap": "02:00-08:00 arası vardiya beklemesi: Murat'ın değil kapsamanın süresi, ERP konusuna yazılır (\"bu konu ayda kaç saat bilen birini bekledi\"). 08:00-09:00 çalışma: Murat'ın süresi. Açanın gözünden hizmet süresi 7 saat; öncelik hedefi bununla ölçülür. Çözüm Murat'ı hızlandırmak değil, gece vardiyasına ERP bilen yetiştirmek.",
+      "anahtar": [
+        "kapsama|vardiya beklemesi",
+        "Murat",
+        "gece vardiyası|yetiştir"
+      ],
+      "ipuclari": [
+        "emanet/cagri_formu.py",
+        "HAKIMIYET.md › 6e. Eğitim içeriği, devir süreci ve çağrı formu (egitim.py, devir.py, cagri_formu.py)",
+        "02:00-08:00 arası vardiya…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Gece 02:00'de açılan ERP çağrısı gündüzcü Murat'a gidip 09:0"
+        },
+        {
+          "dosya": "emanet/cagri_formu.py",
+          "alinti": "def metinden_cevaplar"
+        }
+      ]
+    },
+    {
+      "id": "em-50",
+      "unite": "u11",
+      "tur": "senaryo",
+      "soru": "Çağrının hangi ekibe gideceğine ne karar veriyor; kişi \"Donanım\" seçti ama \"ekran donuyor\" dedi, ne olur?",
+      "cevap": "Sıra: belirti cevabı > kişinin seçtiği alan > konunun alanı. \"Ekran donuyor\" WMS ekibine gider ve ekran \"seçtiğin Donanım yerine\" diye yazar. Belirti öne geçer çünkü çalışan alanı tahmin eder, belirtiyi ise görür. Seçilen alan tahmini daraltır ama olasılığı şişirmez; model emin değilse yine sorar.",
+      "anahtar": [
+        "belirti",
+        "seçilen alan|seçtiğin",
+        "WMS"
+      ],
+      "ipuclari": [
+        "emanet/cagri_formu.py",
+        "HAKIMIYET.md › 6e. Eğitim içeriği, devir süreci ve çağrı formu (egitim.py, devir.py, cagri_formu.py)",
+        "Sıra: belirti cevabı…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Çağrının hangi ekibe gideceğine ne karar veriyor; kişi \"Dona"
+        },
+        {
+          "dosya": "emanet/cagri_formu.py",
+          "alinti": "def metinden_cevaplar"
+        }
+      ]
+    },
+    {
+      "id": "em-51",
+      "unite": "u11",
+      "tur": "senaryo",
+      "soru": "Tuzla'da gündüz bir yazıcı bozuldu, oradaki tek BT çalışanı akşamcı. Çağrı kime gider?",
+      "cevap": "Merkezdeki en uygun kişiye uzaktan gider ve not düşülür: \"Tuzla'da yerinde kimse yok (Onur akşam)\". Uzaktan yönlendirir ya da sahaya haber verir. Bugün sayfası bunu kapsama eksiği olarak gösterir; çözüm tesise ikinci vardiyada yerinde bakabilecek birini yetiştirmek.",
+      "anahtar": [
+        "uzaktan|merkez",
+        "kapsama eksiği",
+        "yetiştir"
+      ],
+      "ipuclari": [
+        "emanet/cagri_formu.py",
+        "HAKIMIYET.md › 6e. Eğitim içeriği, devir süreci ve çağrı formu (egitim.py, devir.py, cagri_formu.py)",
+        "Merkezdeki en uygun…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Tuzla'da gündüz bir yazıcı bozuldu, oradaki tek BT çalışanı "
+        },
+        {
+          "dosya": "emanet/cagri_formu.py",
+          "alinti": "def metinden_cevaplar"
+        }
+      ]
+    },
+    {
+      "id": "em-52",
+      "unite": "u11",
+      "tur": "senaryo",
+      "soru": "Atanan kişi \"bu benim işim değil\" derse çağrı nereye gider, neden ikinci seferde müdüre gider?",
+      "cevap": "Doğru ekipte vardiyadaki en uygun kişiye gider; gönderene ya da açana dönmez. İkinci aktarım \"ekipler emin değil\" demektir; üçüncü bir ekibe atmak çağrıyı top gibi dolaştırır. Tek karar verici (BT müdürü) kişiyi seçer ve bu karar aktarım sayılmaz. Yanlış ekipte geçen süre kimsenin hızına yazılmaz.",
+      "anahtar": [
+        "vardiyadaki|doğru ekip",
+        "müdür",
+        "top gibi|üçüncü"
+      ],
+      "ipuclari": [
+        "emanet/cagri_formu.py",
+        "HAKIMIYET.md › 6e. Eğitim içeriği, devir süreci ve çağrı formu (egitim.py, devir.py, cagri_formu.py)",
+        "Doğru ekipte vardiyadaki…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Atanan kişi \"bu benim işim değil\" derse çağrı nereye gider, "
+        },
+        {
+          "dosya": "emanet/cagri_formu.py",
+          "alinti": "def metinden_cevaplar"
+        }
+      ]
+    },
+    {
+      "id": "em-53",
+      "unite": "u11",
+      "tur": "yaz",
+      "soru": "Sistem bir belirti kuralının yanlış olduğunu fark ederse kuralı neden kendisi değiştirmiyor?",
+      "cevap": "Aktarımlar gürültülü olabilir (yorgun biri yanlış ekibe atabilir) ve kural bütün çağrıları etkiler. Sistem kanıtı sayıyla gösterir (\"9 çağrının 4'ü\"); karar insanda. \"Böyle kalsın\" denirse öneri bir daha çıkmaz.",
+      "anahtar": [
+        "gürültü",
+        "sayı|kanıt",
+        "insan"
+      ],
+      "ipuclari": [
+        "emanet/cagri_formu.py",
+        "HAKIMIYET.md › 6e. Eğitim içeriği, devir süreci ve çağrı formu (egitim.py, devir.py, cagri_formu.py)",
+        "Aktarımlar gürültülü olabilir…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Sistem bir belirti kuralının yanlış olduğunu fark ederse kur"
+        },
+        {
+          "dosya": "emanet/cagri_formu.py",
+          "alinti": "def metinden_cevaplar"
+        }
+      ]
+    },
+    {
+      "id": "em-54",
+      "unite": "u11",
+      "tur": "senaryo",
+      "soru": "Kişi \"terminal donuyor EL-014\" yazıp aşağıdaki belirtiyi seçmezse çağrı hangi ekibe gider, neden? (`cagri_formu.metinden_cevaplar`) \"Oturum açılmıyor\" metninde neden \"Açılmıyor\" seçilmez?",
+      "cevap": "Metindeki ifadeler cevaplara önceden işlenir: \"donuyor\" → \"Ekran donuyor…\" seçili gelir, belirti kuralı WMS der. Bu olmadan çağrı konunun varsayılan ekibine (donanım) düşüyordu. Eşleşen ifadelerden başka bir eşleşmenin içinde kalan sayılmaz: \"oturum açılmıyor\" eşleşince \"açılmıyor\" düşer. İki ayrı belirti kalırsa (şarj + kırık) öneri verilmez; tahmin yerine kişi seçer. Öneri kullanıcıya gösterilir, değiştirilebilir.",
+      "anahtar": [
+        "önceden işlenir|metindeki",
+        "WMS",
+        "içinde kalan|düşer"
+      ],
+      "ipuclari": [
+        "emanet/cagri_formu.py",
+        "HAKIMIYET.md › 6e. Eğitim içeriği, devir süreci ve çağrı formu (egitim.py, devir.py, cagri_formu.py)",
+        "Metindeki ifadeler cevaplara…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Kişi \"terminal donuyor EL-014\" yazıp aşağıdaki belirtiyi seç"
+        },
+        {
+          "dosya": "emanet/cagri_formu.py",
+          "alinti": "def metinden_cevaplar"
+        }
+      ]
+    },
+    {
+      "id": "em-55",
+      "unite": "u11",
+      "tur": "yaz",
+      "soru": "Devir sayfasında \"Devri tamamla\" ile Değişimler'deki \"Ayrıldı olarak kaydet\" arasındaki fark ne?",
+      "cevap": "Fark kalmadı: ikisi aynı `degisim.kisi_ayrildi`'yı çağırır (kişi pasif, açık çağrılar yeniden yönlendirilir, plan görevleri düşer) ve açık devir varsa kapanır. Ana yol devirdir; \"Ayrıldı olarak kaydet\" yalnız devir yapılamayan ani ayrılık için açılır bölümde durur. Önceden ikisi ayrı kayıttı ve çelişebiliyordu.",
+      "anahtar": [
+        "fark kalmadı|aynı",
+        "kisi_ayrildi",
+        "ani ayrılık"
+      ],
+      "ipuclari": [
+        "emanet/cagri_formu.py",
+        "HAKIMIYET.md › 6e. Eğitim içeriği, devir süreci ve çağrı formu (egitim.py, devir.py, cagri_formu.py)",
+        "Fark kalmadı: ikisi…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Devir sayfasında \"Devri tamamla\" ile Değişimler'deki \"Ayrıld"
+        },
+        {
+          "dosya": "emanet/cagri_formu.py",
+          "alinti": "def metinden_cevaplar"
+        }
+      ]
+    },
+    {
+      "id": "em-56",
+      "unite": "u11",
+      "tur": "yaz",
+      "soru": "Sunucu yeniden başlayınca ilk istek neden 3 saniye sürüyordu, nasıl düzeldi? Isıtma başarısız olursa ne olur?",
+      "cevap": "`usta.olculer` modelin test başarısını ilk çağrıda hesaplıyor (eğitim + değerlendirme). Artık `yasam` (FastAPI lifespan) açılışta bir kez çağırır; ziyaretçi kopyaları aynı önbellekten yararlanır. Isıtma hata verirse kayda yazılır, uygulama yine açılır; ilk istek eskisi gibi kendisi hesaplar.",
+      "anahtar": [
+        "ilk çağrı|olculer",
+        "yasam|açılışta",
+        "hata|kayda"
+      ],
+      "ipuclari": [
+        "emanet/cagri_formu.py",
+        "HAKIMIYET.md › 6e. Eğitim içeriği, devir süreci ve çağrı formu (egitim.py, devir.py, cagri_formu.py)",
+        "`usta.olculer` modelin test…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Sunucu yeniden başlayınca ilk istek neden 3 saniye sürüyordu"
+        },
+        {
+          "dosya": "emanet/cagri_formu.py",
+          "alinti": "def metinden_cevaplar"
+        }
+      ]
+    },
+    {
+      "id": "em-15",
+      "unite": "u12",
+      "tur": "yaz",
+      "soru": "\"Çağrıyı aç\" düğmesine basınca arkada hangi adımlar sırayla olur?",
+      "cevap": "Konu modeli çalışır, kişi modeli ve kurallarla atama yapılır, çağrı ve olay kayıtları yazılır.",
+      "anahtar": [
+        "konu modeli",
+        "kişi modeli",
+        "kural",
+        "kayıt"
+      ],
+      "ipuclari": [
+        "emanet/api.py",
+        "HAKIMIYET.md › 7. Arayüz ve API (api.py, web/index.html, web/app.js, web/stil.css)",
+        "Konu modeli çalışır,…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "\"Çağrıyı aç\" düğmesine basınca arkada hangi adımlar sırayla "
+        },
+        {
+          "dosya": "emanet/api.py",
+          "alinti": "MCP_ACIK"
+        }
+      ]
+    },
+    {
+      "id": "em-15b",
+      "unite": "u12",
+      "tur": "yaz",
+      "soru": "İki ziyaretçi neden birbirinin çağrısını görmez, ama ikisi de aynı modeli kullanabilir?",
+      "cevap": "Her ziyaretçi ilk değişikliğinde ortak demonun bir kopyasını alır ve çerezle o kopyaya yönlendirilir. Model önbelleği veritabanına değil verinin parmak izine bağlıdır: verisine dokunmamış kopyalar aynı parmak izini verir, aynı modeli kullanır.",
+      "anahtar": [
+        "kopya",
+        "çerez",
+        "parmak izi"
+      ],
+      "ipuclari": [
+        "emanet/api.py",
+        "HAKIMIYET.md › 7. Arayüz ve API (api.py, web/index.html, web/app.js, web/stil.css)",
+        "Her ziyaretçi ilk…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "İki ziyaretçi neden birbirinin çağrısını görmez, ama ikisi d"
+        },
+        {
+          "dosya": "emanet/api.py",
+          "alinti": "MCP_ACIK"
+        }
+      ]
+    },
+    {
+      "id": "em-16",
+      "unite": "u12",
+      "tur": "yaz",
+      "soru": "Web arayüzü ile MCP sunucusu aynı sonucu vermek zorunda mı, neden?",
+      "cevap": "Evet; ikisi aynı fonksiyonu çağırdığı için. Kural tek yerde yazılı.",
+      "anahtar": [
+        "aynı fonksiyon",
+        "tek yer"
+      ],
+      "ipuclari": [
+        "emanet/mcp_sunucu.py",
+        "HAKIMIYET.md › 8. MCP (mcp_sunucu.py)",
+        "Evet; ikisi aynı…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Web arayüzü ile MCP sunucusu aynı sonucu vermek zorunda mı, "
+        },
+        {
+          "dosya": "emanet/mcp_sunucu.py",
+          "alinti": "def risk_haritasi"
+        }
+      ]
+    },
+    {
+      "id": "em-16b",
+      "unite": "u12",
+      "tur": "yaz",
+      "soru": "MCP'yi herkese açık bırakmanın riski neydi?",
+      "cevap": "Herkes Claude'dan (ya da bir betikle) çağrı açıp kapatabilir, geçiş kaydedebilir, ortak demoyu bozabilirdi; ayrıca sınırsız araç çağrısı sunucuyu yorardı.",
+      "anahtar": [
+        "açıp kapat|bozabilir",
+        "sınırsız|yorar"
+      ],
+      "ipuclari": [
+        "emanet/mcp_sunucu.py",
+        "HAKIMIYET.md › 8. MCP (mcp_sunucu.py)",
+        "Herkes Claude'dan (ya…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "MCP'yi herkese açık bırakmanın riski neydi?"
+        },
+        {
+          "dosya": "emanet/mcp_sunucu.py",
+          "alinti": "def risk_haritasi"
+        }
+      ]
+    },
+    {
+      "id": "em-17",
+      "unite": "u12",
+      "tur": "yaz",
+      "soru": "Bu proje neden GitHub Pages ya da Cloudflare Workers'ta değil de VPS'te?",
+      "cevap": "Kalıcı veri, her kapanışta yeniden eğitilen model ve sürekli açık bir MCP sunucusu gerekiyor.",
+      "anahtar": [
+        "kalıcı veri",
+        "yeniden eğit",
+        "MCP"
+      ],
+      "ipuclari": [
+        "Dockerfile",
+        "HAKIMIYET.md › 9. Yayın (Dockerfile, deploy/docker-compose.ortak.yml, ysfdurak.com/sunucu/kurulum-emanet.sh)",
+        "Kalıcı veri, her…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Bu proje neden GitHub Pages ya da Cloudflare Workers'ta deği"
+        },
+        {
+          "dosya": "Dockerfile",
+          "alinti": "HEALTHCHECK"
+        }
+      ]
+    },
+    {
+      "id": "em-18",
+      "unite": "u12",
+      "tur": "yaz",
+      "soru": "Sunucu yeniden başlarsa veri kaybolur mu, önemli mi?",
+      "cevap": "Veri birimde durur, kaybolmaz; kaybolsa da ilk istekte aynı tohumla yeniden üretilir.",
+      "anahtar": [
+        "kaybolmaz|birim",
+        "tohum|yeniden üretilir"
+      ],
+      "ipuclari": [
+        "Dockerfile",
+        "HAKIMIYET.md › 9. Yayın (Dockerfile, deploy/docker-compose.ortak.yml, ysfdurak.com/sunucu/kurulum-emanet.sh)",
+        "Veri birimde durur,…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Sunucu yeniden başlarsa veri kaybolur mu, önemli mi?"
+        },
+        {
+          "dosya": "Dockerfile",
+          "alinti": "HEALTHCHECK"
+        }
+      ]
+    }
+  ]
+}
