@@ -395,7 +395,7 @@
       "unite": "u1",
       "tur": "yaz",
       "soru": "Teknik arızalar neden Usta'da değil de döküm olarak geliyor?",
-      "cevap": "Gerçekte teknik arızalar bakım sisteminde tutulur ve Usta'nın yönlendirme işi değildir; ama bilgi",
+      "cevap": "Gerçekte teknik arızalar bakım sisteminde tutulur ve Usta'nın yönlendirme işi değildir; ama bilgi riski orada da var, bu yüzden Emanet onları döküm olarak okur.",
       "anahtar": [
         "bakım sistemi",
         "yönlendirme işi değil|Usta'nın",
@@ -448,7 +448,7 @@
       "unite": "u2",
       "tur": "bozarak",
       "soru": "Harf parçaları yerine bütün sözcükler kullanılsaydı ne bozulurdu?",
-      "cevap": "\"terminali\", \"terminalde\", \"termnal\" üç ayrı sözcük olurdu; model birinden öğrendiğini",
+      "cevap": "\"terminali\", \"terminalde\", \"termnal\" üç ayrı sözcük olurdu; model birinden öğrendiğini diğerine aktaramazdı.",
       "anahtar": [
         "üç ayrı|ayrı sözcük",
         "aktaramaz"
@@ -474,7 +474,7 @@
       "unite": "u2",
       "tur": "yaz",
       "soru": "Test kümesi neden rastgele değil de tarihe göre ayrıldı?",
-      "cevap": "Gerçek kullanımda model hep geçmişle eğitilip gelecekte kullanılır. Rastgele bölmek, aynı",
+      "cevap": "Gerçek kullanımda model hep geçmişle eğitilip gelecekte kullanılır. Rastgele bölmek, aynı dönemin benzer çağrılarını hem eğitime hem teste koyup başarıyı şişirir.",
       "anahtar": [
         "geçmişle eğit|gelecek",
         "şişir"
@@ -604,7 +604,7 @@
       "unite": "u4",
       "tur": "yaz",
       "soru": "Model neden doğrudan \"kişiyi\" seçmiyor, araya `usta.py` neden giriyor?",
-      "cevap": "Model \"geçmişte kim çözerdi\" der; \"şu an kim müsait\" bilgisi modelde yok. İzin ve vardiya kesin",
+      "cevap": "Model \"geçmişte kim çözerdi\" der; \"şu an kim müsait\" bilgisi modelde yok. İzin ve vardiya kesin kurallar, öğrenilecek şeyler değil.",
       "anahtar": [
         "müsait",
         "kural",
@@ -791,7 +791,7 @@
       "unite": "u6",
       "tur": "yaz",
       "soru": "Çözüm notları neden puana dahil değil?",
-      "cevap": "Notlar dağınık ve kimse onaylamamış; kart ise üzerinde anlaşılmış yazılı yoldur. Not oranı",
+      "cevap": "Notlar dağınık ve kimse onaylamamış; kart ise üzerinde anlaşılmış yazılı yoldur. Not oranı yine de neden olarak gösterilir.",
       "anahtar": [
         "dağınık",
         "onaylama",
