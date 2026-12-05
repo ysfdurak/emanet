@@ -22,5 +22,7 @@ jobs:
         run: pip install --require-hashes -r requirements-dev.txt
       - name: Testler (model, risk, otomasyon, API güvenliği, MCP, yerel kurulum)
         run: python -m pytest -q
+      - name: Öğrenme soru bankası kaynakları yerinde
+        run: node tools/ogrenme-kontrol.mjs
       - name: Bilinen açıklar (pip-audit)
         run: pip install pip-audit && pip-audit -r requirements.txt --require-hashes --disable-pip

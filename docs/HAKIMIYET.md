@@ -73,9 +73,13 @@ Karşılaştırma için eski kural: "konunun anahtar kelimesi geçiyorsa o konu"
 
 | Soru | Model | Eski kural |
 | --- | --- | --- |
-| Konu doğru mu? | %93 | %80 |
-| Çözen kişi ilk sırada mı? | %62 | %53 |
-| Çözen kişi ilk üçte mi? | %93 | %67 |
+| Konu doğru mu? | %91 | %64 |
+| Çözen kişi ilk sırada mı? | %62 | %52 |
+| Çözen kişi ilk üçte mi? | %92 | %69 |
+
+Ölçüm: 5 Aralık 2026, `ogrenme.degerlendir` (720 eğitim, 180 test çağrısı). Demo verisi sabit tohumla
+üretildiği için üretim tarihi değişse de sonuç aynı çıkıyor (20 Kasım, 28 Kasım, 5 Aralık denendi).
+Önceki sürümlerde bu tabloda %93/%80 yazıyordu; eski kural sonradan değişti, sayılar eskimişti.
 
 **Dürüst olman gereken iki nokta:** konu doğruluğu sentetik veride yüksek çıkıyor çünkü cümleler
 sınırlı kalıplardan üretildi; gerçek veride düşer. Kişi tahmininde %100 beklenmez, çünkü aynı
@@ -113,10 +117,10 @@ tahmini çözüm süresi. Demo verisinde sonuç:
 
 | Yol | Bilene | Toplanma | Süre | İsabet |
 | --- | --- | --- | --- | --- |
-| Gerçekte | %89 | %40 | 26,5 dk | - |
-| Model, ağırlıksız | %89 | %41 | 26,9 dk | %62 |
-| Model, kalite ağırlıklı | %88 | %42 | 26,7 dk | %63 |
-| Model + paylaştırma | %87 | %41 | 26,8 dk | çağrıların %3'ü başka birine |
+| Gerçekte | %89 | %40 | 26,1 dk | - |
+| Model, ağırlıksız | %89 | %41 | 26,4 dk | %62 |
+| Model, kalite ağırlıklı | %88 | %42 | 25,9 dk | %61 |
+| Model + paylaştırma | %87 | %41 | 26,0 dk | çağrıların %2'si başka birine |
 
 **Dürüst sonuç:** fark küçük ve bunun iki nedeni var. Sentetik veride hızlı çözen zaten en çok
 çözen kişi; kalite ağırlığının ayıracağı bir şey az. Asıl bağımlılık da vardiyada hiç yedeği olmayan

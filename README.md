@@ -31,7 +31,7 @@ Usta yalnızca sistemsel çağrılara bakar; teknik arıza yazılırsa (sorter, 
 yönlendirir. Emanet'in haritası beyana değil, işi fiilen kimin çözdüğüne dayanır.
 
 **Model başarısı** (en yeni 180 çağrıda, eğitimde görülmeden): konu %91 (eski anahtar kelime
-kuralı %64), çözen kişi ilk sırada %63 (kural %52), ilk üçte %92 (kural %69). Veri sentetik
+kuralı %64), çözen kişi ilk sırada %62 (kural %52), ilk üçte %92 (kural %69). Veri sentetik
 olduğu için gerçek çağrılarda konu doğruluğu daha düşük çıkar.
 
 **Kime verilir?** Kişi modeli geçmişte kimin çözdüğünden öğrenir; bu "kime verilirdi"dir, "kim iyi
