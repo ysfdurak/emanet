@@ -290,12 +290,12 @@
       "unite": "u0",
       "tur": "mulakatci",
       "soru": "Emanet'in yanlış sonuç vereceği bir durum anlat. En zayıf varsayımı hangisi?",
-      "cevap": "Üç güçlü cevap: 1) Ağırlıklar (0,45 / 0,35 / 0,20) bir tercih, veriyle kanıtlanmadı; kurum tek satırda değiştirebilir. 2) 'Kim çözdü' aslında 'kime verildi'yi yansıtır; geçmiş atama alışkanlığı bağımlılığın kendisi olabilir. 3) Döküm 14 günden uzun gelmezse son haftaların çözümleri eksik kalır, yetkin sayısı düşer ve risk yapay olarak yükselir. Ayrıca sentetik veride %93 çıkan konu doğruluğu gerçek veride düşer.",
+      "cevap": "Üç güçlü cevap: 1) Ağırlıklar (0,45 / 0,35 / 0,20) bir tercih, veriyle kanıtlanmadı; kurum tek satırda değiştirebilir. 2) 'Kim çözdü' aslında 'kime verildi'yi yansıtır; geçmiş atama alışkanlığı bağımlılığın kendisi olabilir. 3) Döküm 14 günden uzun gelmezse son haftaların çözümleri eksik kalır, yetkin sayısı düşer ve risk yapay olarak yükselir. Ayrıca sentetik veride %91 çıkan konu doğruluğu gerçek veride düşer.",
       "anahtar": [
         "ağırlık|tercih",
         "kime verildi|atama",
         "döküm|14 gün",
-        "sentetik|%93"
+        "sentetik|%91"
       ],
       "ipuclari": [
         "emanet/risk.py",

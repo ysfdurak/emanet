@@ -27,8 +27,8 @@ sisteme bağlı olmadığı da gösterilmiş oldu.
    birkaç konuya "kâğıtta yetkin, fiilen değil" farkı gömüldü.
 3. **Usta.** İlk sürüm elle yazılmış benzerlik kurallarıyla çalışıyordu. İkinci sürümde makine
    öğrenmesine geçildi: geçmiş çağrılardan konu, çözen kişi ve çözüm yolu öğreniliyor. En yeni 180
-   çağrıda (eğitimde görülmeden) konu %93 (eski kural %80), çözen kişi ilk sırada %62 (kural %53),
-   ilk üçte %93 (kural %67).
+   çağrıda (eğitimde görülmeden) konu %91 (eski kural %64), çözen kişi ilk sırada %62 (kural %52),
+   ilk üçte %92 (kural %69). (Ölçüm 5 Aralık 2026.)
 4. **Emanet.** Risk puanı dört bileşenli açık bir formül. "Ya giderse" haritayı o kişi olmadan
    yeniden hesaplıyor. Eğitim planı çok seçenekli sırt çantası olarak çözülüyor.
 5. **Arayüz ve MCP.** İkisi de aynı çekirdek fonksiyonları çağırıyor.
@@ -93,8 +93,8 @@ Tarama temiz; yayın deponun açılmasını bekliyor.
 
 **Kurallardan öğrenmeye.** Kural tabanlı yönlendirme "konuyu en çok çözen" kişiye bakıyordu. Oysa
 aynı konunun içinde farklı alt sorunların farklı uzmanı var: yazıcının ağ sorununu başka, ribon
-sorununu başka kişiler çözüyor. Model bunu metinden öğrendi; kişi tahmininde ilk üçte isabet %67'den
-%93'e çıktı. Çağrı kapanırken "nasıl çözdün?" notu istenmeye başlandı; bir sonraki benzer çağrıda bu
+sorununu başka kişiler çözüyor. Model bunu metinden öğrendi; kişi tahmininde ilk üçte isabet %69'dan
+%92'ye çıktı. Çağrı kapanırken "nasıl çözdün?" notu istenmeye başlandı; bir sonraki benzer çağrıda bu
 notlar gruplanıp yol olarak gösteriliyor.
 
 **Eğitim planının amacı.** İlk sürüm "toplam puan düşüşünü" en büyük yapıyordu. Sonuç: plan ucuz
@@ -118,7 +118,7 @@ hasarı) herkesi yetkinsiz gösteriyordu. Seyrek konularda eşik 2'ye indirildi.
 | En riskli konu | Sipariş dalgası (99): çağrıların %97'sini tek kişi çözüyor, notların %24'ü yazılmış |
 | Dalga uzmanı 21 gün yoksa | Konu yedeksiz kalıyor, yaklaşık 8 saat ek bekleme |
 | 60 saatlik planla | Yüksek riskli konu 4'ten 0'a |
-| Model (en yeni 180 çağrı) | Konu %93, kişi ilk üçte %93 |
+| Model (en yeni 180 çağrı) | Konu %91, kişi ilk üçte %92 |
 
 Bu rakamlar kurgusal veriye aittir; yöntemi gösterir, gerçek bir kurum hakkında bir şey söylemez.
 
