@@ -4,3 +4,5 @@
 -r requirements.in
 pytest==9.2.0
 httpx==0.29.0
+# Tarayıcı testleri (tests/test_ekran_yarisi.py): ekran yarışı ve telefonda taşma; CI Chromium kurar
+playwright==1.63.0

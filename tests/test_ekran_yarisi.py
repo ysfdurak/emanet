@@ -1,0 +1,169 @@
+"""Çağrı aç ekranında ekran geçiş yarışı: tarayıcıda yakalanmamış JavaScript hatası olmamalı.
+
+Neden: kullanıcı gibi deneyen ajan (ortak gece yük testi, 4–5 Aralık 2026, iki gece üst üste) acan/cagri_ac'ta
+"Cannot set properties of null (setting 'innerHTML')" ve "Cannot read properties of null (reading 'value')" buldu.
+Kök neden: ekranın geç gelen yanıtları ve zamanlayıcıları (öneri 350 ms, yer, cihaz) ekran değiştikten sonra artık
+olmayan öğelere (#atama, #oncelik, #acan) dokunuyordu. İki yol:
+  1. "Çağrıyı aç" başarılı olunca #ana git() olmadan değişir; bekleyen önizleme/öncelik yanıtı #atama'ya yazar.
+  2. Metin yazıldıktan sonra 350 ms dolmadan başka ekrana geçilir; zamanlayıcı #acan.value okur.
+Yük altında yanıtlar yavaşladığı için bu yarışlar yalnız gece testinde görünüyordu; burada yanıt yapay olarak geciktirilir.
+
+Çalıştırma: python -m pytest -q tests/test_ekran_yarisi.py (Playwright ve Chromium gerekir; yoksa test atlanır).
+"""
+import os
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+sync_api = pytest.importorskip("playwright.sync_api")
+
+KOK = Path(__file__).resolve().parent.parent
+METIN = "Yazıcı etiketleri boş çıkarıyor, ribon bitmiş olabilir"
+
+
+def _bos_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@pytest.fixture(scope="module")
+def adres():
+    port = _bos_port()
+    env = {**os.environ, "PORT": str(port), "HOST": "127.0.0.1"}
+    p = subprocess.Popen([sys.executable, "-m", "emanet"], cwd=KOK, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    url = f"http://127.0.0.1:{port}/"
+    try:
+        for _ in range(120):
+            try:
+                if urllib.request.urlopen(url + "healthz", timeout=2).status == 200:
+                    break
+            except OSError:
+                time.sleep(0.5)
+        else:
+            pytest.skip("emanet sunucusu açılmadı")
+        yield url
+    finally:
+        p.terminate()
+        p.wait(10)
+
+
+@pytest.fixture()
+def sayfa(adres):
+    with sync_api.sync_playwright() as pw:
+        try:
+            tarayici = pw.chromium.launch()
+        except Exception as e:  # Chromium kurulu değil: yerelde atlanır, CI'da (TARAYICI_TESTI_ZORUNLU=1) düşer
+            if os.environ.get("TARAYICI_TESTI_ZORUNLU") == "1":
+                raise
+            pytest.skip(f"Chromium yok: {e}")
+        s = tarayici.new_page(viewport={"width": 390, "height": 844})
+        s.hatalar = []
+        s.on("pageerror", lambda e: s.hatalar.append(str(e)))
+        s.goto(adres)
+        s.wait_for_selector("#nav button[data-alan]")
+        yield s
+        tarayici.close()
+
+
+def _cagri_ekrani(s):
+    s.click("#nav button[data-alan=cagrilar]")
+    s.click("#altnav button[data-sayfa=cagri]")
+    s.wait_for_selector("#metin")
+
+
+def _geciktir(s, desen, sn):
+    def isle(route):
+        time.sleep(sn)
+        route.continue_()
+    s.route(desen, isle)
+
+
+def test_acildiktan_sonra_gec_gelen_onizleme_yeni_ekrana_dokunmaz(sayfa):
+    _cagri_ekrani(sayfa)
+    sayfa.fill("#metin", METIN)
+    sayfa.wait_for_selector("#oneri [data-kat], #asama2 #ac", timeout=15000)
+    if not sayfa.query_selector("#asama2 #ac"):
+        sayfa.click("#oneri [data-kat]")
+    sayfa.wait_for_selector("#asama2 #ac")
+    for grup in sayfa.query_selector_all("#asama2 .secim"):
+        dugme = grup.query_selector("button")
+        if dugme:
+            dugme.click()
+    for kutu in sayfa.query_selector_all("#asama2 input[data-metin-cevap]"):
+        if not kutu.input_value():
+            kutu.fill("Paketleme hattı 2")
+    if sayfa.query_selector("#yer"):
+        sayfa.fill("#yer", "sevkiyat rampası 4")
+    sayfa.wait_for_function("() => !document.querySelector('#ac').disabled")
+    # Önizleme ve öncelik yanıtları geç gelsin (yük altındaki gibi), sonra ekip seçimi değişip hemen çağrı açılsın
+    _geciktir(sayfa, "**/api/cagri/onizle", 1.5)
+    _geciktir(sayfa, "**/api/cagri/oncelik", 1.5)
+    cip = sayfa.query_selector("#asama2 [data-cevap]:not([aria-pressed=true])")
+    if cip:
+        cip.click()
+    sayfa.click("#ac")
+    sayfa.wait_for_selector("h2:has-text('açıldı')")
+    sayfa.wait_for_timeout(2500)
+    assert sayfa.hatalar == []
+
+
+def test_yazip_hemen_baska_ekrana_gecince_hata_yok(sayfa):
+    _cagri_ekrani(sayfa)
+    sayfa.fill("#metin", METIN)   # öneri 350 ms sonra istenir
+    sayfa.click("#nav button[data-alan=riskler]")
+    sayfa.wait_for_timeout(1200)
+    assert sayfa.hatalar == []
+
+
+def test_oneri_beklerken_baska_ekrana_gecince_hata_yok(sayfa):
+    _cagri_ekrani(sayfa)
+    _geciktir(sayfa, "**/api/cagri/oneri", 1.5)
+    sayfa.fill("#metin", METIN)
+    sayfa.wait_for_timeout(500)   # öneri isteği yolda
+    sayfa.click("#nav button[data-alan=bugun]")
+    sayfa.wait_for_timeout(2500)
+    assert sayfa.hatalar == []
+
+
+# Telefon (360 px, %125 yazı): yatay kaydırma olmamalı. Ajanın telefon personası çağrı açıldı ekranında 66–101 px,
+# eğitim ekranında 5 px taşma buldu (uzun cihaz no ve soru adı, ölçü kutusundaki uzun değer).
+def _tasma(s):
+    s.add_style_tag(content="html{font-size:125%!important}")
+    return s.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
+
+
+def test_telefonda_cagri_acildi_ekrani_tasmaz(sayfa):
+    sayfa.set_viewport_size({"width": 360, "height": 740})
+    _cagri_ekrani(sayfa)
+    sayfa.fill("#metin", "El terminali ağa bağlanmıyor, wifi simgesi gri")
+    sayfa.wait_for_selector("#oneri [data-kat], #asama2 #ac", timeout=15000)
+    if not sayfa.query_selector("#asama2 #ac"):
+        sayfa.click("#oneri [data-kat]")
+    sayfa.wait_for_selector("#asama2 #ac")
+    for grup in sayfa.query_selector_all("#asama2 .secim"):
+        dugme = grup.query_selector("button")
+        if dugme:
+            dugme.click()
+    for kutu in sayfa.query_selector_all("#asama2 input[data-metin-cevap]"):
+        if not kutu.input_value():
+            kutu.fill("PAKETLEME-HATTI-2-UZUN-CIHAZ-NO")
+    if sayfa.query_selector("#yer"):
+        sayfa.fill("#yer", "sevkiyat rampası 4")
+    sayfa.wait_for_function("() => !document.querySelector('#ac').disabled")
+    sayfa.click("#ac")
+    sayfa.wait_for_selector("h2:has-text('açıldı')")
+    assert _tasma(sayfa) <= 4
+
+
+def test_telefonda_egitim_ekrani_tasmaz(sayfa):
+    sayfa.set_viewport_size({"width": 360, "height": 740})
+    sayfa.click("#nav button[data-alan=egitim]")
+    sayfa.wait_for_selector("main h2, main h3")
+    sayfa.wait_for_load_state("networkidle")
+    assert _tasma(sayfa) <= 4
