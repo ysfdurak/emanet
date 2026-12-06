@@ -298,6 +298,13 @@ CIZ.cagri = async (veri) => {
     <div id="yan"><div class="kart kucuk">Metni yazınca kime gideceği ve geçmişte nasıl çözüldüğü burada görünür.</div></div>
   </div>`;
   let secili = null, sayac = 0, manuel = false;   // manuel: konuyu kullanıcı seçti
+  /* Bu ekran hâlâ açık mı? Zamanlayıcılar (öneri 350 ms, yer, cihaz) ve geç gelen yanıtlar ekran değiştikten sonra da
+     çalışır; artık olmayan öğeye (#acan, #atama, #oncelik) dokunursa "Cannot … of null" hatası düşer. git() gezinti'yi
+     artırır; ekranı git() olmadan değiştiren yollar (çağrı açıldı, kendin çözdün) ekraniKapat() çağırır.
+     (Kullanıcı gibi deneyen ajan, yük altında, 4–5 Aralık 2026; tests/test_ekran_yarisi.py.) */
+  const ekranNo = gezinti;
+  const canli = () => gezinti === ekranNo && metin.isConnected;
+  const ekraniKapat = () => { gezinti++; clearTimeout(bekle); clearTimeout(yerBekle); clearTimeout(cihazBekle); };
   let F = null;   // ikinci aşama: {form, kategori_id, cevaplar, etki, kapsam, ne_zaman, sevkiyat}
   let calan = null;  // kişinin seçtiği çağrı alanı (isteğe bağlı; belirti cevabı bunun önüne geçer)
   const metin = $("#metin");
@@ -311,11 +318,12 @@ CIZ.cagri = async (veri) => {
     `<button type="button" class="cip" data-${veri}="${kac(s.kod)}" aria-pressed="${s.kod === secili_}">${kac(s.ad)}</button>`).join("")}</div>`;
   // Dar ekranda ikinci aşama ilk ekranın altında kalır: açıldığını söyle
   function soruladaGec() {
-    if (!F || $("#sorulara") || $("#asama2").getBoundingClientRect().top < innerHeight - 160) return;   // başlık görünse de sorular görünmüyorsa
+    if (!canli() || !F || $("#sorulara") || $("#asama2").getBoundingClientRect().top < innerHeight - 160) return;   // başlık görünse de sorular görünmüyorsa
     const n = F.form.sorular.length + (F.form.talep ? 1 : 3);
     $("#oneri").insertAdjacentHTML("beforeend", `<p><button type="button" class="dugme kucuk" id="sorulara">${n} kısa soru açıldı ↓</button></p>`);
   }
   async function ikinciAsama() {
+    if (!canli()) return;
     if (!secili) { F = null; $("#asama2").innerHTML = `<h3>2. Birkaç soru</h3><p class="kucuk">${metin.value.trim().length < 5 ? "Sorunu yazınca konusuna göre sorular burada açılır." : "Önce konuyu seç; sorular konuya göre açılır."}</p>`; return; }
     if (F && F.kategori_id === secili) return;
     const q = new URLSearchParams({metin: metin.value.trim().slice(0, 2000)}); if ($("#lok")) q.set("lokasyon_id", $("#lok").value);
@@ -371,7 +379,7 @@ CIZ.cagri = async (veri) => {
   }
   let sonAlan = null;
   async function ekipGuncelle() {
-    if (!F || !$("#ekip")) return;
+    if (!canli() || !F || !$("#ekip")) return;
     const a = alanHesapla(), ad = (T.alanlar.find(x => x.kod === a.alan) || {}).ad || a.alan;
     $("#ekip").innerHTML = a.alan ? `Gideceği ekip: <b>${kac(ad)}</b> <span class="kucuk">· ${a.kaynak === "belirti" ? "cevabına göre" + (calan && calan !== a.alan ? ` (seçtiğin ${kac((T.alanlar.find(x => x.kod === calan) || {}).ad)} yerine)` : "") : a.kaynak === "secim" ? "seçtiğin alan" : "konunun alanı"}</span>` : "";
     if (a.alan !== sonAlan) {   // ekip değişince atama önizlemesi de değişir
@@ -388,7 +396,7 @@ CIZ.cagri = async (veri) => {
   let yerBekle;
   async function yerDegisti() {
     clearTimeout(yerBekle);
-    yerBekle = setTimeout(async () => { if (!F) return; const y = ($("#yer").value || "").trim();
+    yerBekle = setTimeout(async () => { if (!canli() || !F) return; const y = ($("#yer").value || "").trim();
       const q = [y && "yer=" + encodeURIComponent(y), $("#lok") && "lokasyon_id=" + $("#lok").value].filter(Boolean).join("&");
       const f = await api("cagri/form/" + F.kategori_id + (q ? "?" + q : "")); benzerCiz(f.benzer); }, 400);
   }
@@ -397,6 +405,7 @@ CIZ.cagri = async (veri) => {
   function cihazBak(no) {
     clearTimeout(cihazBekle);
     cihazBekle = setTimeout(async () => {
+      if (!canli()) return;
       const el = $("#cihazbilgi"), model = document.querySelector('[data-soru="model"]');
       if (!el) return;
       if (!no.trim()) { el.textContent = ""; if (model) model.hidden = false; return; }
@@ -417,6 +426,7 @@ CIZ.cagri = async (veri) => {
     }, 450);
   }
   async function oncelikGuncelle() {
+    if (!canli() || !$("#ac")) return;
     $("#ac").disabled = !hazir();
     const ek = F ? eksikZorunlu() : [];
     if ($("#eksik")) $("#eksik").textContent = ek.length ? "Gerekli: " + ek.map(s => s.soru).join(", ") : "";
@@ -425,6 +435,7 @@ CIZ.cagri = async (veri) => {
     $("#oncelik").innerHTML = `Öncelik: ${rozet(o.seviye === 3 ? "kirmizi" : o.seviye === 2 ? "sari" : "gri", o.ad)} <span class="kucuk">${kac(o.gerekce)}</span>`;
   }
   async function oner() {
+    if (!canli()) return;
     const p = parametre(), no = ++sayac;
     if (p.metin.length < 5) { $("#oneri").innerHTML = $("#atama").innerHTML = ""; secili = null; await ikinciAsama(); return; }
     let o;
@@ -459,6 +470,7 @@ CIZ.cagri = async (veri) => {
       <select id="diger"><option value="">Seç…</option>${T.kategoriler.map(k => `<option value="${kac(k.id)}">${kac(k.birim)} · ${kac(k.ad)}</option>`).join("")}</select>`;
   }
   async function konuSec(id) {
+    if (!canli()) return;
     secili = id; manuel = true; await ikinciAsama(); soruladaGec();
     const o = await api("cagri/onizle", {...parametre(), kategori_id: id}, {okuma: true});
     $("#atama").innerHTML = atamaKart(o.atama); $("#yan").innerHTML = yolKart(o.yol);
@@ -491,6 +503,7 @@ CIZ.cagri = async (veri) => {
     if (e.target.id === "kc") {
       e.target.disabled = true;
       await api("cagri/kendin-cozdu/" + F.kategori_id, {});
+      ekraniKapat();
       $("#ana").innerHTML = `<h2>Güzel, çağrı açılmadı</h2><p class="alt">Sorun kendi adımlarınla çözüldü; kimsenin işi bölünmedi. Tekrar ederse çağrı aç: cevapların konusuna göre ilk bakılacak yeri gösterir.</p>
         <p><button class="dugme" data-sayfa="cagri">Yeni çağrı</button> <button class="dugme ikincil" data-sayfa="bugun">Bugün</button></p>`;
       return;
@@ -499,6 +512,7 @@ CIZ.cagri = async (veri) => {
       if (!hazir()) return;
       e.target.disabled = true;
       const c = await api("cagri", {...parametre(), kategori_id: secili, ...formGovde()});
+      ekraniKapat();
       $("#ana").innerHTML = `
         <h2>Çağrı #${c.id} açıldı</h2>
         <div class="iki genis"><div>

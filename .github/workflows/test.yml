@@ -20,7 +20,11 @@ jobs:
           python-version: '3.13'
       - name: Bağımlılıklar (özetlerle doğrulanarak)
         run: pip install --require-hashes -r requirements-dev.txt
-      - name: Testler (model, risk, otomasyon, API güvenliği, MCP, yerel kurulum)
+      - name: Tarayıcı (ekran yarışı ve telefonda taşma testleri için Chromium)
+        run: python -m playwright install --with-deps chromium
+      - name: Testler (model, risk, otomasyon, API güvenliği, MCP, yerel kurulum, tarayıcı)
+        env:
+          TARAYICI_TESTI_ZORUNLU: "1"   # CI'da Chromium yoksa tarayıcı testleri atlanmaz, düşer
         run: python -m pytest -q
       - name: Öğrenme soru bankası kaynakları yerinde
         run: node tools/ogrenme-kontrol.mjs

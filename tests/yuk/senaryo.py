@@ -36,8 +36,12 @@ def cagri_ac(sayfa):
     # Konu ve uzman önerisi (ML) gelir. Güven yüksekse konu kendiliğinden seçilir ve sorular açılır; düşükse kullanıcı
     # önerilerden birini seçer. (#sorulara düğmesi yalnız dar ekranda, sorular görünmüyorsa çıkar.)
     sayfa.wait_for_selector("#oneri [data-kat], #asama2 #ac, #oneri .uyari", timeout=15000)
-    if sayfa.query_selector("#oneri .uyari"):   # teknik arıza: Usta'nın kapsamı dışında, bakıma yönlendirilir
+    # Teknik arıza: Usta'nın kapsamı dışında, bakıma yönlendirilir. Yalnız bu uyarıda dönülür: "Konu önerisi alınamadı"
+    # da .uyari'dır; onda dönülürse ajanın bağlantı personası adımı "tamamlandı" sanıyordu (Aralık 2026).
+    if sayfa.query_selector("#oneri .uyari:has-text('teknik arıza')"):
         return
+    if sayfa.query_selector("#oneri .uyari:has-text('alınamadı')"):
+        raise RuntimeError("konu önerisi alınamadı")
     if not sayfa.query_selector("#asama2 #ac"):
         sayfa.click("#oneri [data-kat]")
     sayfa.wait_for_selector("#asama2 #ac")
