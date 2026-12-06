@@ -35,11 +35,14 @@ nav .grup{flex:none;align-self:center;font-size:.68rem;letter-spacing:.08em;colo
 main{max-width:1100px;margin:0 auto;padding:1rem 1rem 4rem}
 .alt{color:var(--soluk);margin:0 0 1rem;max-width:70ch}
 .kart{background:var(--kagit);border:1px solid var(--cizgi);border-radius:10px;padding:1rem;box-shadow:var(--golge);margin-bottom:.9rem}
-.izgara{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:.9rem}
-.olcu{background:var(--kagit);border:1px solid var(--cizgi);border-radius:10px;padding:.75rem .9rem}
+.izgara{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));margin-bottom:.9rem}
+/* Uzun değer (ör. "12 saat 30 dk") büyük yazıda kutuyu taşırıyordu: kırılır (ajan, telefon personası, Aralık 2026) */
+.olcu{min-width:0;overflow-wrap:anywhere;background:var(--kagit);border:1px solid var(--cizgi);border-radius:10px;padding:.75rem .9rem}
 .olcu b{display:block;font-size:1.5rem;line-height:1.2;font-variant-numeric:tabular-nums}
 .olcu span{font-size:.8rem;color:var(--soluk)}
 .iki{display:grid;gap:.9rem;grid-template-columns:1fr}
+/* Izgara öğesi içeriği kadar genişlemesin (uzun cihaz no, soru adı): telefonda yatay kaydırma yapıyordu (ajan, Aralık 2026) */
+.iki>*{min-width:0}
 @media(min-width:820px){.iki{grid-template-columns:1fr 1fr}.iki.genis{grid-template-columns:5fr 4fr}}
 label{display:block;font-size:.82rem;color:var(--soluk);margin:.6rem 0 .2rem}
 input,select,textarea{width:100%;font:inherit;padding:.5rem .6rem;border:1px solid #c4c0b4;border-radius:8px;background:#fff;color:inherit}
@@ -166,7 +169,10 @@ label.satir{display:flex;gap:.45rem;align-items:center;font-weight:400;margin-to
 label.satir input{width:auto;margin:0}
 dl.ek{display:grid;grid-template-columns:max-content 1fr;gap:.15rem .8rem;margin:.5rem 0;font-size:.88rem}
 dl.ek dt{color:var(--soluk,#5b6470)}
+dl.ek dt,dl.ek dd{min-width:0;overflow-wrap:anywhere}
 dl.ek dd{margin:0}
+/* Dar ekranda ve büyük yazıda soru adı (max-content) satırı taşırıyordu: alt alta dizilir */
+@media(max-width:480px){dl.ek{grid-template-columns:minmax(0,1fr);gap:0}dl.ek dd{margin-bottom:.35rem}}
 /* Ölçüler: haftalık akış çubukları */
 .akis-satir{display:grid;grid-template-columns:4.5rem 1fr 1fr;gap:.5rem;align-items:center;padding:.15rem 0}
 .akis-satir>div{display:flex;align-items:center;gap:.35rem;min-width:0}
