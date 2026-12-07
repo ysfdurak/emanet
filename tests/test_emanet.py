@@ -237,3 +237,15 @@ def test_yogunlukta_eski_modelle_yanitlar_yenisini_arkada_egitir(tmp_path):
             break
         _t.sleep(0.1)
     assert ogrenme.model(c) is not eski
+
+
+def test_seyrek_konuda_yetkin_esigi_iki():
+    """Hata defteri: "Seyrek ama kritik konuda kimse yetkin görünmüyordu".
+
+    Pencerede 9'dan az çağrı alan konuda 2 çözüm yetkinlik için yeter; 9 ve üstünde 3 gerekir.
+    Eşik sabit 3'e dönerse nadir konularda herkes yetkinsiz görünür.
+    """
+    assert risk.yetkin_esigi(1) == 2
+    assert risk.yetkin_esigi(8) == 2
+    assert risk.yetkin_esigi(9) == 3
+    assert risk.yetkin_esigi(50) == risk.YETKIN_ESIGI == 3
