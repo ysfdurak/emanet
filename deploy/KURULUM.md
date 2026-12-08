@@ -75,7 +75,7 @@ yedek → geri yükleme döngüsü her commit'te denetlenir.
 
 Darboğaz tek çekirdek (Python): istek tek başına hızlı (öneri 38 ms, çağrı açma 14-23 ms), 200'ün üstünde sıra oluşur.
 500 kişinin aynı anda bu hızla çağrı açması 2,5 dakikada 3.700 çağrı demek; gerçek bir depoda günde birkaç yüz çağrı açılır.
-200+ eşzamanlı etkin kullanıcı beklenen kurumda: `workers=2` ve `mem_limit: 1g` (model önbelleği süreç başına).
+200+ eşzamanlı etkin kullanıcı beklenen kurumda: `.env` içinde `EMANET_ISCI=2` ve compose'da `mem_limit: 1g` (model önbelleği süreç başına). MCP açıksa (`EMANET_MCP=1`) uygulama tek işçiyle başlar: MCP oturumları süreç içinde tutulur.
 
 Yük testi bir hata da buldu: ziyaretçi kopyası bağlantı sınırı (40) aşılınca, iş parçacığında o kopyayı kullanan isteğin
 bağlantısı kapanabiliyordu. Artık sayaçla tutulur; kullanımdaki kopya kapatılmaz ve silinmez (`tests/test_api.py`).
