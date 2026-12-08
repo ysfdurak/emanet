@@ -199,3 +199,8 @@ details.devam{margin-top:.4rem}
 details.devam>summary{cursor:pointer;padding:.5rem 0;font-weight:600;color:var(--murekkep)}
 /* Telefonda küçük düğmeler parmakla rahat basılsın (ölçümde 32 px'ti) */
 @media (max-width:640px){.dugme.kucuk{min-height:2.4rem}}
+
+/* Azaltılmış hareket (Aralık 2026, ortak arayüz): işletim sisteminde animasyonu kapatan kullanıcıya kayan, dönen ve kayarak açılan öğe gösterilmez. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
