@@ -32,6 +32,7 @@ yeni sistemde biriken her çağrı daha çok sayılır.
 Yapay zekâ servisi kullanılmaz; her şey sunucuda, birkaç yüz kilobaytlık bir modelle çalışır.
 """
 from __future__ import annotations
+from .i18n import __
 
 import sqlite3
 import threading
@@ -124,7 +125,7 @@ class Model:
 
     def __init__(self, satirlar: list[dict], kalite: bool = True):
         if len(satirlar) < 30:
-            raise ValueError("Öğrenmek için en az 30 kapalı çağrı gerekiyor")
+            raise ValueError(__('Öğrenmek için en az 30 kapalı çağrı gerekiyor'))
         self.satirlar = satirlar
         self.kalite = kalite
         metinler = [s["metin"] for s in satirlar]

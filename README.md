@@ -49,12 +49,16 @@ hesapla aynıdır. İlk denemede bulunan yedi sorun ve düzeltmeleri: [docs/KIYA
 Arayüz Türkçe ve İngilizce: üstteki düğme ya da adreste `?lang=en`. The app is available in English: use the button
 in the header or add `?lang=en` to the address.
 
-Metinler kaynakta Türkçe durur; `web/ceviri-en.js` (~2.300 metin) ve ortak çevirmen `web/ceviri.js` (kaynak
-ysfdurak.com/araclar/ceviri) ekrana giren her metni çevirir: sunucunun ürettiği risk nedenleri, devir ve eğitim planı
-cümleleri, otomasyon adımları, katalog (konu, kontrol, soru, cevap). Kişi adları, cihaz kodları ve **çağrı metinleri**
-(kullanıcının yazdığı, `translate="no"`) çevrilmez. Usta'nın modeli Türkçe çağrılarla eğitildiği için İngilizce yazılan
-çağrıda konu tahmini zayıftır; İngilizce sürüm arayüz içindir. `python3 tools/ceviri/ceviri_kontrol.py` (CI) yeni
-metnin İngilizcesi yoksa durdurur; `tests/test_ingilizce.py` bütün ekranlarda çevrilmemiş metin kalmadığını denetler.
+Anahtar tabanlı çeviri (Aralık 2026; ortak kaynak ysfdurak.com/araclar/i18n): her arayüz metni kodda
+`__('Türkçe metin', [değer])` çağrısıdır, İngilizcesi `web/i18n-en.js` kataloğundadır (~2.400 ileti, sayıyla birleşen
+adlarda çoğul: "1 call / 3 calls"). Sunucu da aynı kataloğu kullanır (`emanet/i18n.py`): tarayıcı İngilizce kipte
+`X-Dil: en` gönderir, risk nedenleri, plan ve devir cümleleri İngilizce üretilir. Yazma istekleri Türkçe çalışır: otomasyon
+günlüğü, mesaj ve kart veritabanına Türkçe girer (her dilde aynı kayıt) ve ekranda `__d()` ile katalog deseninden çevrilir.
+Örnek veri adları (konu, rol, birim) veri değeridir: katalogda karşılığı vardır, ekranda çevrilir. Kişi adları, cihaz
+kodları ve **çağrı metinleri** (kullanıcının yazdığı, `translate="no"`) çevrilmez. Usta'nın modeli Türkçe çağrılarla
+eğitildiği için İngilizce yazılan çağrıda konu tahmini zayıftır; İngilizce sürüm arayüz içindir.
+`python3 tools/i18n/i18n_kontrol.py` (CI) katalogda olmayan iletiyi, `__()` dışında kalan metni ve yer tutucu uyumsuzluğunu
+durdurur; `tests/test_ingilizce.py` bütün ekranları ve bir yazma akışını İngilizce gezer, ekranda Türkçe kalmamalı.
 API alan adları, CSV, Markdown devir dosyası ve MCP araç çıktıları Türkçe kalır.
 ## Çalıştırma
 

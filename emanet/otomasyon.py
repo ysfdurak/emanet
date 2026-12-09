@@ -31,6 +31,7 @@ aracın (Intune/SCCM, Active Directory/Entra ID, MDM, yazdırma sunucusu) API'si
 yalnızca kendi işine yetecek kadar yetkili bir servis hesabıyla çalışır.
 """
 from __future__ import annotations
+from .i18n import __
 
 import json
 import random
@@ -140,7 +141,7 @@ def _recete(con, kod: str) -> dict:
 def _oto(con, oto_id: int) -> dict:
     r = con.execute("SELECT * FROM oto WHERE id=?", (oto_id,)).fetchone()
     if not r:
-        raise ValueError("Otomasyon kaydı bulunamadı")
+        raise ValueError(__('Otomasyon kaydı bulunamadı'))
     d = dict(r)
     d["bilgiler"], d["gunluk"] = json.loads(d["bilgiler"]), json.loads(d["gunluk"])
     return d
@@ -161,7 +162,7 @@ def _mesaj(con, o: dict | None, cagri_id, kime: str, rol: str, tur: str, metin: 
         "INSERT INTO mesaj(oto_id,cagri_id,kime,rol,tur,alan,metin,secenekler,serbest,zaman) VALUES(?,?,?,?,?,?,?,?,?,?)",
         (o["id"] if o else None, cagri_id, kime, rol, tur, alan, metin, _js(secenekler or []), int(serbest), _simdi()))
     if o is not None:
-        _yaz(o, "Teams", "mesaj", f"{kime} kişisine: {metin}", "bekliyor" if tur in ("soru", "onay") else None)
+        _yaz(o, "Teams", "mesaj", __('{0} kişisine: {1}', [kime, metin]), "bekliyor" if tur in ("soru", "onay") else None)
     return cur.lastrowid
 
 
@@ -250,11 +251,10 @@ def baslat(con: sqlite3.Connection, cagri_id: int) -> dict | None:
     cur = con.execute("INSERT INTO oto(cagri_id,recete_kod,kisi,durum,bilgiler,gunluk,baslangic) VALUES(?,?,?,?,?,?,?)",
                       (cagri_id, rc["kod"], c["acan_kisi"], "basladi", _js(o["bilgiler"]), "[]", _simdi()))
     o["id"] = cur.lastrowid
-    _yaz(o, "Otomasyon", "karar", f"'{rc['ad']}' otomatik çözümü uydu ({SEVIYE_ADI[rc['seviye']]}). "
-         f"Otomasyon başarısız olursa çağrı {c['atanan'] or 'birime'} kalır.")
+    _yaz(o, __('Otomasyon'), "karar", __('\'{0}\' otomatik çözümü uydu ({1}). Otomasyon başarısız olursa çağrı {2} kalır.', [rc['ad'], SEVIYE_ADI[rc['seviye']], c['atanan'] or 'birime']))
     if o["bilgiler"]:
-        _yaz(o, "Otomasyon", "bilgi", "Metinden alınan bilgiler: " + ", ".join(
-            f"{k}={v.replace('KATALOG_DISI:', '')}" for k, v in o["bilgiler"].items()))
+        _yaz(o, __('Otomasyon'), "bilgi", __('Metinden alınan bilgiler: {0}', [", ".join(
+            f"{k}={v.replace('KATALOG_DISI:', '')}" for k, v in o["bilgiler"].items())]))
     con.execute("UPDATE recete SET deneme=deneme+1 WHERE kod=?", (rc["kod"],))
     _ilerlet(con, o, rc)
     con.commit()
@@ -281,15 +281,15 @@ def _bekleyen(con, o: dict) -> bool:
 
 def _insana(con, o: dict, neden: str) -> None:
     o["durum"], o["bitis"] = "insana_devredildi", _simdi()
-    _yaz(o, "Otomasyon", "karar", f"İnsana devredildi: {neden}", "hata")
+    _yaz(o, __('Otomasyon'), "karar", __('İnsana devredildi: {0}', [neden]), "hata")
     c = con.execute("SELECT c.*, p.ad AS atanan FROM cagri c LEFT JOIN kisi p ON p.id=c.atanan_kisi_id WHERE c.id=?",
                     (o["cagri_id"],)).fetchone()
     con.execute("INSERT INTO cagri_olay(cagri_id,zaman,tur,kisi_id,aciklama) VALUES(?,?,?,?,?)",
                 (o["cagri_id"], _simdi()[:16], "otomasyon", c["atanan_kisi_id"],
-                 f"Otomasyon insana devretti: {neden}"))
+                 __('Otomasyon insana devretti: {0}', [neden])))
     if o.get("kisi"):
         _mesaj(con, o, o["cagri_id"], o["kisi"], "talep_eden", "bilgi",
-               f"Talebiniz otomatik karşılanamadı ({neden}). {c['atanan'] or 'Destek ekibi'} ilgilenecek.")
+               __('Talebiniz otomatik karşılanamadı ({0}). {1} ilgilenecek.', [neden, c['atanan'] or __('Destek ekibi')]))
     saglik_kontrol(con, o["recete_kod"], o)
 
 
@@ -305,15 +305,15 @@ def _onay_iste(con, o, c, ozet: str) -> bool:
         return True
     if karar == "Reddet":
         o["durum"], o["bitis"] = "reddedildi", _simdi()
-        _yaz(o, "Otomasyon", "karar", "Yönetici onaylamadı; talep kapatıldı.", "hata")
-        kapat(con, c["id"], None, "Talep yönetici tarafından onaylanmadı", otomatik=True)
+        _yaz(o, __('Otomasyon'), "karar", __('Yönetici onaylamadı; talep kapatıldı.'), "hata")
+        kapat(con, c["id"], None, __('Talep yönetici tarafından onaylanmadı'), otomatik=True)
         return False
     if not _bekleyen(con, o):
         hesap = _hesap(con, o["kisi"]) or {}
         yonetici = K.BIRIM_YONETICI.get(hesap.get("birim") or c["acan_birim"], "Birim yöneticisi")
         o["durum"] = "onay_bekliyor"
-        _mesaj(con, o, c["id"], yonetici, "yonetici", "onay", f"{o['kisi']} için onay isteniyor: {ozet}",
-               ["Onayla", "Reddet"])
+        _mesaj(con, o, c["id"], yonetici, "yonetici", "onay", __('{0} için onay isteniyor: {1}', [o['kisi'], ozet]),
+               ['Onayla', 'Reddet'])
     return False
 
 
@@ -321,7 +321,7 @@ def _calistir(o: dict, adimlar: list[str], tohum: int, basari: float = 0.95) -> 
     rnd = random.Random(tohum)
     for a in adimlar:
         ok = rnd.random() < basari
-        _yaz(o, "Otomasyon", "adim", a, "ok" if ok else "hata")
+        _yaz(o, __('Otomasyon'), "adim", a, "ok" if ok else "hata")
         if not ok:
             return False
     return True
@@ -329,7 +329,7 @@ def _calistir(o: dict, adimlar: list[str], tohum: int, basari: float = 0.95) -> 
 
 def _basarili(con, o, rc, c, notu: str) -> None:
     o["durum"], o["bitis"] = "basarili", _simdi()
-    _yaz(o, "Otomasyon", "karar", "Tamamlandı; çağrı otomatik kapatıldı.", "ok")
+    _yaz(o, __('Otomasyon'), "karar", __('Tamamlandı; çağrı otomatik kapatıldı.'), "ok")
     con.execute("UPDATE recete SET basari=basari+1 WHERE kod=?", (rc["kod"],))
     kapat(con, c["id"], None, notu, otomatik=True)
     saglik_kontrol(con, rc["kod"], o)
@@ -339,99 +339,97 @@ def _kurulum(con, o, rc, c) -> None:
     b = o["bilgiler"]
     hesap = _hesap(con, o["kisi"]) if o["kisi"] else None
     if not hesap:
-        return _insana(con, o, "talep eden kişinin hesabı bulunamadı")
+        return _insana(con, o, __('talep eden kişinin hesabı bulunamadı'))
     if "yazilim" not in b:
         if not _bekleyen(con, o):
-            _sor(con, o, c, "yazilim", "Hangi yazılımın kurulmasını istiyorsunuz?",
-                 [y["ad"] for y in K.YAZILIM_KATALOGU] + ["Listede yok"])
+            _sor(con, o, c, "yazilim", __('Hangi yazılımın kurulmasını istiyorsunuz?'),
+                 [y["ad"] for y in K.YAZILIM_KATALOGU] + ['Listede yok'])
         return
     if b["yazilim"] == "Listede yok" or b["yazilim"].startswith("KATALOG_DISI:"):
-        return _insana(con, o, f"'{b['yazilim'].replace('KATALOG_DISI:', '')}' onaylı katalogda yok; satın alma ve güvenlik değerlendirmesi gerekir")
+        return _insana(con, o, __('\'{0}\' onaylı katalogda yok; satın alma ve güvenlik değerlendirmesi gerekir', [b['yazilim'].replace('KATALOG_DISI:', '')]))
     if "cihaz" not in b:
         if not _bekleyen(con, o):
-            _sor(con, o, c, "cihaz", f"{b['yazilim']} hangi bilgisayara kurulsun?",
-                 [hesap["cihaz"], "Başka bir cihaz"])
+            _sor(con, o, c, "cihaz", __('{0} hangi bilgisayara kurulsun?', [b['yazilim']]),
+                 [hesap["cihaz"], __('Başka bir cihaz')])
         return
-    _yaz(o, "Otomasyon", "kontrol", f"{b['yazilim']} onaylı katalogda", "ok")
+    _yaz(o, __('Otomasyon'), "kontrol", __('{0} onaylı katalogda', [b['yazilim']]), "ok")
     if b["cihaz"] != hesap["cihaz"]:
-        _yaz(o, "Otomasyon", "kontrol", f"{b['cihaz']} {o['kisi']} adına kayıtlı değil", "hata")
-        return _insana(con, o, f"{b['cihaz']} talep edene kayıtlı değil")
-    _yaz(o, "Otomasyon", "kontrol", f"{b['cihaz']} {o['kisi']} adına kayıtlı", "ok")
+        _yaz(o, __('Otomasyon'), "kontrol", __('{0} {1} adına kayıtlı değil', [b['cihaz'], o['kisi']]), "hata")
+        return _insana(con, o, __('{0} talep edene kayıtlı değil', [b['cihaz']]))
+    _yaz(o, __('Otomasyon'), "kontrol", __('{0} {1} adına kayıtlı', [b['cihaz'], o['kisi']]), "ok")
     if b["yazilim"] in hesap["yazilimlar"]:
-        _yaz(o, "Otomasyon", "kontrol", "Yazılım bu cihazda zaten kurulu", "ok")
-        return _basarili(con, o, rc, c, f"{b['yazilim']} {b['cihaz']} üzerinde zaten kurulu; kullanıcıya bilgi verildi")
+        _yaz(o, __('Otomasyon'), "kontrol", __('Yazılım bu cihazda zaten kurulu'), "ok")
+        return _basarili(con, o, rc, c, __('{0} {1} üzerinde zaten kurulu; kullanıcıya bilgi verildi', [b['yazilim'], b['cihaz']]))
     y = next(x for x in K.YAZILIM_KATALOGU if x["ad"] == b["yazilim"])
     if y["lisans"] is not None:
         l = con.execute("SELECT * FROM lisans WHERE yazilim=?", (y["ad"],)).fetchone()
         bos = l["toplam"] - l["kullanilan"]
-        _yaz(o, "Otomasyon", "kontrol", f"Boş lisans: {bos}/{l['toplam']}", "ok" if bos > 0 else "hata")
+        _yaz(o, __('Otomasyon'), "kontrol", __('Boş lisans: {0}/{1}', [bos, l['toplam']]), "ok" if bos > 0 else "hata")
         if bos <= 0:
-            return _insana(con, o, f"{y['ad']} için boş lisans yok; lisans geri alma ya da satın alma gerekir")
-    if y["onay"] and not _onay_iste(con, o, c, f"{y['ad']} kurulumu ({b['cihaz']})"):
+            return _insana(con, o, __('{0} için boş lisans yok; lisans geri alma ya da satın alma gerekir', [y['ad']]))
+    if y["onay"] and not _onay_iste(con, o, c, __('{0} kurulumu ({1})', [y['ad'], b['cihaz']])):
         return
     if y["onay"]:
-        _yaz(o, "Teams", "karar", "Yönetici onayladı", "ok")
-    if not _calistir(o, [f"Kurulum paketi {b['cihaz']} cihazına gönderildi", "Kurulum doğrulandı"], c["id"] * 7):
-        return _insana(con, o, "kurulum doğrulanamadı")
+        _yaz(o, "Teams", "karar", __('Yönetici onayladı'), "ok")
+    if not _calistir(o, [__('Kurulum paketi {0} cihazına gönderildi', [b['cihaz']]), __('Kurulum doğrulandı')], c["id"] * 7):
+        return _insana(con, o, __('kurulum doğrulanamadı'))
     hesap["yazilimlar"].append(y["ad"])
     _hesap_yaz(con, hesap)
     if y["lisans"] is not None:
         con.execute("UPDATE lisans SET kullanilan=kullanilan+1 WHERE yazilim=?", (y["ad"],))
-    _basarili(con, o, rc, c, f"{y['ad']} {b['cihaz']} cihazına otomatik kuruldu"
-              + (" (yönetici onaylı)" if y["onay"] else "") + "\nKurulum doğrulandı")
+    _basarili(con, o, rc, c, __('{0} {1} cihazına otomatik kuruldu{2}\nKurulum doğrulandı', [y['ad'], b['cihaz'], ((' ' + __('(yönetici onaylı)')) if y["onay"] else "")]))
 
 
 def _yetki(con, o, rc, c) -> None:
     b = o["bilgiler"]
     hesap = _hesap(con, o["kisi"]) if o["kisi"] else None
     if not hesap:
-        return _insana(con, o, "talep eden kişinin hesabı bulunamadı")
+        return _insana(con, o, __('talep eden kişinin hesabı bulunamadı'))
     if "rol" not in b:
         if not _bekleyen(con, o):
-            _sor(con, o, c, "rol", "Hangi yetkiye ihtiyacınız var?", [r["ad"] for r in K.ROL_KATALOGU] + ["Listede yok"])
+            _sor(con, o, c, "rol", __('Hangi yetkiye ihtiyacınız var?'), [r["ad"] for r in K.ROL_KATALOGU] + ['Listede yok'])
         return
     if b["rol"] == "Listede yok":
-        return _insana(con, o, "istenen rol katalogda yok")
+        return _insana(con, o, __('istenen rol katalogda yok'))
     if "gerekce" not in b:
         if not _bekleyen(con, o):
-            _sor(con, o, c, "gerekce", f"'{b['rol']}' yetkisine neden ihtiyacınız var?",
-                 ["Görevim değişti", "Vardiya sorumlusuna vekâlet", "Geçici proje"], serbest=True)
+            _sor(con, o, c, "gerekce", __('\'{0}\' yetkisine neden ihtiyacınız var?', [b['rol']]),
+                 [__('Görevim değişti'), __('Vardiya sorumlusuna vekâlet'), __('Geçici proje')], serbest=True)
         return
-    _yaz(o, "Otomasyon", "kontrol", f"{b['rol']} rol kataloğunda", "ok")
+    _yaz(o, __('Otomasyon'), "kontrol", __('{0} rol kataloğunda', [b['rol']]), "ok")
     if b["rol"] in hesap["roller"]:
-        return _basarili(con, o, rc, c, f"{b['rol']} rolü zaten tanımlı; kullanıcıya bilgi verildi")
-    if not _onay_iste(con, o, c, f"'{b['rol']}' rolü — gerekçe: {b['gerekce']}"):
+        return _basarili(con, o, rc, c, __('{0} rolü zaten tanımlı; kullanıcıya bilgi verildi', [b['rol']]))
+    if not _onay_iste(con, o, c, __('\'{0}\' rolü — gerekçe: {1}', [b['rol'], b['gerekce']])):
         return
-    _yaz(o, "Teams", "karar", "Yönetici onayladı", "ok")
-    if not _calistir(o, [f"{o['kisi']} '{b['rol']}' grubuna eklendi", "Erişim doğrulandı"], c["id"] * 11):
-        return _insana(con, o, "rol eklenemedi")
+    _yaz(o, "Teams", "karar", __('Yönetici onayladı'), "ok")
+    if not _calistir(o, [__('{0} \'{1}\' grubuna eklendi', [o['kisi'], b['rol']]), __('Erişim doğrulandı')], c["id"] * 11):
+        return _insana(con, o, __('rol eklenemedi'))
     hesap["roller"].append(b["rol"])
     _hesap_yaz(con, hesap)
-    _basarili(con, o, rc, c, f"Yönetici onayıyla '{b['rol']}' rolü eklendi (gerekçe: {b['gerekce']})\nErişim doğrulandı")
+    _basarili(con, o, rc, c, __('Yönetici onayıyla \'{0}\' rolü eklendi (gerekçe: {1})\nErişim doğrulandı', [b['rol'], b['gerekce']]))
 
 
 def _sifre(con, o, rc, c) -> None:
     hesap = _hesap(con, o["kisi"]) if o["kisi"] else None
     if not hesap:
-        return _insana(con, o, "talep eden kişinin hesabı bulunamadı")
+        return _insana(con, o, __('talep eden kişinin hesabı bulunamadı'))
     dogru = hesap["sicil"][-3:]
     if "kimlik" not in o["bilgiler"]:
         if not _bekleyen(con, o):
             rnd = random.Random(c["id"])
             yanlis = {f"{rnd.randint(100, 999)}" for _ in range(4)} - {dogru}
             secenek = sorted([dogru] + list(yanlis)[:2])
-            _sor(con, o, c, "kimlik", f"Kimliğinizi doğrulamak için sicil numaranızın son üç hanesini seçin. "
-                 f"(Demo: doğru cevap {dogru})", secenek)
+            _sor(con, o, c, "kimlik", __('Kimliğinizi doğrulamak için sicil numaranızın son üç hanesini seçin. (Demo: doğru cevap {0})', [dogru]), secenek)
         return
     if o["bilgiler"]["kimlik"] != dogru:
-        _yaz(o, "Otomasyon", "kontrol", "Kimlik doğrulanamadı", "hata")
-        return _insana(con, o, "kimlik doğrulanamadı; güvenlik gereği BT ilgilenecek")
-    _yaz(o, "Otomasyon", "kontrol", "Kimlik doğrulandı", "ok")
-    if not _calistir(o, ["Hesap kilidi açıldı", "Geçici şifre Teams'ten gönderildi; ilk girişte değiştirilecek"], c["id"] * 13):
-        return _insana(con, o, "hesap işlemi başarısız")
+        _yaz(o, __('Otomasyon'), "kontrol", __('Kimlik doğrulanamadı'), "hata")
+        return _insana(con, o, __('kimlik doğrulanamadı; güvenlik gereği BT ilgilenecek'))
+    _yaz(o, __('Otomasyon'), "kontrol", __('Kimlik doğrulandı'), "ok")
+    if not _calistir(o, [__('Hesap kilidi açıldı'), __('Geçici şifre Teams\'ten gönderildi; ilk girişte değiştirilecek')], c["id"] * 13):
+        return _insana(con, o, __('hesap işlemi başarısız'))
     hesap["kilitli"] = 0
     _hesap_yaz(con, hesap)
-    _basarili(con, o, rc, c, "Kimlik sicil ile doğrulandı\nHesap kilidi açıldı\nGeçici şifre gönderildi")
+    _basarili(con, o, rc, c, __('Kimlik sicil ile doğrulandı\nHesap kilidi açıldı\nGeçici şifre gönderildi'))
 
 
 def _onarim(con, o, rc, c) -> None:
@@ -441,18 +439,18 @@ def _onarim(con, o, rc, c) -> None:
     # Demo: ortam bozulduysa (sunucu güncellemesi vb.) adımların tutma olasılığı düşer; reçete aynı kalır.
     bozulma = con.execute("SELECT deger FROM meta WHERE anahtar=?", (f"bozulma_{rc['kod']}",)).fetchone()
     carpan = float(bozulma[0]) if bozulma else 1.0
-    _yaz(o, "Otomasyon", "kontrol", f"Teşhis: {t['teshis']}", "ok")
+    _yaz(o, __('Otomasyon'), "kontrol", __('Teşhis: {0}', [t['teshis']]), "ok")
     denenen = []
     for eylem, kontrol, p in t["denemeler"]:
-        _yaz(o, "Otomasyon", "adim", eylem, "ok")
+        _yaz(o, __('Otomasyon'), "adim", eylem, "ok")
         tuttu = rnd.random() < p * carpan
-        _yaz(o, "Otomasyon", "kontrol", kontrol, "ok" if tuttu else "hata")
+        _yaz(o, __('Otomasyon'), "kontrol", kontrol, "ok" if tuttu else "hata")
         denenen.append(eylem)
         if tuttu:
             if t.get("son_adim"):
-                _yaz(o, "Otomasyon", "adim", t["son_adim"], "ok")
+                _yaz(o, __('Otomasyon'), "adim", t["son_adim"], "ok")
             return _basarili(con, o, rc, c, "\n".join(denenen + ([t["son_adim"]] if t.get("son_adim") else [])))
-    _insana(con, o, "bilinen adımların hiçbiri sorunu çözmedi. Denenenler: " + "; ".join(denenen))
+    _insana(con, o, __('bilinen adımların hiçbiri sorunu çözmedi. Denenenler: {0}', ["; ".join(denenen)]))
 
 
 # ---------------------------------------------------------------- mesaj cevabı
@@ -461,22 +459,22 @@ def cevapla(con: sqlite3.Connection, mesaj_id: int, cevap: str) -> dict:
     """Teams mesajına cevap (ziyaretçi talep edeni ya da yöneticiyi oynar)."""
     m = con.execute("SELECT * FROM mesaj WHERE id=?", (mesaj_id,)).fetchone()
     if not m:
-        raise ValueError("Mesaj bulunamadı")
+        raise ValueError(__('Mesaj bulunamadı'))
     if m["cevap"] is not None:
-        raise ValueError("Bu mesaj zaten cevaplandı")
+        raise ValueError(__('Bu mesaj zaten cevaplandı'))
     if m["tur"] == "bilgi":
-        raise ValueError("Bilgi mesajı cevap beklemiyor")
+        raise ValueError(__('Bilgi mesajı cevap beklemiyor'))
     cevap = (cevap or "").strip()
     secenek = json.loads(m["secenekler"])
     if cevap not in secenek and not (m["serbest"] and len(cevap) >= 3):
-        raise ValueError("Geçerli bir seçenek seçin" + (" ya da en az 3 harf yazın" if m["serbest"] else ""))
+        raise ValueError(__('Geçerli bir seçenek seçin{0}', [((' ' + __('ya da en az 3 harf yazın')) if m["serbest"] else "")]))
     con.execute("UPDATE mesaj SET cevap=?, cevap_zamani=? WHERE id=?", (cevap[:200], _simdi(), mesaj_id))
     if m["tur"] == "teyit":
         teyit(con, m["cagri_id"], cevap == "Evet, çözüldü")
         con.commit()
         return dict(mesaj_id=mesaj_id, cagri_id=m["cagri_id"])
     if m["oto_id"] is None and m["tur"] == "soru":   # çözen kişinin sorusu: cevap gelince işe dönülür
-        _cagri_asama(con, m["cagri_id"], "islemde", f"{m['kime']} cevapladı: {cevap[:120]}")
+        _cagri_asama(con, m["cagri_id"], "islemde", __('{0} cevapladı: {1}', [m['kime'], cevap[:120]]))
         con.commit()
         return dict(mesaj_id=mesaj_id, cagri_id=m["cagri_id"])
     o = _oto(con, m["oto_id"])
@@ -508,7 +506,7 @@ def kapat(con: sqlite3.Connection, cagri_id: int, cozen_kisi_id, notu: str, otom
                                           int(otomatik), cagri_id))
     con.execute("INSERT INTO cagri_olay(cagri_id,zaman,tur,kisi_id,aciklama) VALUES(?,?,?,?,?)",
                 (cagri_id, simdi.isoformat(timespec="minutes"), "kapandi", cozen_kisi_id,
-                 "Otomasyonla kapandı" if otomatik else None))
+                 __('Otomasyonla kapandı') if otomatik else None))
     kapanis_sonrasi(con, cagri_id, notu, cozen_kisi_id, kardes)
 
 
@@ -519,15 +517,14 @@ def kapanis_sonrasi(con: sqlite3.Connection, cagri_id: int, notu: str | None, co
     # Açan biliniyorsa onayı beklenir; bilinmiyorsa doğrudan kapanır
     _cagri_asama(con, cagri_id, "cozuldu" if c["acan_kisi"] else "kapali")
     if c["acan_kisi"]:
-        ozet = (notu or "çözüm notu yazılmadı").split("\n")[0]
+        ozet = (notu or __('çözüm notu yazılmadı')).split("\n")[0]
         _mesaj(con, None, cagri_id, c["acan_kisi"], "talep_eden", "teyit",
-               f"#{cagri_id} numaralı çağrınız kapandı ({ozet}). Sorununuz çözüldü mü?",
-               ["Evet, çözüldü", "Hayır, devam ediyor"])
+               __('#{0} numaralı çağrınız kapandı ({1}). Sorununuz çözüldü mü?', [cagri_id, ozet]),
+               ['Evet, çözüldü', __('Hayır, devam ediyor')])
     if c["olay_id"] and not kardes:
         for k in con.execute("SELECT id FROM cagri WHERE olay_id=? AND durum='acik' AND id!=?",
                              (c["olay_id"], cagri_id)).fetchall():
-            kapat(con, k["id"], cozen_kisi_id, f"Toplu arıza #{c['olay_id']} kapsamında çözüldü"
-                  + (f"\n{notu}" if notu else ""), otomatik=bool(c["otomatik"]), kardes=True)
+            kapat(con, k["id"], cozen_kisi_id, __('Toplu arıza #{0} kapsamında çözüldü{1}', [c['olay_id'], (f"\n{notu}" if notu else "")]), otomatik=bool(c["otomatik"]), kardes=True)
         con.execute("UPDATE toplu_olay SET durum='kapali' WHERE id=?", (c["olay_id"],))
 
 
@@ -543,21 +540,21 @@ def teyit(con: sqlite3.Connection, cagri_id: int, cozuldu: bool) -> None:
         return
     if cozuldu:
         con.execute("UPDATE cagri SET teyit=1 WHERE id=?", (cagri_id,))
-        _cagri_asama(con, cagri_id, "kapali", "açan kişi çözüldüğünü onayladı")
+        _cagri_asama(con, cagri_id, "kapali", __('açan kişi çözüldüğünü onayladı'))
         return
     # Çözülmedi: çağrı yeniden açılır; o çözüm notu öğrenmeye girmez
     con.execute("UPDATE cagri SET durum='acik', kapanis=NULL, sure_dk=NULL, cozum_notu=NULL, cozen_kisi_id=NULL, "
                 "teyit=0, otomatik=0, olay_id=NULL WHERE id=?", (cagri_id,))
     con.execute("INSERT INTO cagri_olay(cagri_id,zaman,tur,kisi_id,aciklama) VALUES(?,?,?,?,?)",
                 (cagri_id, _simdi()[:16], "yeniden_acildi", c["atanan_kisi_id"],
-                 "Açan kişi çözülmedi dedi. Önceki çözüm: " + (c["cozum_notu"] or "-").replace("\n", " / ")))
-    _cagri_asama(con, cagri_id, "islemde", "yeniden açıldı")
+                 __('Açan kişi çözülmedi dedi. Önceki çözüm: {0}', [(c["cozum_notu"] or "-").replace("\n", " / ")])))
+    _cagri_asama(con, cagri_id, "islemde", __('yeniden açıldı'))
     o = con.execute("SELECT * FROM oto WHERE cagri_id=? AND durum='basarili' ORDER BY id DESC", (cagri_id,)).fetchone()
     if o:
         con.execute("UPDATE recete SET teyit_hayir=teyit_hayir+1 WHERE kod=?", (o["recete_kod"],))
         od = _oto(con, o["id"])
         od["durum"] = "tutmadi"
-        _yaz(od, c["acan_kisi"] or "Talep eden", "karar", "Kullanıcı çözülmedi dedi; çağrı insana döndü.", "hata")
+        _yaz(od, c["acan_kisi"] or __('Talep eden'), "karar", __('Kullanıcı çözülmedi dedi; çağrı insana döndü.'), "hata")
         _kaydet(con, od)
         saglik_kontrol(con, o["recete_kod"])
 
@@ -607,11 +604,10 @@ def toplu_kontrol(con: sqlite3.Connection, cagri_id: int, simdi: datetime | None
             continue
         con.execute("UPDATE cagri SET olay_id=? WHERE id=?", (olay_id, a["id"]))
         con.execute("INSERT INTO cagri_olay(cagri_id,zaman,tur,aciklama) VALUES(?,?,?,?)",
-                    (a["id"], _simdi()[:16], "toplu_ariza", f"Toplu arıza #{olay_id} ile birleşti (ana çağrı #{ana['id']})"))
+                    (a["id"], _simdi()[:16], "toplu_ariza", __('Toplu arıza #{0} ile birleşti (ana çağrı #{1})', [olay_id, ana['id']])))
         if a["acan_kisi"]:
             _mesaj(con, None, a["id"], a["acan_kisi"], "talep_eden", "bilgi",
-                   f"Bildirdiğiniz sorun{(' (' + yer + ')') if yer else ''} başka kişilerce de bildirildi. "
-                   f"Tek kayıt altında (#{ana['id']}) çalışılıyor; çözülünce haber vereceğiz.")
+                   __('Bildirdiğiniz sorun{0} başka kişilerce de bildirildi. Tek kayıt altında (#{1}) çalışılıyor; çözülünce haber vereceğiz.', [(' (' + yer + ')') if yer else '', ana['id']]))
     con.commit()
     return dict(olay_id=olay_id, yer=yer, cagri_sayisi=len(adaylar), ana_cagri=ana["id"])
 
@@ -648,17 +644,17 @@ def recete_olustur(con: sqlite3.Connection, kategori_id: int, not_metni: str, ad
     seviyesi yükseltilir. O zamana kadar yalnızca adım adım rehber olarak gösterilir."""
     k = con.execute("SELECT kod, ad FROM kategori WHERE id=? AND kaynak='usta'", (kategori_id,)).fetchone()
     if not k:
-        raise ValueError("Konu bulunamadı")
+        raise ValueError(__('Konu bulunamadı'))
     if con.execute("SELECT 1 FROM recete WHERE kaynak_not=?", (not_metni,)).fetchone():
-        raise ValueError("Bu çözüm yolu zaten otomatik çözüme çevrildi")
+        raise ValueError(__('Bu çözüm yolu zaten otomatik çözüme çevrildi'))
     n = con.execute("SELECT COUNT(*) FROM cagri WHERE kategori_id=? AND cozum_notu=?", (kategori_id, not_metni)).fetchone()[0]
     if n == 0:
-        raise ValueError("Bu çözüm notu geçmiş çağrılarda yok")
+        raise ValueError(__('Bu çözüm notu geçmiş çağrılarda yok'))
     kod = f"T{con.execute('SELECT COUNT(*) FROM recete').fetchone()[0] + 1:03d}"
     adimlar = not_metni.split("\n")
-    tanim = dict(aciklama=f"{n} geçmiş çağrıdaki çözüm notundan türetildi. Adımlar henüz sistemlere bağlanmadı.",
-                 adimlar=adimlar, arac="Tanımlanmadı (BT)", manuel_dk=None, geri_alma="Tanımlanmadı",
-                 bekleyen_is="Her adım için hangi sistemde hangi işlemin çalışacağı ve nasıl doğrulanacağı tanımlanmalı")
+    tanim = dict(aciklama=__('{0} geçmiş çağrıdaki çözüm notundan türetildi. Adımlar henüz sistemlere bağlanmadı.', [n]),
+                 adimlar=adimlar, arac=__('Tanımlanmadı (BT)'), manuel_dk=None, geri_alma=__('Tanımlanmadı'),
+                 bekleyen_is=__('Her adım için hangi sistemde hangi işlemin çalışacağı ve nasıl doğrulanacağı tanımlanmalı'))
     # Taslağın sahibi: bu çözüm yolunu en çok yazan kişi (adımları BT ile o netleştirir)
     sahip = con.execute("SELECT p.ad FROM cagri c JOIN kisi p ON p.id=c.cozen_kisi_id WHERE c.kategori_id=? AND c.cozum_notu=? "
                         "AND p.aktif=1 GROUP BY p.id ORDER BY COUNT(*) DESC LIMIT 1", (kategori_id, not_metni)).fetchone()
@@ -674,29 +670,29 @@ def recete_olustur(con: sqlite3.Connection, kategori_id: int, not_metni: str, ad
 def ise_giris(con: sqlite3.Connection, ad: str, birim: str, gorev: str) -> dict:
     ad = " ".join(ad.split())
     if len(ad) < 5 or " " not in ad:
-        raise ValueError("Ad ve soyad girin")
+        raise ValueError(__('Ad ve soyad girin'))
     if birim not in K.ACAN_KISILER:
-        raise ValueError("Birim geçersiz")
+        raise ValueError(__('Birim geçersiz'))
     if gorev not in K.GOREV_PAKETLERI:
-        raise ValueError("Görev geçersiz")
+        raise ValueError(__('Görev geçersiz'))
     eski = _hesap(con, ad)
     if eski and eski["durum"] == "aktif":
-        raise ValueError("Bu adla aktif bir hesap zaten var")
+        raise ValueError(__('Bu adla aktif bir hesap zaten var'))
     paket = K.GOREV_PAKETLERI[gorev]
     o = dict(cagri_id=None, recete_kod="ISE_GIRIS", kisi=ad, durum="basladi", bilgiler=dict(birim=birim, gorev=gorev),
              gunluk=[], bitis=None)
     o["id"] = con.execute("INSERT INTO oto(recete_kod,kisi,durum,bilgiler,gunluk,baslangic) VALUES(?,?,?,?,?,?)",
                           ("ISE_GIRIS", ad, "basladi", _js(o["bilgiler"]), "[]", _simdi())).lastrowid
-    _yaz(o, "İK sistemi", "bilgi", f"İşe giriş kaydı: {ad}, {birim}, {gorev}. Kayıt yetki belgesi sayılır.")
+    _yaz(o, __('İK sistemi'), "bilgi", __('İşe giriş kaydı: {0}, {1}, {2}. Kayıt yetki belgesi sayılır.', [ad, birim, gorev]))
     sicil = f"{20000 + con.execute('SELECT COUNT(*) FROM hesap').fetchone()[0]}"
     cihaz = f"PC-{1500 + con.execute('SELECT COUNT(*) FROM hesap').fetchone()[0]}" if paket["eposta"] else None
-    _yaz(o, "Otomasyon", "adim", f"Kullanıcı hesabı açıldı (sicil {sicil})", "ok")
-    roller = list(dict.fromkeys([f"{birim} kullanıcısı"] + paket["roller"]))
-    _yaz(o, "Otomasyon", "adim", "Roller atandı: " + ", ".join(roller), "ok")
+    _yaz(o, __('Otomasyon'), "adim", __('Kullanıcı hesabı açıldı (sicil {0})', [sicil]), "ok")
+    roller = list(dict.fromkeys([__('{0} kullanıcısı', [birim])] + paket["roller"]))
+    _yaz(o, __('Otomasyon'), "adim", __('Roller atandı: {0}', [", ".join(roller)]), "ok")
     if paket["terminal"]:
-        _yaz(o, "Otomasyon", "adim", "El terminali hesabı açıldı", "ok")
+        _yaz(o, __('Otomasyon'), "adim", __('El terminali hesabı açıldı'), "ok")
     if paket["eposta"]:
-        _yaz(o, "Otomasyon", "adim", f"E-posta kutusu açıldı; {cihaz} bilgisayarı kullanıcıya tanımlandı", "ok")
+        _yaz(o, __('Otomasyon'), "adim", __('E-posta kutusu açıldı; {0} bilgisayarı kullanıcıya tanımlandı', [cihaz]), "ok")
     kurulan, eksik = [], []
     for y in paket["yazilimlar"]:
         tanim = next(x for x in K.YAZILIM_KATALOGU if x["ad"] == y)
@@ -704,22 +700,20 @@ def ise_giris(con: sqlite3.Connection, ad: str, birim: str, gorev: str) -> dict:
             l = con.execute("SELECT * FROM lisans WHERE yazilim=?", (y,)).fetchone()
             if l["kullanilan"] >= l["toplam"]:
                 eksik.append(y)
-                _yaz(o, "Otomasyon", "kontrol", f"{y}: boş lisans yok", "hata")
+                _yaz(o, __('Otomasyon'), "kontrol", __('{0}: boş lisans yok', [y]), "hata")
                 continue
             con.execute("UPDATE lisans SET kullanilan=kullanilan+1 WHERE yazilim=?", (y,))
         kurulan.append(y)
-        _yaz(o, "Otomasyon", "adim", f"{y} kuruldu", "ok")
+        _yaz(o, __('Otomasyon'), "adim", __('{0} kuruldu', [y]), "ok")
     if eksik:
-        _yaz(o, "Otomasyon", "karar", "Lisansı olmayan yazılımlar için BT'ye iş açılmalı: " + ", ".join(eksik), "hata")
+        _yaz(o, __('Otomasyon'), "karar", __('Lisansı olmayan yazılımlar için BT\'ye iş açılmalı: {0}', [", ".join(eksik)]), "hata")
     if eski:
         con.execute("DELETE FROM hesap WHERE ad=?", (ad,))
     con.execute("INSERT INTO hesap(ad,birim,gorev,sicil,cihaz,roller,yazilimlar) VALUES(?,?,?,?,?,?,?)",
                 (ad, birim, gorev, sicil, cihaz, _js(roller), _js(kurulan)))
     yon = K.BIRIM_YONETICI[birim]
     _mesaj(con, o, None, yon, "yonetici", "bilgi",
-           f"Yeni çalışanınız {ad} için hesaplar hazır: {', '.join(roller)}"
-           + ("; terminal hesabı açıldı" if paket["terminal"] else "") + (f"; yazılımlar: {', '.join(kurulan)}" if kurulan else "")
-           + ". İlk giriş bilgileri kendisine iletildi.")
+           __('Yeni çalışanınız {0} için hesaplar hazır: {1}{2}{3}. İlk giriş bilgileri kendisine iletildi.', [ad, ', '.join(roller), (__('; terminal hesabı açıldı') if paket["terminal"] else ""), (__('; yazılımlar: {0}', [', '.join(kurulan)]) if kurulan else "")]))
     o["durum"], o["bitis"] = ("basarili" if not eksik else "kismi"), _simdi()
     con.execute("UPDATE recete SET deneme=deneme+1, basari=basari+? WHERE kod='ISE_GIRIS'", (int(not eksik),))
     _kaydet(con, o)
@@ -730,24 +724,24 @@ def ise_giris(con: sqlite3.Connection, ad: str, birim: str, gorev: str) -> dict:
 def isten_cikis(con: sqlite3.Connection, ad: str) -> dict:
     h = _hesap(con, ad)
     if not h or h["durum"] != "aktif":
-        raise ValueError("Aktif hesap bulunamadı")
+        raise ValueError(__('Aktif hesap bulunamadı'))
     o = dict(cagri_id=None, recete_kod="ISTEN_CIKIS", kisi=ad, durum="basladi", bilgiler=dict(birim=h["birim"]),
              gunluk=[], bitis=None)
     o["id"] = con.execute("INSERT INTO oto(recete_kod,kisi,durum,bilgiler,gunluk,baslangic) VALUES(?,?,?,?,?,?)",
                           ("ISTEN_CIKIS", ad, "basladi", _js(o["bilgiler"]), "[]", _simdi())).lastrowid
-    _yaz(o, "İK sistemi", "bilgi", f"İşten çıkış kaydı: {ad} ({h['birim']})")
-    _yaz(o, "Otomasyon", "adim", "Kullanıcı hesabı ve e-posta kapatıldı (30 gün geri açılabilir)", "ok")
-    _yaz(o, "Otomasyon", "adim", "Roller kaldırıldı: " + (", ".join(h["roller"]) or "-"), "ok")
+    _yaz(o, __('İK sistemi'), "bilgi", __('İşten çıkış kaydı: {0} ({1})', [ad, h['birim']]))
+    _yaz(o, __('Otomasyon'), "adim", __('Kullanıcı hesabı ve e-posta kapatıldı (30 gün geri açılabilir)'), "ok")
+    _yaz(o, __('Otomasyon'), "adim", __('Roller kaldırıldı: {0}', [", ".join(h["roller"]) or "-"]), "ok")
     geri = [y for y in h["yazilimlar"] if next((x for x in K.YAZILIM_KATALOGU if x["ad"] == y and x["lisans"]), None)]
     for y in geri:
         con.execute("UPDATE lisans SET kullanilan=MAX(0,kullanilan-1) WHERE yazilim=?", (y,))
-    _yaz(o, "Otomasyon", "adim", "Lisanslar havuza döndü: " + (", ".join(geri) or "lisanslı yazılım yok"), "ok")
+    _yaz(o, __('Otomasyon'), "adim", __('Lisanslar havuza döndü: {0}', [", ".join(geri) or __('lisanslı yazılım yok')]), "ok")
     if h["cihaz"]:
-        _yaz(o, "Otomasyon", "karar", f"{h['cihaz']} cihazının teslim alınması insana kaldı (fiziksel iş)", "bekliyor")
+        _yaz(o, __('Otomasyon'), "karar", __('{0} cihazının teslim alınması insana kaldı (fiziksel iş)', [h['cihaz']]), "bekliyor")
     h["durum"], h["roller"], h["yazilimlar"] = "kapali", [], []
     _hesap_yaz(con, h)
     _mesaj(con, o, None, K.BIRIM_YONETICI.get(h["birim"], "Birim yöneticisi"), "yonetici", "bilgi",
-           f"{ad} için hesaplar kapatıldı, lisanslar geri alındı." + (f" {h['cihaz']} cihazının teslim alınması gerekiyor." if h["cihaz"] else ""))
+           __('{0} için hesaplar kapatıldı, lisanslar geri alındı.{1}', [ad, (' ' + __('{0} cihazının teslim alınması gerekiyor.', [h['cihaz']]) if h["cihaz"] else "")]))
     o["durum"], o["bitis"] = "basarili", _simdi()
     con.execute("UPDATE recete SET deneme=deneme+1, basari=basari+1 WHERE kod='ISTEN_CIKIS'")
     _kaydet(con, o)
@@ -838,12 +832,11 @@ def saglik(con: sqlite3.Connection, kod: str, son: str | None = None) -> dict:
     else:
         durum = "iyi"
     metin = {
-        "eski_sistem": "Bağlı olduğu konu sistem geçişiyle kapandı; otomatik çözüm yeni sisteme uyarlanana kadar çalışmaz.",
-        "askida": f"Askıda: {rc.get('askida_neden') or ''}",
-        "dususte": f"Son {SAGLIK_GUN} günde {n} denemenin {sayi(ok, 'i')} başarılı (%{round((oran or 0) * 100)}); "
-                   f"beklenen %{round((beklenen or 0) * 100)}. Bir şey değişmiş olabilir.",
-        "iyi": f"Son {SAGLIK_GUN} günde {n} denemenin {sayi(ok, 'i')} başarılı (%{round((oran or 0) * 100)}).",
-        "yetersiz_veri": f"Son {SAGLIK_GUN} günde {n} deneme var; ölçmek için en az {SAGLIK_MIN} gerekir." if beklenen is not None else "",
+        "eski_sistem": __('Bağlı olduğu konu sistem geçişiyle kapandı; otomatik çözüm yeni sisteme uyarlanana kadar çalışmaz.'),
+        "askida": __('Askıda: {0}', [rc.get('askida_neden') or '']),
+        "dususte": __('Son {0} günde {1} denemenin {2} başarılı (%{3}); beklenen %{4}. Bir şey değişmiş olabilir.', [SAGLIK_GUN, n, sayi(ok, 'i'), round((oran or 0) * 100), round((beklenen or 0) * 100)]),
+        "iyi": __('Son {0} günde {1} denemenin {2} başarılı (%{3}).', [SAGLIK_GUN, n, sayi(ok, 'i'), round((oran or 0) * 100)]),
+        "yetersiz_veri": __('Son {0} günde {1} deneme var; ölçmek için en az {2} gerekir.', [SAGLIK_GUN, n, SAGLIK_MIN]) if beklenen is not None else "",
     }[durum]
     return dict(kod=kod, deneme=n, basarili=ok, oran=oran, beklenen=beklenen, durum=durum, metin=metin,
                 sahip=rc.get("sahip"),
@@ -856,11 +849,10 @@ def saglik_kontrol(con: sqlite3.Connection, kod: str, o: dict | None = None) -> 
         _kaydet(con, o)          # bu çalışmanın sonucu da sayılsın
     s = saglik(con, kod)
     if s["durum"] != "askida" and s["deneme"] >= ASKIYA_MIN and s["oran"] is not None and s["oran"] < ASKIYA_ORAN:
-        neden = (f"son {s['deneme']} denemenin yalnızca {sayi(s['basarili'], 'i')} başarılı (%{round(s['oran'] * 100)}); "
-                 "yeni çağrılar doğrudan insana gidiyor")
+        neden = (__('son {0} denemenin yalnızca {1} başarılı (%{2}); yeni çağrılar doğrudan insana gidiyor', [s['deneme'], sayi(s['basarili'], 'i'), round(s['oran'] * 100)]))
         con.execute("UPDATE recete SET askida=1, askida_neden=?, askida_zaman=? WHERE kod=?", (neden, _simdi(), kod))
         if o is not None:
-            _yaz(o, "Otomasyon", "karar", f"Otomatik çözüm askıya alındı: {neden}.", "hata")
+            _yaz(o, __('Otomasyon'), "karar", __('Otomatik çözüm askıya alındı: {0}.', [neden]), "hata")
         s = saglik(con, kod)
     return s
 
@@ -884,8 +876,8 @@ def saglik_uyarilari(con: sqlite3.Connection, son: str | None = None) -> dict[st
         s = saglik(con, r["kod"], son)
         if s["durum"] in ("askida", "dususte"):
             sonuc.setdefault(r["kategori_kod"], []).append(
-                f"Otomasyon '{r['ad']}' " + ("askıya alındı; risk indirimi geri alındı" if s["durum"] == "askida"
-                                             else f"beklenenden kötü çalışıyor (%{round(s['oran'] * 100)})"))
+                f"Otomasyon '{r['ad']}' " + (__('askıya alındı; risk indirimi geri alındı') if s["durum"] == "askida"
+                                             else __('beklenenden kötü çalışıyor (%{0})', [round(s['oran'] * 100)])))
     return sonuc
 
 
@@ -973,27 +965,27 @@ def senaryo(con: sqlite3.Connection, ad: str) -> dict:
     rnd = random.Random()
     h = rnd.choice(hesaplar)
     ozel = {
-        "kurulum_eksik": ("Bilgisayarıma BarTender kurulabilir mi? Etiket şablonu hazırlayacağım.", 2),
-        "kurulum_hizli": (f"Power BI kurulumu gerekiyor, bilgisayarım {h['cihaz']}.", 1),
-        "kurulum_lisanssiz": (f"Acrobat lazım, PDF düzenleyeceğim. Bilgisayarım {h['cihaz']}.", 1),
-        "kurulum_katalog_disi": (f"AutoCAD kurulumu gerekiyor, bilgisayarım {h['cihaz']}.", 1),
-        "yetki": ("WMS'te sayım onaylayıcı yetkim yok, tanımlanabilir mi?", 2),
-        "sifre": ("Hesabım kilitlendi, şifremi de unuttum.", 2),
-        "yazici": ("Yazıcı çevrimdışı görünüyor, etiket basmıyor.", 3),
-        "rapor": ("Günlük verimlilik raporu bu sabah gelmedi.", 2),
-        "terminal": ("El terminali ağa bağlanmıyor, Wi-Fi simgesi çarpı gösteriyor.", 3),
+        "kurulum_eksik": (__('Bilgisayarıma BarTender kurulabilir mi? Etiket şablonu hazırlayacağım.'), 2),
+        "kurulum_hizli": (__('Power BI kurulumu gerekiyor, bilgisayarım {0}.', [h['cihaz']]), 1),
+        "kurulum_lisanssiz": (__('Acrobat lazım, PDF düzenleyeceğim. Bilgisayarım {0}.', [h['cihaz']]), 1),
+        "kurulum_katalog_disi": (__('AutoCAD kurulumu gerekiyor, bilgisayarım {0}.', [h['cihaz']]), 1),
+        "yetki": (__('WMS\'te sayım onaylayıcı yetkim yok, tanımlanabilir mi?'), 2),
+        "sifre": (__('Hesabım kilitlendi, şifremi de unuttum.'), 2),
+        "yazici": (__('Yazıcı çevrimdışı görünüyor, etiket basmıyor.'), 3),
+        "rapor": (__('Günlük verimlilik raporu bu sabah gelmedi.'), 2),
+        "terminal": (__('El terminali ağa bağlanmıyor, Wi-Fi simgesi çarpı gösteriyor.'), 3),
     }
     if ad == "toplu":
         sonuc = []
         for i, kisi in enumerate(rnd.sample(hesaplar, 3)):
-            metin = ["B koridoru bölgesinde kablosuz ağ sürekli kopuyor.", "Wi-Fi çekmiyor, tüm cihazlar düştü, B koridoru.",
-                     "B koridoru tarafında kablosuz ağ hiç görünmüyor."][i]
+            metin = [__('B koridoru bölgesinde kablosuz ağ sürekli kopuyor.'), __('Wi-Fi çekmiyor, tüm cihazlar düştü, B koridoru.'),
+                     __('B koridoru tarafında kablosuz ağ hiç görünmüyor.')][i]
             sonuc.append(usta.cagri_ac(con, metin, kisi["birim"], 3, acan_kisi=kisi["ad"]))
         return dict(senaryo=ad, cagrilar=[dict(id=c["id"], olay=c.get("toplu")) for c in sonuc], cagri_id=sonuc[-1]["id"])
     if ad == "bozulma":
         return _bozulma(con, hesaplar, rnd)
     if ad not in ozel:
-        raise ValueError("Bilinmeyen senaryo")
+        raise ValueError(__('Bilinmeyen senaryo'))
     metin, acil = ozel[ad]
     c = usta.cagri_ac(con, metin, h["birim"], acil, acan_kisi=h["ad"])
     return dict(senaryo=ad, cagri_id=c["id"], oto=c.get("otomasyon"))
@@ -1005,13 +997,13 @@ def _bozulma(con, hesaplar: list[dict], rnd: random.Random) -> dict:
     from . import usta
     rc = _recete(con, "YAZICI")
     if rc["askida"]:
-        raise ValueError("Yazıcı otomatik çözümü zaten askıda. Önce yeniden devreye alın.")
+        raise ValueError(__('Yazıcı otomatik çözümü zaten askıda. Önce yeniden devreye alın.'))
     con.execute("INSERT OR REPLACE INTO meta(anahtar,deger) VALUES('bozulma_YAZICI','0.15')")
     kat = con.execute("SELECT id FROM kategori WHERE kod='ETIKET_YAZICI'").fetchone()[0]
-    metinler = ["{y} yazıcısı çevrimdışı görünüyor, etiket basmıyor.", "{y} etiket yazıcısında kuyruk takıldı.",
-                "{y} yazıcısı ağdan düştü, basmıyor.", "Yazıcı {y} çevrimdışı, sevkiyat etiketleri çıkmıyor.",
-                "{y} yazıcısında baskı kuyrukta bekliyor.", "{y} yazıcısı basmıyor, çevrimdışı yazıyor.",
-                "Etiket yazıcısı ({y}) kuyruk hatası veriyor.", "{y} yazıcısı yine çevrimdışı."]
+    metinler = ['{y} yazıcısı çevrimdışı görünüyor, etiket basmıyor.', '{y} etiket yazıcısında kuyruk takıldı.',
+                '{y} yazıcısı ağdan düştü, basmıyor.', 'Yazıcı {y} çevrimdışı, sevkiyat etiketleri çıkmıyor.',
+                '{y} yazıcısında baskı kuyrukta bekliyor.', '{y} yazıcısı basmıyor, çevrimdışı yazıyor.',
+                'Etiket yazıcısı ({y}) kuyruk hatası veriyor.', '{y} yazıcısı yine çevrimdışı.']
     sonuc = []
     for m, yer in zip(metinler, rnd.sample(K.YERLER, len(metinler))):   # farklı yerler: toplu arıza değil
         h = rnd.choice(hesaplar)
