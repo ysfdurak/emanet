@@ -26,6 +26,8 @@ jobs:
         env:
           TARAYICI_TESTI_ZORUNLU: "1"   # CI'da Chromium yoksa tarayıcı testleri atlanmaz, düşer
         run: python -m pytest -q
+      - name: Çeviri denetimi (kaynaktaki her arayüz metninin İngilizcesi var mı)
+        run: python3 tools/ceviri/ceviri_kontrol.py
       - name: Öğrenme soru bankası kaynakları yerinde
         run: node tools/ogrenme-kontrol.mjs
       - name: Bilinen açıklar (pip-audit)

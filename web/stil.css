@@ -204,3 +204,7 @@ details.devam>summary{cursor:pointer;padding:.5rem 0;font-weight:600;color:var(-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Dil düğmesi (ceviri.js) */
+.dil-dugmesi { font: inherit; font-size: 0.8rem; min-height: 32px; padding: 0 12px; border: 1px solid currentColor; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
+.dil-dugmesi:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

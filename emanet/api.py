@@ -1378,6 +1378,17 @@ def betik():
     return FileResponse(WEB / "app.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
 
 
+# Arayüz çevirisi (ortak çevirmen + İngilizce sözlük; kaynak ysfdurak.com/araclar/ceviri)
+@api.get("/ceviri.js")
+def ceviri_betigi():
+    return FileResponse(WEB / "ceviri.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
+
+
+@api.get("/ceviri-en.js")
+def ceviri_sozlugu():
+    return FileResponse(WEB / "ceviri-en.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
+
+
 @api.get("/stil.css")
 def stil():
     return FileResponse(WEB / "stil.css", media_type="text/css; charset=utf-8", headers={"Cache-Control": "no-cache"})
