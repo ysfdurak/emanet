@@ -174,3 +174,10 @@ def test_kutuphane_ekip_suzgeci(con):
     donanim = usta.kartlar(con, alan="donanim")
     assert donanim["kartlar"] and len(donanim["kartlar"]) < len(hepsi)
     assert all(k["alan"] == "donanim" for k in donanim["kartlar"] + donanim["kartsiz_kategoriler"])
+
+
+def test_envanter_turkce_buyuk_harfli_baslik(con):
+    """Excel'den gelen "DEMİRBAŞ NO;TİP;MODEL;KONUM" başlıkları tanınır ('İ'.lower() birleşik nokta üretir)."""
+    s = F.envanter_ice_aktar(con, "﻿DEMİRBAŞ NO;TİP;MODEL;KONUM\nYZ-31;yazıcı;Zebra ZT410;sevkiyat rampası 2")
+    assert s["eklenen"] == 1 and not s["hatalar"]
+    assert F.cihaz_kaydi(con, "YZ-31")["model"] == "Zebra ZT410"
