@@ -44,6 +44,18 @@ sonuç (demo verisinde fark küçük) `docs/HAKIMIYET.md` 2b bölümünde.
 yüklenir; Jira dışa aktarımı da okunur. Puanlanan 286 konunun hepsinde sonuç, Emanet'in kodunu kullanmayan ayrı bir
 hesapla aynıdır. İlk denemede bulunan yedi sorun ve düzeltmeleri: [docs/KIYAS.md](docs/KIYAS.md).
 
+
+## Dil / Language
+Arayüz Türkçe ve İngilizce: üstteki düğme ya da adreste `?lang=en`. The app is available in English: use the button
+in the header or add `?lang=en` to the address.
+
+Metinler kaynakta Türkçe durur; `web/ceviri-en.js` (~2.300 metin) ve ortak çevirmen `web/ceviri.js` (kaynak
+ysfdurak.com/araclar/ceviri) ekrana giren her metni çevirir: sunucunun ürettiği risk nedenleri, devir ve eğitim planı
+cümleleri, otomasyon adımları, katalog (konu, kontrol, soru, cevap). Kişi adları, cihaz kodları ve **çağrı metinleri**
+(kullanıcının yazdığı, `translate="no"`) çevrilmez. Usta'nın modeli Türkçe çağrılarla eğitildiği için İngilizce yazılan
+çağrıda konu tahmini zayıftır; İngilizce sürüm arayüz içindir. `python3 tools/ceviri/ceviri_kontrol.py` (CI) yeni
+metnin İngilizcesi yoksa durdurur; `tests/test_ingilizce.py` bütün ekranlarda çevrilmemiş metin kalmadığını denetler.
+API alan adları, CSV, Markdown devir dosyası ve MCP araç çıktıları Türkçe kalır.
 ## Çalıştırma
 
 ```bash

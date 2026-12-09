@@ -1,6 +1,14 @@
 // Anonim kullanım ölçümü ve geri bildirim düğmesi (ortak servis: olcum.ysfdurak.com; kaynak: ysfdurak.com → sunucu/olcum).
 // Yalnız resmî demo adresinde yüklenir: kendi sunucusuna kurulan kopyalar dışarıya hiç istek atmaz.
 // Gönderilenler: ekran adı, aktif süre, cihaz türü, dil. Çağrı metni, kişi adı, IP gönderilmez; çerez yok; DNT/GPC'ye uyar.
+// Dil düğmesi (ceviri.js + ceviri-en.js): İngilizcedeyken Türkçeye, Türkçedeyken İngilizceye geçer
+const dilDugmesi = document.getElementById('dil');
+if (dilDugmesi) {
+  dilDugmesi.textContent = window.DIL === 'en' ? 'Türkçe' : 'English';
+  dilDugmesi.lang = window.DIL === 'en' ? 'tr' : 'en';
+  dilDugmesi.addEventListener('click', () => window.dilDegistir(window.DIL === 'en' ? 'tr' : 'en'));
+}
+
 const OLCUM_ACIK = location.hostname === "emanet.ysfdurak.com";
 if (OLCUM_ACIK) {
   const s = document.createElement("script");
@@ -390,7 +398,7 @@ CIZ.cagri = async (veri) => {
   }
   function benzerCiz(L) {
     $("#benzer").innerHTML = L.length ? `<div class="not uyari"><b>Bu sorun zaten bildirilmiş olabilir.</b> Son bir saatte aynı konuda ${L.length} açık çağrı var:
-      <ul class="gundem">${L.map(c => `<li>#${kac(c.id)} · ${c.dakika_once} dk önce${c.yer ? " · " + kac(c.yer) : ""}${c.atanan ? " · " + kac(c.atanan) + " bakıyor" : ""}: “${kac(c.metin)}”</li>`).join("")}</ul>
+      <ul class="gundem">${L.map(c => `<li>#${kac(c.id)} · ${c.dakika_once} dk önce${c.yer ? " · " + kac(c.yer) : ""}${c.atanan ? " · " + kac(c.atanan) + " bakıyor" : ""}: “<span translate="no">${kac(c.metin)}</span>”</li>`).join("")}</ul>
       <span class="kucuk">Aynı sorunsa yine de açabilirsin; aynı yerden üç kişi bildirince tek kayıtta birleşir ve çözülünce sana da haber gelir.</span></div>` : "";
   }
   let yerBekle;
@@ -516,7 +524,7 @@ CIZ.cagri = async (veri) => {
       $("#ana").innerHTML = `
         <h2>Çağrı #${c.id} açıldı</h2>
         <div class="iki genis"><div>
-          <div class="kart"><p>${kac(c.metin)}</p><p>${rozet("mavi", c.kategori)} ${rozet("gri", c.birim)} ${oncelikRozet(c)}${c.lokasyon ? " " + rozet("gri", c.lokasyon) : ""}</p>${ekBilgi(c)}
+          <div class="kart"><p><span translate="no">${kac(c.metin)}</span></p><p>${rozet("mavi", c.kategori)} ${rozet("gri", c.birim)} ${oncelikRozet(c)}${c.lokasyon ? " " + rozet("gri", c.lokasyon) : ""}</p>${ekBilgi(c)}
             <p><button class="dugme" data-cagri="${kac(c.id)}">Çağrı detayı</button> <button class="dugme ikincil" data-sayfa="cagri">Yeni çağrı</button>
             ${c.atama.uzman ? `<button class="dugme ikincil" data-sayfa="giderse" data-veri="${kac(c.atama.uzman.ad)}">${kac(c.atama.uzman.ad)} giderse?</button>` : ""}</p></div>
           ${atamaKart(c.atama, "Atanan kişi")}</div>
@@ -551,7 +559,7 @@ function cihazKart(g, baslik) {
   return `<div class="kart"><h3>${kac(baslik || "Cihaz " + g.no)}</h3>
     <p>${g.kayit ? `${kac(g.kayit.model)}${g.kayit.lokasyon ? " · " + kac(g.kayit.lokasyon) : ""}${g.kayit.yer ? " · " + kac(g.kayit.yer) : ""}` : "Envanterde kayıtlı değil"} · son ${g.gun} günde <b>${g.toplam}</b> çağrı, son 30 günde <b>${g.son_30_gun}</b></p>
     ${g.tekrarlayan ? `<div class="not uyari"><b>Tekrarlayan arıza.</b> Aynı cihaz 30 günde ${g.son_30_gun} kez bildirildi. Her seferinde onarmak yerine değişim, bakım sözleşmesi ya da kök neden (ör. ribon sensörü, pil) konuşulmalı.</div>` : ""}
-    ${g.cagrilar.length ? `<ul class="liste">${g.cagrilar.map(x => `<li><span class="kucuk" style="min-width:5.5rem">${tarih(x.acilis)}</span><div class="govde"><a href="#detay" data-cagri="${kac(x.id)}">#${kac(x.id)}</a> ${kac(x.metin)}
+    ${g.cagrilar.length ? `<ul class="liste">${g.cagrilar.map(x => `<li><span class="kucuk" style="min-width:5.5rem">${tarih(x.acilis)}</span><div class="govde"><a href="#detay" data-cagri="${kac(x.id)}">#${kac(x.id)}</a> <span translate="no">${kac(x.metin)}</span>
       ${x.cozum_notu ? `<div class="kucuk">Çözüm: ${kac(x.cozum_notu.split("\n")[0])}${x.cozen ? " · " + kac(x.cozen) : ""}</div>` : x.durum === "acik" ? '<div class="kucuk">Açık</div>' : ""}</div></li>`).join("")}</ul>` : '<p class="kucuk">Başka çağrısı yok.</p>'}</div>`;
 }
 CIZ.cihaz = async (no) => {
@@ -728,7 +736,7 @@ CIZ.kuyruk = async () => {
     const l = await api(`cagri?durum=${$("#fd").value}${$("#fb").value ? "&birim_id=" + $("#fb").value : ""}${$("#fl") && $("#fl").value ? "&lokasyon_id=" + $("#fl").value : ""}`);
     $("#kl").innerHTML = l.length ? `<ul class="liste">${l.map(c => `<li>
       ${rozet(c.aciliyet === 3 ? "kirmizi" : c.aciliyet === 2 ? "sari" : "gri", ["", "Düşük", "Orta", "Yüksek"][c.aciliyet])}
-      <div class="govde"><a href="#detay" data-cagri="${kac(c.id)}">#${c.id} ${kac(c.metin)}</a> ${c.asama !== "kapali" ? asamaRozet(c.asama) : ""}
+      <div class="govde"><a href="#detay" data-cagri="${kac(c.id)}">#${c.id} <span translate="no">${kac(c.metin)}</span></a> ${c.asama !== "kapali" ? asamaRozet(c.asama) : ""}
       <div class="kucuk">${kac(c.kategori)}${c.lokasyon && (T.lokasyonlar || []).length > 1 ? " · " + kac(c.lokasyon.split(" ")[0]) : ""}${c.yer ? " · " + kac(c.yer) : ""} · ${c.durum === "acik" ? "Atanan: " + kac(c.atanan || "-") : "Çözen: " + kac(c.cozen || "-") + " · " + c.sure_dk + " dk" + (c.cozum_notu ? " · notlu" : "")} · ${tarih(c.acilis)}</div></div></li>`).join("")}</ul>`
       : '<p class="kucuk">Bu süzgeçte çağrı yok.</p>';
   }
@@ -786,7 +794,7 @@ CIZ.detay = async (id) => {
   ${durumKart(c)}
   <div class="iki genis">
     <div>
-      <div class="kart"><p>${kac(c.metin)}</p>
+      <div class="kart"><p><span translate="no">${kac(c.metin)}</span></p>
         <p>${rozet("mavi", c.kategori)} ${rozet("gri", c.birim)} ${oncelikRozet(c)}${c.lokasyon ? " " + rozet("gri", c.lokasyon) : ""} <span class="kucuk">Açan: ${kac(c.acan_birim)}${c.vardiya ? " · " + VARDIYA[c.vardiya] + " vardiyası" : ""}${c.guven != null ? " · konu olasılığı " + yuzde(c.guven) : ""}</span></p>
         ${ekBilgi(c)}${c.cihaz ? `<p class="kucuk">Cihaz: <b>${kac(c.cihaz)}</b>${c.cihaz_gecmisi && c.cihaz_gecmisi.son_30_gun > 1 ? " · " + rozet(c.cihaz_gecmisi.tekrarlayan ? "sari" : "gri", "30 günde " + c.cihaz_gecmisi.son_30_gun + " çağrı") : ""}</p>` : ""}
         <p><b>${acik ? "Atanan" : "Çözen"}:</b> ${kac((acik ? c.atanan : c.cozen) || (c.otomatik ? "Otomasyon" : "-"))}${c.sure_dk ? ` · ${c.sure_dk} dk` : ""}${c.acan_kisi ? ` <span class="kucuk">· Açan: ${kac(c.acan_kisi)}</span>` : ""}${c.teyit === 1 ? " " + rozet("yesil", "Açan kişi teyit etti") : c.teyit === 0 ? " " + rozet("kirmizi", "Açan kişi çözülmedi dedi") : ""}</p>
@@ -804,12 +812,12 @@ CIZ.detay = async (id) => {
         <p style="margin-top:.7rem"><button class="dugme" id="kp">Kapat</button></p></div>` : ""}
     </div>
     <div>${c.toplu_olay ? `<div class="kart"><h3>Toplu arıza #${c.toplu_olay.olay_id}</h3><p class="kucuk">Bu çağrı aynı sorunu bildiren diğerleriyle birleşti. Biri kapanınca hepsi kapanır.</p>
-        <ul class="liste">${c.toplu_olay.cagrilar.map(x => `<li>${rozet(x.durum === "acik" ? "sari" : "yesil", x.durum === "acik" ? "Açık" : "Kapalı")}<div class="govde"><a href="#detay" data-cagri="${kac(x.id)}">#${x.id}</a> ${kac(x.metin)}<div class="kucuk">${kac(x.acan_kisi || "")}</div></div></li>`).join("")}</ul></div>` : ""}
+        <ul class="liste">${c.toplu_olay.cagrilar.map(x => `<li>${rozet(x.durum === "acik" ? "sari" : "yesil", x.durum === "acik" ? "Açık" : "Kapalı")}<div class="govde"><a href="#detay" data-cagri="${kac(x.id)}">#${x.id}</a> <span translate="no">${kac(x.metin)}</span><div class="kucuk">${kac(x.acan_kisi || "")}</div></div></li>`).join("")}</ul></div>` : ""}
       ${c.cihaz_gecmisi && c.cihaz_gecmisi.cagrilar.length ? cihazKart(c.cihaz_gecmisi, "Bu cihazın geçmişi: " + c.cihaz) : ""}
       ${otoKart(c.otomasyon)}
       ${c.mesajlar.length ? `<div class="kart"><h3>Teams mesajları</h3>${c.mesajlar.map(mesajKart).join("")}</div>` : ""}
       ${yolKart(c.yol)}
-      ${c.yol.cagrilar.length ? `<div class="kart"><h3>En benzer çağrılar</h3><ul class="liste">${c.yol.cagrilar.map(b => `<li><div class="govde">${kac(b.metin)}<div class="kucuk">${kac(b.cozen || "-")} · ${b.sure_dk} dk · benzerlik ${yuzde(b.benzerlik)}${b.cozum_notu ? "" : " · not yok"}</div></div></li>`).join("")}</ul></div>` : ""}
+      ${c.yol.cagrilar.length ? `<div class="kart"><h3>En benzer çağrılar</h3><ul class="liste">${c.yol.cagrilar.map(b => `<li><div class="govde"><span translate="no">${kac(b.metin)}</span><div class="kucuk">${kac(b.cozen || "-")} · ${b.sure_dk} dk · benzerlik ${yuzde(b.benzerlik)}${b.cozum_notu ? "" : " · not yok"}</div></div></li>`).join("")}</ul></div>` : ""}
     </div>
   </div>`;
   if (!acik) return;
@@ -859,11 +867,11 @@ function sonKart(s) {
   if (s.recete_kod) return `<h3 style="margin:.2rem 0 .5rem">Son çalışma</h3>${otoKart(s)}`;
   const c = s;
   return `<h3 style="margin:.2rem 0 .5rem">Son çalışma</h3>
-    <div class="kart"><p><a href="#detay" data-cagri="${kac(c.id)}">#${c.id}</a> ${kac(c.metin)}</p>
+    <div class="kart"><p><a href="#detay" data-cagri="${kac(c.id)}">#${c.id}</a> <span translate="no">${kac(c.metin)}</span></p>
       <p>${rozet("mavi", c.kategori)} ${rozet(c.durum === "acik" ? "sari" : "yesil", c.durum === "acik" ? "Açık" : "Kapalı")} <span class="kucuk">Açan: ${kac(c.acan_kisi || "-")} · ${c.durum === "acik" ? "Atanan: " + kac(c.atanan || "-") : (c.otomatik ? "Otomasyonla kapandı" : "Çözen: " + kac(c.cozen || "-"))}</span></p>
       ${c.otomasyon ? "" : c.toplu_olay ? "" : '<p class="kucuk">Bu çağrıya uyan bir otomatik çözüm yok; normal yönlendirmeyle kişiye gitti.</p>'}
       ${c.cozum_notu ? `<div class="kucuk">Kapanış notu:</div>${adimlar(c.cozum_notu)}` : ""}</div>
-    ${c.toplu_olay ? `<div class="kart"><h3>Toplu arıza #${c.toplu_olay.olay_id}</h3><ul class="liste">${c.toplu_olay.cagrilar.map(x => `<li>${rozet(x.durum === "acik" ? "sari" : "yesil", x.durum === "acik" ? "Açık" : "Kapalı")}<div class="govde"><a href="#detay" data-cagri="${kac(x.id)}">#${x.id}</a> ${kac(x.metin)}<div class="kucuk">${kac(x.acan_kisi || "")}</div></div></li>`).join("")}</ul>
+    ${c.toplu_olay ? `<div class="kart"><h3>Toplu arıza #${c.toplu_olay.olay_id}</h3><ul class="liste">${c.toplu_olay.cagrilar.map(x => `<li>${rozet(x.durum === "acik" ? "sari" : "yesil", x.durum === "acik" ? "Açık" : "Kapalı")}<div class="govde"><a href="#detay" data-cagri="${kac(x.id)}">#${x.id}</a> <span translate="no">${kac(x.metin)}</span><div class="kucuk">${kac(x.acan_kisi || "")}</div></div></li>`).join("")}</ul>
       <p class="kucuk">Ana çağrıyı kapatınca diğerleri de kapanır ve herkese teyit sorusu gider. <a href="#detay" data-cagri="${kac(c.toplu_olay.cagrilar[0].id)}">Ana çağrıya git</a></p></div>` : ""}
     ${otoKart(c.otomasyon)}
     ${c.mesajlar.length ? `<div class="kart"><h3>Diğer Teams mesajları</h3>${c.mesajlar.map(mesajKart).join("")}</div>` : ""}`;
@@ -1162,7 +1170,7 @@ function devirKart(d) {
       ${k.adimlar.length ? `<ul class="kucuk" style="margin:.2rem 0 0 1rem;padding:0">${k.adimlar.map(a => `<li>${kac(a)}</li>`).join("")}</ul>` : ""}
       ${k.cozum_yollari.length ? `<details><summary class="kucuk">Bildiği çözüm yolları (${k.cozum_yollari.length})</summary>${k.cozum_yollari.map(y => `<div class="kucuk" style="margin-top:.3rem">${y.kez} kez:</div>${adimlar(y.adimlar)}`).join("")}</details>` : ""}</div></li>`).join("")}</ul>
     ${d.otomasyonlar.length ? `<h3 style="margin-top:.6rem">Bakımını yaptığı otomasyonlar</h3><p class="kucuk">Bunlar bozulursa düzeltecek kişi o. Betikler, servis hesabı ve doğrulama adımları yeni sahibine devredilmeli.</p><ul class="liste">${d.otomasyonlar.map(a => `<li>${rozet("mor", {talep: "Talep", onarim: "Onarım", paket: "İK paketi", taslak: "Taslak"}[a.tur])}<div class="govde">${kac(a.ad)}</div></li>`).join("")}</ul>` : ""}
-    ${d.acik_isler.length ? `<h3 style="margin-top:.6rem">Açık işleri</h3><ul class="liste">${d.acik_isler.map(a => `<li><div class="govde"><a href="#detay" data-cagri="${kac(a.id)}">#${a.id}</a> ${kac(a.metin)}<div class="kucuk">${kac(a.kategori)}</div></div></li>`).join("")}</ul>` : ""}
+    ${d.acik_isler.length ? `<h3 style="margin-top:.6rem">Açık işleri</h3><ul class="liste">${d.acik_isler.map(a => `<li><div class="govde"><a href="#detay" data-cagri="${kac(a.id)}">#${a.id}</a> <span translate="no">${kac(a.metin)}</span><div class="kucuk">${kac(a.kategori)}</div></div></li>`).join("")}</ul>` : ""}
     <p><a class="dugme ikincil" style="text-decoration:none;display:inline-block" href="/api/devir/${d.kisi.id}/indir">Markdown olarak indir</a></p></div>`;
 }
 
@@ -1596,7 +1604,7 @@ CIZ.plan = async (butce) => {
             ${s.sure_tahmini ? `<button class="cip uyari-cip" data-sure-ac="${kac(s.kategori_id)}" title="Bu konunun süresini sen gir">tahmini süre · düzelt</button>` : ""}
             <details class="icerik"><summary>Ne yapılacak?</summary>
               <ul class="gundem">${(s.gundem || []).map(m => `<li>${kac(m)}</li>`).join("")}</ul>
-              ${s.tur !== "kart" && (s.vakalar || []).length ? `<p class="kucuk">Üzerinden geçilecek eski çağrılar:</p><ul class="vakalar">${s.vakalar.map(v => `<li><a href="#detay" data-cagri="${kac(v.cagri_id)}">#${kac(v.cagri_id)}</a> ${kac(v.belirti)}<div class="kucuk">${kac(v.cozen || "")} · ${kac(v.tarih)} · bu yol ${v.adet} çağrıda kullanıldı</div><ol class="adim">${v.adimlar.map(a => `<li>${kac(a)}</li>`).join("")}</ol></li>`).join("")}</ul>` : ""}
+              ${s.tur !== "kart" && (s.vakalar || []).length ? `<p class="kucuk">Üzerinden geçilecek eski çağrılar:</p><ul class="vakalar">${s.vakalar.map(v => `<li><a href="#detay" data-cagri="${kac(v.cagri_id)}">#${kac(v.cagri_id)}</a> <span translate="no">${kac(v.belirti)}</span><div class="kucuk">${kac(v.cozen || "")} · ${kac(v.tarih)} · bu yol ${v.adet} çağrıda kullanıldı</div><ol class="adim">${v.adimlar.map(a => `<li>${kac(a)}</li>`).join("")}</ol></li>`).join("")}</ul>` : ""}
               <p class="kucuk"><b>Tamamlanınca:</b> ${kac(s.olcut || "")}</p></details></li>`).join("")}</ol></div></li>`).join("")}</ul>`
       : '<p class="kucuk">Bu bütçeyle yapılabilecek bir adım yok.</p>'}
     </div>
