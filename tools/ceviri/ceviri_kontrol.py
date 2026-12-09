@@ -226,6 +226,9 @@ def tara(kok='.'):
                 if arayuz_metni(s, ayar) and s not in anahtar_kirp and numarasiz(s) not in anahtar_kirp:
                     bul.setdefault(s, os.path.relpath(yol, kok))
     bos = [k for k, v in sozluk.items() if not str(v).strip()]
+    # Tek kelimelik parça girdisi başka kelimenin içinde de değişir: "@parca:satır" → "Sipariş satırı" "Sipariş rowsı" olur (WDL, Aralık 2026)
+    bos += ['%s (tek kelimelik parça: başka kelimenin içinde de değişir; desen kullan)' % k for k in sozluk
+            if k.startswith('@parca:') and ' ' not in k[7:].strip() and not re.search(r'[^\w]', k[7:].strip())]
     return bul, bos
 
 
