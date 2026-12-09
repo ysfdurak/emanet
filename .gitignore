@@ -14,3 +14,4 @@ __pycache__/
 tmp/
 # Sürüm geçişi testinin fikstürleri (canlıdaki sürümün ürettiği veritabanı) depoda durur
 !tests/veri/surum-*.db
+!kurulum/.env.ornek

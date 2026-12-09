@@ -1,0 +1,19 @@
+# Kurum kurulum kiti: GitHub → Actions → "Kurulum kiti" → Run workflow. İmajı ağsız duman testinden geçirir,
+# ghcr.io'ya gönderir, Release'e internetsiz imaj arşivi + kurulum kiti + kaynak koyar. Belge: kurulum/KURULUM.md
+# Ortak iş akışı: ysfdurak/ysfdurak.com/.github/workflows/sunucu-kurulum-kiti.yml
+name: Kurulum kiti
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  packages: write
+jobs:
+  kit:
+    uses: ysfdurak/ysfdurak.com/.github/workflows/sunucu-kurulum-kiti.yml@main
+    with:
+      ad: "Emanet"
+      port: '8000'
+      veri_yolu: /veri
+      duman_ortami: |
+        EMANET_ZIYARETCI=0
+        EMANET_MCP=0
