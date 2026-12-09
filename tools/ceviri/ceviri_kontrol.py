@@ -165,11 +165,11 @@ def arayuz_metni(s, ayar):
         return False
     if s in ayar.get('dokunma', []) or any(re.search(d, s) for d in ayar.get('dokunma_desen', [])):
         return False
-    if ' ' not in s and ('/' in s or ':' in s or '$' in s):
-        return False  # yol, anahtar ya da biçim dizesi: api/{0}, pin:{0}
+    if ' ' not in s and ('/' in s or ':' in s or '$' in s) and not (TR.search(s) and re.fullmatch(r'[^\s/:$]+:', s)):
+        return False  # yol, anahtar ya da biçim dizesi: api/{0}, pin:{0} ("Amaç:" gibi Türkçe etiket hariç)
     if KOD.search(re.sub(r'\{\d+\}', '', s)):
         return False
-    if s in ('Türkçe', 'English'):
+    if re.fullmatch(r'(?:Türkçe|English)(?: \(beta\))?', s):
         return False  # dil düğmesinin etiketleri bilerek iki dilde
     if SINIF.fullmatch(s) and not TR.search(s) and ' ' not in s.strip('{}0123456789') or SINIF.fullmatch(s) and '-' in s or SQL.search(s) or s in ('use strict', 'use client'):
         return False
@@ -179,6 +179,14 @@ def arayuz_metni(s, ayar):
         return True  # yer tutuculu kısa parça: " · sonraki {0}"
     kelime = re.findall(r'[A-Za-z]+', s)
     if len(kelime) >= 2 and re.search(r'[A-Za-z] [A-Za-z]', s):
+        return True
+    # Noktalama ile ayrılmış iki kelime: "Aktif / pasif", "Kontrol (dk/palet)", "Etiket — koridorlar"
+    # (MIME türü, "; Secure" gibi çerez eki ve iki yanı büyük harf kısaltma olan ürün adı sayılmaz)
+    if (re.search(r'[A-Za-z]*[a-z]{2,}[ ]?[/—–(][ ]?[A-Za-z]*[a-z]{2,}', s) and ' ' in s
+            and not re.match(r'[a-z]+/[\w.+-]+;', s) and not s.startswith(';')):
+        return True
+    # Sonu "…" ya da ":" olan tek kelime: "Kaydediliyor…"
+    if re.fullmatch(r'[^\w\s;]?\s?[A-Z][a-z]{2,}(?:…|:)?', s):
         return True
     # Türkçe harfsiz tek kelime: büyük harfle başlayan, yalnız harf ("Kaydet", "Sil")
     return bool(re.fullmatch(r'[A-Z][a-z]{2,}', s))

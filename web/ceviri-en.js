@@ -2376,5 +2376,12 @@ window.CEVIRI_EN = {
  "Devralanın haftalık devir saatini azalt": "Decrease the successor's weekly handover hours",
  "Devralanın haftalık devir saatini artır": "Increase the successor's weekly handover hours",
  "Plan anı → hedef → bugün": "At planning → target → today",
- "Bu konunun süresini sen gir": "Enter the time for this topic yourself"
+ "Bu konunun süresini sen gir": "Enter the time for this topic yourself",
+ "Öncelik:": "Priority:",
+ "Çözen:": "Resolved by:",
+ "← Kuyruk": "← Queue",
+ "eğitim:": "training:",
+ "izinde / yok": "on leave / absent",
+ "{0} izinde / yok": "{0} on leave / absent",
+ "- Yok": "- None"
 };
