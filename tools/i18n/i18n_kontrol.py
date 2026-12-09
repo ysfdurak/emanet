@@ -109,9 +109,13 @@ def metinler_js(t):
 
 def arayuz_metni(s, ayar):
     # Bütün kelimeleri projenin CSS'inde sınıf olan dize sınıf listesidir ('dugme kucuk ikincil')
-    if ayar.get('_siniflar') and all(k in ayar['_siniflar'] for k in s.split() if not re.fullmatch(r'\{\d+\}', k)):
+    def sinif_mi(k):
+        return k in ayar['_siniflar'] or (re.fullmatch(r'[\w-]+-\{\d+\}', k) and any(c.startswith(k[:k.rindex('{')]) for c in ayar['_siniflar']))
+    if ayar.get('_siniflar') and all(sinif_mi(k) for k in s.split() if not re.fullmatch(r'\{\d+\}', k)):
         return False
     if not s or not HARF.search(s) or len(s) < 2:
+        return False
+    if re.match(r'[MmLlHhVvCcQqAaZz]\s?(\{\d+\}|-?\d)', s) and not re.search(r'[a-z]{3,}', s):   # SVG yolu: 'M{0} {1} V{2}'
         return False
     # Boşluksuz, Türkçe harfsiz ve /, ?, =, & içeren: adres ya da sorgu; yer tutucu dışında 3 harfli kelime yoksa ek/kod parçası
     if not TR.search(s) and ' ' not in s and re.search(r'[/?=&]', re.sub(r'\{\d+\}', '', s)):
@@ -160,7 +164,7 @@ def numarasiz(s):
 
 
 
-CAGRI = re.compile(r"""\b(__a?|__c)\(\s*(?:('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")\s*,\s*)?('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")""")
+CAGRI = re.compile(r"""\b(__[an]?|__c)\(\s*(?:('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")\s*,\s*)?('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")""")
 KOD_PARCASI = re.compile(r'[\w-]+="|="|\{\d+\}px|\dpx\b|^bold |^italic ')
 BIRIM = re.compile(r'(?:^|[\s\d}/(])(?:sn|dk|sa|adet|gün)(?:$|[\s/).,·])')
 
@@ -171,7 +175,10 @@ METIN_DEGIL = [
     re.compile(r'(===?|!==?)(\s*)' + DIZE),                                         # karşılaştırma: x === 'Taslak'
     re.compile(DIZE + r'(\s*)(===?|!==?)'),
     re.compile(r'(\bcase\s+)' + DIZE),
-    re.compile(r'(\.value\s*=\s*)' + DIZE),                                         # form değeri veridir: sel.value = 'Sevkiyat'
+    re.compile(r'(\.value\s*=\s*)' + DIZE),
+    re.compile(r"(\b(?:log|console\.\w+|\.gonder)\((?:\s*'[\w-]*',)?\s*)(`(?:[^`\\]|\\.)*`)"),
+    re.compile(r"(\b(?:log|console\.\w+|\.gonder)\((?:\s*'[\w-]*',)?\s*)" + DIZE),   # günlük ve yönetici bildirimi: log('…'), bildirim.gonder('tür', '…')
+    re.compile(r'''(\b(?:class|className|id|href|src|type|role|for|name|style|rel|target|lang|value)['"]?\s*:\s*)''' + DIZE),   # { class: 'rozet' }
     re.compile(r'(\.(?:indexOf|includes|startsWith|endsWith|split|replace|replaceAll|getAttribute|setItem|getItem|querySelector(?:All)?|closest|matches|getElementById|toggle|contains|add|remove)\(\s*)' + DIZE),
 ]
 
@@ -180,7 +187,7 @@ def metin_disi_sil(t):
     """Kod dönüştürücünün bilerek dokunmadığı bağlamlardaki dizeler (anahtar, karşılaştırma, console) denetime girmez"""
     t = re.sub(r'\bconsole\.\w+\((?:[^()]|\([^()]*\))*\)', 'null', t)
     for r in METIN_DEGIL:
-        t = r.sub(lambda m: ''.join("''" if g and g[:1] in '\'"' and g[-1:] == g[:1] and len(g) >= 2 else (g or '') for g in m.groups()), t)
+        t = r.sub(lambda m: ''.join("''" if g and g[:1] in '\'"`' and g[-1:] == g[:1] and len(g) >= 2 else (g or '') for g in m.groups()), t)
     return t
 
 
@@ -270,6 +277,7 @@ def tara(kok='.'):
                         sorun['eksik'].setdefault(anahtar, ad)
             for s in metinler_js(kalan):
                 adres = s and not TR.search(s) and ' ' not in s and re.search(r'[/?=&]', s)
+                adres = adres or (s and re.match(r'[MmLlHhVvCcQqAaZz]\s?(\{\d+\}|-?\d)', s) and not re.search(r'[a-z]{3,}', s))   # SVG yolu
                 if s and not adres and not SQL.search(s) and not KOD_PARCASI.search(s) and (arayuz_metni(s, ayar) or arayuz_metni(re.sub(r'\s+', ' ', re.sub(r'\{\d+\}', ' ', s)).strip(), ayar)
                                                        or (BIRIM.search(s) and re.search(r'\d|\{\d+\}', s))):
                     sorun['kalan'].setdefault(s, ad)
@@ -313,6 +321,28 @@ def tara(kok='.'):
                 kullanilan.add(msg)
                 if msg not in kat and not any(re.search(d, msg) for d in ayar['dokunma_desen']):
                     sorun['veri'].setdefault(msg, os.path.relpath(yol, kok))
+    # Başka servisten gelen veri (i18n.json "harici_json": ör. Arıza Defteri ana verisinin gömülü kopyası) ve başka
+    # servisin ürettiği sabit cümleler ("harici_metin"): ekranda __d() ile çevrilir; katalogda karşılığı olmalı
+    alanlar = set(ayar.get('harici_json_alanlar', []))   # verilirse yalnız bu anahtarların değerleri (ör. senaryonun alan, sektör adı)
+
+    def json_dizeleri(x, anahtar=None):
+        if isinstance(x, str):
+            if not alanlar or anahtar in alanlar:
+                yield x
+        elif isinstance(x, dict):
+            for k, v in x.items():
+                yield from json_dizeleri(v, k)
+        elif isinstance(x, list):
+            for v in x:
+                yield from json_dizeleri(v, anahtar)
+    harici = list(ayar.get('harici_metin', []))
+    for desen in ayar.get('harici_json', []):
+        for yol in glob.glob(os.path.join(kok, desen)):
+            harici += [x.strip() for x in json_dizeleri(json.load(open(yol, encoding='utf-8'))) if arayuz_metni(x.strip(), ayar)]
+    for msg in harici:
+        kullanilan.add(msg)
+        if msg not in kat and not any(re.search(d, msg) for d in ayar['dokunma_desen']):
+            sorun['veri'].setdefault(msg, 'harici')
     for desen in ayar.get('html', []):
         for yol in sorted(glob.glob(os.path.join(kok, desen))):
             ad = os.path.relpath(yol, kok)
