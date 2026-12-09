@@ -27,7 +27,7 @@ KOD = re.compile(r'=>|;(?! )|[{}]|^[.#\[]|^/|://|^\w+\(|\$\{|^--|^[a-z]+[A-Z]\w*
 
 # CSS sınıf listesi ('cip cip-acik', 'rozet risk-{0}') ve SQL
 SINIF = re.compile(r'[a-z0-9{}_]+(?:-[a-z0-9{}_-]+)?(?: [a-z0-9{}_]+(?:-[a-z0-9{}_-]+)?)*')
-SQL = re.compile(r'\b(CREATE|SELECT|INSERT|UPDATE|DELETE FROM|NOT NULL|INTEGER|PRIMARY KEY|PRAGMA)\b')
+SQL = re.compile(r'\b(CREATE|SELECT|INSERT|UPDATE|DELETE FROM|NOT NULL|INTEGER|PRIMARY KEY|PRAGMA|ORDER BY|GROUP BY|LEFT JOIN)\b')
 
 
 def yorumsuz_js(t):
@@ -76,6 +76,25 @@ def coz(s):
             .replace('\\u00a0', ' '))
 
 
+ETIKET = re.compile(r'<[a-zA-Z/!]')
+NITELIK_JS = re.compile(r'\b(?:title|placeholder|aria-label|alt|data-ipucu)="([^"]+)"')
+
+
+def html_parcalari(s):
+    """JS dizesindeki görünen metin parçaları. '+' ile kurulan HTML'de etiket iki dizeye bölünür
+    ('<input title="X" value="' + v + '">Metin'): tam etiketler, sondaki yarım etiket başı ve baştaki yarım
+    etiket kuyruğu atılır; title/placeholder/aria-label değerleri ayrıca döner. Etiket izi olmayan dize olduğu gibi kalır."""
+    bas = re.match(r'^([^<>]*)>', s)
+    kuyruk = bool(bas) and ('"' in bas.group(1) or '=' in bas.group(1) or not bas.group(1).strip())
+    if not ETIKET.search(s) and not kuyruk or SQL.search(s):
+        return [s]  # SQL'deki < ve > karşılaştırmadır, etiket değil
+    parcalar = NITELIK_JS.findall(s)
+    if kuyruk:
+        s = s[bas.end():]
+    s = re.sub(r'<[a-zA-Z/!][^<>]*$', '', re.sub(r'<[a-zA-Z/!][^<>]*>', '\n', s))
+    return parcalar + [s]
+
+
 def metinler_js(t):
     for tur, ham in yorumsuz_js(t):
         s = coz(ham)
@@ -85,7 +104,7 @@ def metinler_js(t):
             n[0] += 1
             return '{%d}' % (n[0] - 1)
         s = re.sub('\x00', yer, s)
-        for parca in re.split(r'<[^>]*>', s) if '<' in s and '>' in s else [s]:
+        for parca in html_parcalari(s):
             for satir in parca.split('\n'):
                 # ekranda " · " ve ", " ile birleşen parça: çevirmen ayırıcıyı kendisi böler
                 yield re.sub(r'^(?:·\s*|,\s+)', '', satir.strip()).strip()
@@ -165,6 +184,13 @@ def arayuz_metni(s, ayar):
     return bool(re.fullmatch(r'[A-Z][a-z]{2,}', s))
 
 
+def numarasiz(s):
+    """Yer tutucular {0}'dan yeniden numaralanır: '{5} kart yazma saati' ile '{0} kart yazma saati' aynı anahtardır
+    (şablon dizesinden kesilen parçanın numarası şablondaki sırasıdır, çalışma zamanı desen eşleştirmesi numaraya bakmaz)."""
+    sira = {}
+    return re.sub(r'\{(\d+)\}', lambda m: '{%d}' % sira.setdefault(m.group(1), len(sira)), s)
+
+
 def sozluk_oku(yol):
     if not os.path.exists(yol):
         return {}
@@ -180,7 +206,7 @@ def tara(kok='.'):
         if 'node_modules' not in css:
             ayar['_siniflar'] |= set(re.findall(r'\.([a-zA-Z][\w-]*)', open(css, encoding='utf-8').read()))
     anahtar = set(sozluk) | {k[7:] for k in sozluk if k.startswith('@parca:')}
-    anahtar_kirp = {k.strip() for k in anahtar}
+    anahtar_kirp = {k.strip() for k in anahtar} | {numarasiz(k.strip()) for k in anahtar}
     bul = {}
     for desen in ayar['kaynaklar']:
         for yol in sorted(glob.glob(os.path.join(kok, desen), recursive=True)):
@@ -189,7 +215,7 @@ def tara(kok='.'):
             t = open(yol, encoding='utf-8').read()
             uret = metinler_html(t) if yol.endswith('.html') else metinler_py(t) if yol.endswith('.py') else metinler_js(t)
             for s in uret:
-                if arayuz_metni(s, ayar) and s not in anahtar_kirp:
+                if arayuz_metni(s, ayar) and s not in anahtar_kirp and numarasiz(s) not in anahtar_kirp:
                     bul.setdefault(s, os.path.relpath(yol, kok))
     bos = [k for k, v in sozluk.items() if not str(v).strip()]
     return bul, bos
