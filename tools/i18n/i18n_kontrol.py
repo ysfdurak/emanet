@@ -252,6 +252,14 @@ def hucre_metni(t, ayar):
     return True
 
 
+def sarili_ileti(msg, ayar):
+    """__() ile sarılmış ileti çevrilmek için işaretlenmiştir: kısa ya da tek kelime olsa da ("Yok.") katalogda olmalı.
+    Yalnız harfsiz (yer tutucu, sayı, simge) ve dokunulmaz (özel ad) iletiler muaf. Hata defteri: "Sarılmış tek kelime
+    katalogda yoktu, denetim 'tam' dedi"."""
+    yalin = re.sub(r'\{[^{}]*\}', ' ', msg).strip()
+    return bool(re.search(rf'[{HARF_TR}]{{2,}}', yalin)) and yalin not in ayar.get('dokunma', [])
+
+
 def tara(kok='.'):
     ayar = json.load(open(os.path.join(kok, 'i18n.json'), encoding='utf-8'))
     ayar['dokunma_desen'] = ayar.get('dokunma_desen', [])
@@ -273,7 +281,7 @@ def tara(kok='.'):
                 anahtar = bag + '|' + msg if bag else msg
                 kullanilan.add(anahtar)
                 if anahtar not in kat and not (bag and msg in kat):
-                    if arayuz_metni(msg, ayar) or BIRIM.search(msg):
+                    if sarili_ileti(msg, ayar) or arayuz_metni(msg, ayar) or BIRIM.search(msg):
                         sorun['eksik'].setdefault(anahtar, ad)
             for s in metinler_js(kalan):
                 adres = s and not TR.search(s) and ' ' not in s and re.search(r'[/?=&]', s)
@@ -301,7 +309,7 @@ def tara(kok='.'):
                     continue
                 anahtar = bag + '|' + msg if bag else msg
                 kullanilan.add(anahtar)
-                if anahtar not in kat and (arayuz_metni(msg, ayar) or BIRIM.search(msg)):
+                if anahtar not in kat and (sarili_ileti(msg, ayar) or arayuz_metni(msg, ayar) or BIRIM.search(msg)):
                     sorun['eksik'].setdefault(anahtar, ad)
             liste, veri = donustur_py.sarilmamis(yol, ayar)
             for msg, satir in liste:
