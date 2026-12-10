@@ -14,6 +14,7 @@ göre davranır:
   kisi_ayrildi     Gerçek ayrılış: kişi pasif olur, açık çağrıları yeniden yönlendirilir.
 """
 from __future__ import annotations
+from .i18n import __
 
 import json
 import random
@@ -34,7 +35,7 @@ def _tarih(s) -> str:
     try:
         return date.fromisoformat(str(s)[:10]).isoformat()
     except ValueError:
-        raise ValueError("Tarih YYYY-AA-GG biçiminde olmalı")
+        raise ValueError(__('Tarih YYYY-AA-GG biçiminde olmalı'))
 
 
 def _kod(con, ad: str) -> str:
@@ -55,27 +56,27 @@ def gecis_kaydet(con: sqlite3.Connection, yeni_ad: str, tarih=None, eski_kategor
     birimini, kritikliğini ve sürelerini devralır (değiştirilebilir). Öncülsüz yeni bir sistemde birim_id gerekir."""
     yeni_ad = (yeni_ad or "").strip()
     if len(yeni_ad) < 3:
-        raise ValueError("Yeni konunun adı gerekli")
+        raise ValueError(__('Yeni konunun adı gerekli'))
     tarih = _tarih(tarih or _bugun())
     anahtar = [int(x) for x in (anahtar_kisiler or [])]
     for p in anahtar:
         if not con.execute("SELECT 1 FROM kisi WHERE id=? AND aktif=1", (p,)).fetchone():
-            raise ValueError("Anahtar kullanıcı bulunamadı")
+            raise ValueError(__('Anahtar kullanıcı bulunamadı'))
     eski = None
     if eski_kategori_id:
         eski = con.execute("SELECT * FROM kategori WHERE id=?", (eski_kategori_id,)).fetchone()
         if not eski:
-            raise ValueError("Eski konu bulunamadı")
+            raise ValueError(__('Eski konu bulunamadı'))
         if eski["emeklilik"]:
-            raise ValueError(f"'{eski['ad']}' konusu zaten {eski['emeklilik']} tarihinde kapanmış")
+            raise ValueError(__('\'{0}\' konusu zaten {1} tarihinde kapanmış', [eski['ad'], eski['emeklilik']]))
         eski = dict(eski)
     elif not birim_id:
-        raise ValueError("Öncülü olmayan yeni bir sistem için birim seçin")
+        raise ValueError(__('Öncülü olmayan yeni bir sistem için birim seçin'))
     kaynak = dict(eski) if eski else dict(birim_id=birim_id, kritiklik=kritiklik or 2, ogrenme_saati=12,
                                            temel_sure_dk=30, kaynak="usta", anahtar_kelimeler="", aciklama="")
     kritiklik = int(kritiklik or kaynak["kritiklik"])
     if kritiklik not in (1, 2, 3):
-        raise ValueError("Kritiklik 1, 2 veya 3 olmalı")
+        raise ValueError(__('Kritiklik 1, 2 veya 3 olmalı'))
     kelimeler = ",".join(dict.fromkeys(x.strip() for x in (anahtar_kelimeler + "," + kaynak["anahtar_kelimeler"]).split(",")
                                        if x.strip()))
     kod = _kod(con, yeni_ad)
@@ -83,7 +84,7 @@ def gecis_kaydet(con: sqlite3.Connection, yeni_ad: str, tarih=None, eski_kategor
         "INSERT INTO kategori(kod,ad,birim_id,kritiklik,anahtar_kelimeler,aciklama,ogrenme_saati,temel_sure_dk,kaynak,acilis)"
         " VALUES(?,?,?,?,?,?,?,?,?,?)",
         (kod, yeni_ad, kaynak["birim_id"], kritiklik, kelimeler or yeni_ad.lower(),
-         (f"{eski['aciklama']} (yeni sistem: {yeni_ad})" if eski else (aciklama or yeni_ad)),
+         (__('{0} (yeni sistem: {1})', [eski['aciklama'], yeni_ad]) if eski else (aciklama or yeni_ad)),
          kaynak["ogrenme_saati"], kaynak["temel_sure_dk"], kaynak["kaynak"], tarih))
     yeni_id = cur.lastrowid
     tasinan = 0
@@ -132,16 +133,15 @@ def gecisler(con: sqlite3.Connection, simdi: datetime | None = None) -> list[dic
                                 (g["yeni_kategori_id"],)).fetchone()[0]
         yapilacak = []
         if gun < 0:
-            yapilacak.append(f"Geçişe {-gun} gün var. Eski sistemde bu işi yapanları şimdiden yeni sisteme hazırlayın.")
+            yapilacak.append(__('Geçişe {0} gün var. Eski sistemde bu işi yapanları şimdiden yeni sisteme hazırlayın.', [-gun]))
         if h and h["yeni_konu"] and h["yeni_konu"]["erken_uyari"]:
-            yapilacak.append(f"Bilgi {h['yeni_konu']['en_cok']['ad']} kişisinde toplanıyor: yeni sistemin çözümlerini "
-                             "karta yazdırın ve bir kişiyi yanına verin.")
+            yapilacak.append(__('Bilgi {0} kişisinde toplanıyor: yeni sistemin çözümlerini karta yazdırın ve bir kişiyi yanına verin.', [h['yeni_konu']['en_cok']['ad']]))
         if adaylar:
-            yapilacak.append("Geçiş eğitimi (öğrenme süresinin yarısı): " + ", ".join(a["ad"] for a in adaylar[:4]) + ".")
+            yapilacak.append(__('Geçiş eğitimi (öğrenme süresinin yarısı): {0}.', [", ".join(a["ad"] for a in adaylar[:4])]))
         if eski_kart and not yeni_kart:
-            yapilacak.append(f"Eski sistemin {eski_kart} çözüm kartını yeni sisteme uyarlayın.")
+            yapilacak.append(__('Eski sistemin {0} çözüm kartını yeni sisteme uyarlayın.', [eski_kart]))
         if receteler:
-            yapilacak.append("Otomasyon eski sisteme bağlı, yeni sistemde çalışmıyor: " + ", ".join(receteler) + ".")
+            yapilacak.append(__('Otomasyon eski sisteme bağlı, yeni sistemde çalışmıyor: {0}.', [", ".join(receteler)]))
         sonuc.append(dict(
             id=g["id"], tarih=g["tarih"], gun=gun, aciklama=g["aciklama"], birim=g["birim"],
             eski_kategori_id=g["eski_kategori_id"], eski_ad=g["eski_ad"],
@@ -163,15 +163,15 @@ def gecis_simule_et(con: sqlite3.Connection, gun: int = 40, tohum: int = 11) -> 
     çoğunu çözer. Gerçek geçişlerde de ilk haftalar böyle geçer; erken uyarının yakalaması gereken budur.
     """
     if con.execute("SELECT 1 FROM meta WHERE anahtar='gecis_simule'").fetchone():
-        raise ValueError("Geçiş zaten simüle edildi. Veriyi sıfırlayarak yeniden deneyebilirsiniz.")
+        raise ValueError(__('Geçiş zaten simüle edildi. Veriyi sıfırlayarak yeniden deneyebilirsiniz.'))
     eski = con.execute("SELECT * FROM kategori WHERE kod='RAPOR'").fetchone()
     emre = con.execute("SELECT id FROM kisi WHERE ad='Emre Çelik'").fetchone()
     if not eski or not emre or eski["emeklilik"]:
-        raise ValueError("Demo verisinde rapor konusu bulunamadı")
+        raise ValueError(__('Demo verisinde rapor konusu bulunamadı'))
     rnd = random.Random(tohum)
     tarih = (date.today() - timedelta(days=gun)).isoformat()
-    r = gecis_kaydet(con, "Power BI rapor yenileme hatası", tarih, eski["id"], [emre[0]],
-                     "Eski rapor küpü kapatıldı, raporlar Power BI'a taşındı",
+    r = gecis_kaydet(con, __('Power BI rapor yenileme hatası'), tarih, eski["id"], [emre[0]],
+                     __('Eski rapor küpü kapatıldı, raporlar Power BI\'a taşındı'),
                      anahtar_kelimeler="power bi,veri kümesi,yenileme,pano,dashboard")
     yeni_id = r["yeni_kategori_id"]
     calisanlar = [x[0] for x in con.execute("SELECT id FROM kisi WHERE birim_id=? AND aktif=1", (eski["birim_id"],))]
@@ -197,13 +197,13 @@ def kisi_ekle(con: sqlite3.Connection, ad: str, birim_id: int, vardiya: str, rol
               ise_giris=None, beyan_kategoriler: list[int] | None = None) -> dict:
     ad = (ad or "").strip()
     if len(ad) < 3:
-        raise ValueError("Ad gerekli")
+        raise ValueError(__('Ad gerekli'))
     if vardiya not in ("gunduz", "aksam", "gece"):
-        raise ValueError("Vardiya gunduz, aksam ya da gece olmalı")
+        raise ValueError(__('Vardiya gunduz, aksam ya da gece olmalı'))
     if not con.execute("SELECT 1 FROM birim WHERE id=?", (birim_id,)).fetchone():
-        raise ValueError("Birim bulunamadı")
+        raise ValueError(__('Birim bulunamadı'))
     if con.execute("SELECT 1 FROM kisi WHERE ad=? AND aktif=1", (ad,)).fetchone():
-        raise ValueError("Bu adla çalışan biri zaten var")
+        raise ValueError(__('Bu adla çalışan biri zaten var'))
     cur = con.execute("INSERT INTO kisi(ad,birim_id,rol,vardiya,ise_giris) VALUES(?,?,?,?,?)",
                       (ad, birim_id, rol or "Destek Uzmanı", vardiya, _tarih(ise_giris or _bugun())))
     for k in beyan_kategoriler or []:
@@ -219,7 +219,7 @@ def ise_alisma(con: sqlite3.Connection, kisi_id: int, simdi: datetime | None = N
     p = con.execute("SELECT p.*, b.ad AS birim FROM kisi p JOIN birim b ON b.id=p.birim_id WHERE p.id=?",
                     (kisi_id,)).fetchone()
     if not p:
-        raise ValueError("Kişi bulunamadı")
+        raise ValueError(__('Kişi bulunamadı'))
     v = risk._veri(con, simdi)
     planli = {r[0] for r in con.execute("SELECT kategori_id FROM egitim_plani WHERE ogrenen_id=? AND durum='planlandi'",
                                         (kisi_id,))}
@@ -248,8 +248,7 @@ def ise_alisma(con: sqlite3.Connection, kisi_id: int, simdi: datetime | None = N
                           ise_giris=giris, gun=gun, aktif=bool(p["aktif"])),
                 yetkin=yetkin, toplam_konu=len(konular), toplam_cozum=son[1], son_cozum=son[0],
                 cirak_modu=cirak, konular=konular,
-                ozet=((f"{p['ad']} {gun} gündür ekipte. " if gun is not None else f"{p['ad']}: ")
-                      + f"Birimin {len(konular)} konusundan {yetkin} tanesini biliyor."))
+                ozet=(__('{0}Birimin {1} konusundan {2} tanesini biliyor.', [(__('{0} {1} gündür ekipte.', [p['ad'], gun]) + ' ' if gun is not None else f"{p['ad']}: "), len(konular), yetkin])))
 
 
 def yeni_personel(con: sqlite3.Connection, simdi: datetime | None = None) -> list[dict]:
@@ -265,13 +264,13 @@ def yeni_personel_simule_et(con: sqlite3.Connection, gun: int = 35, tohum: int =
     çağrılar vermiş gibi geçmişi düzenler: gündüz vardiyasındaki kritik olmayan çağrıların bir kısmı
     ona geçer. Böylece işe alışma ekranı boş değil, gerçekçi bir ara durum gösterir."""
     if con.execute("SELECT 1 FROM meta WHERE anahtar='personel_simule'").fetchone():
-        raise ValueError("Yeni personel zaten eklendi. Veriyi sıfırlayarak yeniden deneyebilirsiniz.")
+        raise ValueError(__('Yeni personel zaten eklendi. Veriyi sıfırlayarak yeniden deneyebilirsiniz.'))
     birim = con.execute("SELECT id FROM birim WHERE ad='Depo Sistemleri'").fetchone()
     if not birim:
-        raise ValueError("Demo verisinde Depo Sistemleri birimi yok")
+        raise ValueError(__('Demo verisinde Depo Sistemleri birimi yok'))
     giris = (date.today() - timedelta(days=gun)).isoformat()
     beyan = [r[0] for r in con.execute("SELECT id FROM kategori WHERE kod IN ('BARKOD','ADRES_HATASI')")]
-    d = kisi_ekle(con, "Can Arslan", birim[0], "gunduz", "WMS Uzmanı (yeni)", giris, beyan)
+    d = kisi_ekle(con, "Can Arslan", birim[0], "gunduz", __('WMS Uzmanı (yeni)'), giris, beyan)
     kid = d["kisi"]["id"]
     rnd = random.Random(tohum)
     hedef = {"BARKOD": 1.0, "ADRES_HATASI": 0.6, "STOK_FARKI": 0.25, "RAPOR": 0.2}
@@ -296,7 +295,7 @@ def kisi_ayrildi(con: sqlite3.Connection, kisi_id: int, tarih=None) -> dict:
     from . import usta
     p = con.execute("SELECT * FROM kisi WHERE id=? AND aktif=1", (kisi_id,)).fetchone()
     if not p:
-        raise ValueError("Aktif çalışan bulunamadı")
+        raise ValueError(__('Aktif çalışan bulunamadı'))
     tarih = _tarih(tarih or _bugun())
     once = risk.ozet(risk.risk_haritasi(con))
     con.execute("UPDATE kisi SET aktif=0, cikis=? WHERE id=?", (tarih, kisi_id))
@@ -310,7 +309,7 @@ def kisi_ayrildi(con: sqlite3.Connection, kisi_id: int, tarih=None) -> dict:
     for c in con.execute("SELECT id FROM cagri WHERE durum='acik' AND atanan_kisi_id=? AND kaynak='usta'",
                          (kisi_id,)).fetchall():
         try:
-            d = usta.yeniden_ata(con, c["id"], aciklama=f"{p['ad']} ayrıldı; yeniden yönlendirildi")
+            d = usta.yeniden_ata(con, c["id"], aciklama=__('{0} ayrıldı; yeniden yönlendirildi', [p['ad']]))
             yeniden.append(dict(id=c["id"], atanan=d.get("atanan")))
         except ValueError:
             yeniden.append(dict(id=c["id"], atanan=None))

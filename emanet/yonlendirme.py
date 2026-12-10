@@ -9,6 +9,7 @@
 - Sistem öğrenir ama kuralı kendisi değiştirmez: bir belirti kuralı sık düzeltiliyorsa öneri çıkar, insan onaylar.
 """
 from __future__ import annotations
+from .i18n import __
 
 import json
 import sqlite3
@@ -46,17 +47,17 @@ def aktar(con: sqlite3.Connection, cagri_id: int, neden: str, alan: str | None =
     simdi = simdi or datetime.now()
     c = con.execute("SELECT * FROM cagri WHERE id=? AND kaynak='usta'", (cagri_id,)).fetchone()
     if not c:
-        raise ValueError("Çağrı bulunamadı")
+        raise ValueError(__('Çağrı bulunamadı'))
     if c["durum"] != "acik":
-        raise ValueError("Kapalı çağrı aktarılamaz")
+        raise ValueError(__('Kapalı çağrı aktarılamaz'))
     if neden not in NEDENLER:
-        raise ValueError("Neden: yanlış ekip ya da yanlış konu")
+        raise ValueError(__('Neden: yanlış ekip ya da yanlış konu'))
     gonderen_id = gonderen_id or c["atanan_kisi_id"]
     yeni_kat = kategori_id or c["kategori_id"]
     if yeni_kat not in usta._usta_kategorileri(con, yalniz_gecerli=True):
-        raise ValueError("Bu konu Usta'nın kapsamında değil")
+        raise ValueError(__('Bu konu Usta\'nın kapsamında değil'))
     if neden == "yanlis_konu" and yeni_kat == c["kategori_id"]:
-        raise ValueError("Doğru konuyu seçin")
+        raise ValueError(__('Doğru konuyu seçin'))
     yeni_alan = alan if alan in K.ALANLAR else None
     if neden == "yanlis_konu" and not yeni_alan:   # konu değişti: yeni konunun alanı (belirti cevabı geçerliyse o)
         from .cagri_formu import alan_bul
@@ -64,16 +65,16 @@ def aktar(con: sqlite3.Connection, cagri_id: int, neden: str, alan: str | None =
         yeni_alan = alan_bul(kod["kod"], {"belirti": _belirti(con, c) or ""}, None, kod["alan"],
                              kurallar=belirti_kurallari(con))["alan"]
     if neden == "yanlis_ekip" and yeni_alan == c["alan"]:
-        raise ValueError("Çağrı zaten bu ekipte; başka bir ekip seçin ya da 'Bilmiyorum' deyin")
+        raise ValueError(__('Çağrı zaten bu ekipte; başka bir ekip seçin ya da \'Bilmiyorum\' deyin'))
     onceki = aktarim_sayisi(con, cagri_id)
     k = koordinator(con)
     mudur_neden = None
     if onceki >= 1:
-        mudur_neden = "ikinci aktarım (top oynatma kuralı)"
+        mudur_neden = __('ikinci aktarım (top oynatma kuralı)')
     elif neden == "yanlis_ekip" and not yeni_alan:
-        mudur_neden = "doğru ekip bilinmiyor"
+        mudur_neden = __('doğru ekip bilinmiyor')
     if mudur_neden and k:
-        kisi_id, atama_notu = k["id"], f"{k['rol']} {k['ad']} karar verecek: {mudur_neden}"
+        kisi_id, atama_notu = k["id"], __('{0} {1} karar verecek: {2}', [k['rol'], k['ad'], mudur_neden])
     else:
         a = usta.yonlendir(con, yeni_kat, simdi, c["vardiya"], c["metin"], c["acan_birim"], c["aciliyet"],
                            c["lokasyon_id"], yeni_alan, haric={gonderen_id} if gonderen_id else None)
@@ -86,11 +87,10 @@ def aktar(con: sqlite3.Connection, cagri_id: int, neden: str, alan: str | None =
     con.execute("UPDATE cagri SET kategori_id=?, alan=COALESCE(?, alan), atanan_kisi_id=?, yeniden_atama=yeniden_atama+1 "
                 "WHERE id=?", (yeni_kat, yeni_alan, kisi_id, cagri_id))
     gonderen = (con.execute("SELECT ad FROM kisi WHERE id=?", (gonderen_id,)).fetchone() or ["-"])[0]
-    metin = (f"{NEDENLER[neden]}: {ad(c['alan'])} → {ad(yeni_alan) if yeni_alan else 'bilinmiyor'} (gönderen {gonderen})"
-             + (f". {aciklama.strip()[:120]}" if aciklama and aciklama.strip() else "") + f". {atama_notu}")
+    metin = (__('{0}: {1} → {2} (gönderen {3}){4}. {5}', [NEDENLER[neden], ad(c['alan']), ad(yeni_alan) if yeni_alan else 'bilinmiyor', gonderen, (f". {aciklama.strip()[:120]}" if aciklama and aciklama.strip() else ""), atama_notu]))
     usta._olay(con, cagri_id, simdi, "aktarildi", kisi_id, metin)
     if c["asama"] in ("islemde", "bilgi_bekleniyor"):
-        usta._asama(con, cagri_id, "atandi", kisi_id, "aktarıldı", simdi)
+        usta._asama(con, cagri_id, "atandi", kisi_id, __('aktarıldı'), simdi)
     con.commit()
     return usta.cagri_detay(con, cagri_id)
 
@@ -100,15 +100,15 @@ def mudur_karari(con: sqlite3.Connection, cagri_id: int, kisi_id: int, alan: str
     from . import usta
     c = con.execute("SELECT * FROM cagri WHERE id=? AND kaynak='usta' AND durum='acik'", (cagri_id,)).fetchone()
     if not c:
-        raise ValueError("Açık çağrı bulunamadı")
+        raise ValueError(__('Açık çağrı bulunamadı'))
     k = con.execute("SELECT ad FROM kisi WHERE id=? AND aktif=1 AND koordinator=0", (kisi_id,)).fetchone()
     if not k:
-        raise ValueError("Kişi bulunamadı")
+        raise ValueError(__('Kişi bulunamadı'))
     con.execute("UPDATE cagri SET atanan_kisi_id=?, alan=COALESCE(?, alan) WHERE id=?",
                 (kisi_id, alan if alan in K.ALANLAR else None, cagri_id))
     m = koordinator(con)
     usta._olay(con, cagri_id, datetime.now(), "mudur_karari", kisi_id,
-               f"{m['ad'] if m else 'BT müdürü'} kararı: {k['ad']}" + (f" ({K.ALANLAR[alan][0]})" if alan in K.ALANLAR else ""))
+               __('{0} kararı: {1}{2}', [m['ad'] if m else __('BT müdürü'), k['ad'], (f" ({K.ALANLAR[alan][0]})" if alan in K.ALANLAR else "")]))
     con.commit()
     return usta.cagri_detay(con, cagri_id)
 
@@ -161,7 +161,7 @@ def kural_onerileri(con: sqlite3.Connection, simdi: datetime | None = None) -> l
 
 def kural_karari(con: sqlite3.Connection, kod: str, belirti: str, alan: str, onay: bool) -> dict:
     if alan not in K.ALANLAR:
-        raise ValueError("Geçersiz alan")
+        raise ValueError(__('Geçersiz alan'))
     anahtar = "belirti_kurali" if onay else "belirti_kurali_red"
     liste = [d for d in _meta_liste(con, anahtar) if not (d["kod"] == kod and d["belirti"] == belirti)]
     liste.append(dict(kod=kod, belirti=belirti, alan=alan, zaman=datetime.now().isoformat(timespec="minutes")))

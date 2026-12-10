@@ -16,6 +16,7 @@ konuda plan varsayılanla hesaplar ama satır "tahmini süre" diye işaretlenir;
 süresi hiç girilmemiş sayılır.
 """
 from __future__ import annotations
+from .i18n import __
 
 import re
 import sqlite3
@@ -65,42 +66,41 @@ def icerik(con: sqlite3.Connection, satir: dict, kart_planda: bool = False) -> d
     yollar = cozum_yollari(con, kid)
     kart = con.execute("SELECT adimlar FROM cozum_karti WHERE kategori_id=? ORDER BY olusturma DESC LIMIT 1",
                        (kid,)).fetchone()
-    ogreten, ogrenen = satir.get("ogreten") or "Usta", satir.get("ogrenen") or "Öğrenen"
+    ogreten, ogrenen = satir.get("ogreten") or "Usta", satir.get("ogrenen") or __('Öğrenen')
     if tur == "kart":
-        gundem = ([f"Çözüm yolu {i}: “{y['adimlar'][0]}” ile başlayan yolu adım adım yaz ({y['adet']} çağrıda kullanıldı)"
+        gundem = ([__('Çözüm yolu {0}: “{1}” ile başlayan yolu adım adım yaz ({2} çağrıda kullanıldı)', [i, y['adimlar'][0], y['adet']])
                    for i, y in enumerate(yollar[:EN_FAZLA_VAKA], 1)]
-                  or ["Çözüm notu yok: konuyu bilen kişi en sık yaptığı çözümü baştan yazar"])
-        olcut = "Kart yayımlanır; bir sonraki çağrıda çözüm ekranında görünür"
+                  or [__('Çözüm notu yok: konuyu bilen kişi en sık yaptığı çözümü baştan yazar')])
+        olcut = __('Kart yayımlanır; bir sonraki çağrıda çözüm ekranında görünür')
         return dict(gundem=gundem, olcut=olcut, yol_sayisi=len(yollar), vakalar=yollar[:EN_FAZLA_VAKA])
     if tur == "kart_taslak":   # devirde: devralan yazar (yazarken öğrenir), ayrılan sonra düzeltir
-        gundem = ([f"Çözüm yolu {i} ({y['adet']} çağrı): vakaları aç, “{y['adimlar'][0]}” ile başlayan adımları taslağa yaz"
+        gundem = ([__('Çözüm yolu {0} ({1} çağrı): vakaları aç, “{2}” ile başlayan adımları taslağa yaz', [i, y['adet'], y['adimlar'][0]])
                    for i, y in enumerate(yollar[:EN_FAZLA_VAKA], 1)]
-                  or ["Çözüm notu yok: ustaya en sık durumu sorup taslağa yaz"])
-        return dict(gundem=gundem, olcut="Taslak hazır; ayrılan kişiyle düzeltmeye geçilir",
+                  or [__('Çözüm notu yok: ustaya en sık durumu sorup taslağa yaz')])
+        return dict(gundem=gundem, olcut=__('Taslak hazır; ayrılan kişiyle düzeltmeye geçilir'),
                     yol_sayisi=len(yollar), vakalar=yollar[:EN_FAZLA_VAKA])
     if tur == "kart_duzelt":
-        gundem = [f"Taslağı {ogrenen} okur, {ogreten} eksik adımları ve yazılmamış püf noktalarını ekler",
-                  "Ne zaman başkasına sorulur (dış firma, BT) karta yazılır; kart yayımlanır"]
-        return dict(gundem=gundem, olcut="Kart yayımlanır; bir sonraki çağrıda çözüm ekranında görünür",
+        gundem = [__('Taslağı {0} okur, {1} eksik adımları ve yazılmamış püf noktalarını ekler', [ogrenen, ogreten]),
+                  __('Ne zaman başkasına sorulur (dış firma, BT) karta yazılır; kart yayımlanır')]
+        return dict(gundem=gundem, olcut=__('Kart yayımlanır; bir sonraki çağrıda çözüm ekranında görünür'),
                     yol_sayisi=len(yollar), vakalar=[])
     n = 0 if satir.get("vakasiz") else TAZELEME_VAKA if tur == "tazeleme" else EN_FAZLA_VAKA
     vakalar = yollar[:n]
     gundem = []
     if satir.get("vakasiz"):
-        gundem.append(f"{ogrenen} kendi yazdığı kartı anlatır; {ogreten} takıldığı adımları gösterir")
+        gundem.append(__('{0} kendi yazdığı kartı anlatır; {1} takıldığı adımları gösterir', [ogrenen, ogreten]))
     elif kart or kart_planda:
-        gundem.append("Kartı birlikte oku" + ("" if kart else " (bu planda yazılıyor)"))
+        gundem.append(__('Kartı birlikte oku') if kart else __('Kartı birlikte oku (bu planda yazılıyor)'))
     elif tur != "tazeleme":
-        gundem.append("Konunun genel akışını anlat (yazılı çözüm yok)")
-    gundem += [f"Vaka #{v['cagri_id']}: “{v['belirti'][:70]}” → {v['adimlar'][0]}" for v in vakalar]
+        gundem.append(__('Konunun genel akışını anlat (yazılı çözüm yok)'))
+    gundem += [__('Vaka #{0}: “{1}” → {2}', [v['cagri_id'], v['belirti'][:70], v['adimlar'][0]]) for v in vakalar]
     if not vakalar and satir.get("vakasiz"):
         pass   # vakalar kart taslağında tek tek geçildi; burada tekrar edilmez
     elif not vakalar:
-        gundem.append(f"Çözüm notu yok: {ogreten} en sık karşılaştığı durumları anlatır, {ogrenen} not alır")
+        gundem.append(__('Çözüm notu yok: {0} en sık karşılaştığı durumları anlatır, {1} not alır', [ogreten, ogrenen]))
     # Kalan oturumlar uygulamadır: öğrenen işi yapar, usta yanındadır (gerçek çağrı geldikçe ya da sahada)
-    gundem.append(f"Birlikte uygulama: işi {ogrenen} yapar, {ogreten} yanında")
-    olcut = (f"{ogrenen} bu konuda {BILEN_ESIK} çağrıyı tek başına kapatınca “biliyor” sayılır; "
-             "sıradaki çağrılar yanında öğrenme ile önce ona gider")
+    gundem.append(__('Birlikte uygulama: işi {0} yapar, {1} yanında', [ogrenen, ogreten]))
+    olcut = (__('{0} bu konuda {1} çağrıyı tek başına kapatınca “biliyor” sayılır; sıradaki çağrılar yanında öğrenme ile önce ona gider', [ogrenen, BILEN_ESIK]))
     return dict(gundem=gundem, olcut=olcut, yol_sayisi=len(yollar), vakalar=vakalar)
 
 
@@ -125,13 +125,13 @@ def sureler(con: sqlite3.Connection) -> list[dict]:
 
 
 def sure_kaydet(con: sqlite3.Connection, kategori_id: int, kart_saat: float, ogrenme_saati: float) -> dict:
-    for ad, v in (("Kart yazma", kart_saat), ("Öğretme", ogrenme_saati)):
+    for ad, v in ((__('Kart yazma'), kart_saat), (__('Öğretme'), ogrenme_saati)):
         if not 0.5 <= v <= 200:
-            raise ValueError(f"{ad} süresi 0,5 ile 200 saat arasında olmalı")
+            raise ValueError(__('{0} süresi 0,5 ile 200 saat arasında olmalı', [ad]))
         if (v * 2) != int(v * 2):
-            raise ValueError(f"{ad} süresi yarım saatin katı olmalı (ör. 1,5)")
+            raise ValueError(__('{0} süresi yarım saatin katı olmalı (ör. 1,5)', [ad]))
     if not con.execute("SELECT 1 FROM kategori WHERE id=?", (kategori_id,)).fetchone():
-        raise ValueError("Konu bulunamadı")
+        raise ValueError(__('Konu bulunamadı'))
     con.execute("UPDATE kategori SET kart_saat=?, ogrenme_saati=?, sure_onay=1 WHERE id=?",
                 (kart_saat, ogrenme_saati, kategori_id))
     con.commit()

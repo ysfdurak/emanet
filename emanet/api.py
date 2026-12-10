@@ -3,6 +3,7 @@
 Çalıştırma:  python -m emanet   (bkz. __main__.py; vekil başlıklarını uvicorn değil gercek_ip.py yorumlar)
 """
 from __future__ import annotations
+from .i18n import __, dil_ayarla, dil_geri_al, etkin_dil, katalog_yukle
 
 import contextlib
 import contextvars
@@ -19,7 +20,7 @@ from collections import OrderedDict, defaultdict, deque
 from datetime import date
 from http.cookies import SimpleCookie
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
@@ -33,6 +34,8 @@ from . import devir as devir_surec
 from . import cagri_formu, olcum, yonlendirme
 
 WEB = Path(__file__).resolve().parent.parent / "web"
+if (WEB / "i18n-en.js").exists():
+    katalog_yukle(WEB / "i18n-en.js")   # tarayıcıyla aynı İngilizce katalog (sunucu iletileri de __() ile çevrilir)
 log = logging.getLogger("emanet")
 
 # --- Sınırlar ve ayarlar (ortam değişkenleri) -----------------------------------------------------------
@@ -104,7 +107,7 @@ def _veri_imi() -> tuple:
 
 
 def _onbellekli(ad: str, hesapla, *arg):
-    anahtar = (ad, arg, _veri_imi())
+    anahtar = (ad, arg, _veri_imi(), etkin_dil())   # sonuç metin içerir: dil de anahtarda
     simdi = time.monotonic()
     kayit = _sonuclar.get(anahtar)
     if kayit and simdi - kayit[0] < ONBELLEK_SN:
@@ -262,7 +265,7 @@ async def deger_hatasi(_: Request, hata: ValueError):
 @api.exception_handler(Exception)
 async def beklenmeyen(_: Request, hata: Exception):
     log.exception("Beklenmeyen hata")
-    return JSONResponse({"detail": "İstek işlenemedi."}, status_code=500)
+    return JSONResponse({"detail": __('İstek işlenemedi.')}, status_code=500)
 
 
 # --- Dış kat: başlıklar, gövde ve hız sınırı, kaynak denetimi, MCP anahtarı, ziyaretçi seçimi ------------
@@ -323,6 +326,26 @@ async def _yanit(send, durum: int, ileti: str, ek=()):
 
 
 async def app(scope, receive, send):
+    """İstek dili (X-Dil başlığı ya da ?lang=en; tarayıcıdaki i18n.js İngilizce kipte başlığı kendisi ekler) bu isteğin
+    bütün __() çağrılarında geçerli olur (contextvar: eşzamanlı isteklerin dili karışmaz)."""
+    dil = ""
+    if scope["type"] == "http":
+        dil = next((v.decode("latin-1") for k, v in scope.get("headers", []) if k.lower() == b"x-dil"), "") or \
+            parse_qs(scope.get("query_string", b"").decode("latin-1")).get("lang", [""])[0]
+        # Yazma isteği Türkçe çalışır: üretilen metin veritabanına (otomasyon günlüğü, mesaj, kart) Türkçe girer ve
+        # her dilde aynı kalır; tarayıcı bu metni __d() ile katalog deseninden çevirir.
+        if scope["method"] == "POST" and scope["path"].startswith("/api/") and scope["path"] not in SALT_OKUMA_POST \
+                and not scope["path"].endswith("/simule"):
+            dil = ""
+
+    jeton = dil_ayarla(dil)
+    try:
+        return await _app(scope, receive, send)
+    finally:
+        dil_geri_al(jeton)
+
+
+async def _app(scope, receive, send):
     if scope["type"] != "http":
         return await api(scope, receive, send)
     yol = scope["path"]
@@ -337,9 +360,9 @@ async def app(scope, receive, send):
         except ValueError:
             uzunluk = -1
         if uzunluk < 0 and "chunked" in basliklar.get("transfer-encoding", ""):
-            return await _yanit(send, 411, "İstek gövdesinin uzunluğu belirtilmeli.")
+            return await _yanit(send, 411, __('İstek gövdesinin uzunluğu belirtilmeli.'))
         if uzunluk > (DOKUM_GOVDE_SINIRI if yol == "/api/dokum/analiz" else GOVDE_SINIRI):
-            return await _yanit(send, 413, "İstek çok büyük.")
+            return await _yanit(send, 413, __('İstek çok büyük.'))
 
     ek_baslik: list = []
     token = None
@@ -347,25 +370,25 @@ async def app(scope, receive, send):
     yuk = _yuk_testi_mi(basliklar)
     if yol == "/mcp" or yol.startswith("/mcp/"):
         if _sinir_asildi("mcp", ip, MCP_SINIRI):
-            return await _yanit(send, 429, "Çok hızlı istek. Bir dakika sonra yeniden deneyin.", [(b"retry-after", b"60")])
+            return await _yanit(send, 429, __('Çok hızlı istek. Bir dakika sonra yeniden deneyin.'), [(b"retry-after", b"60")])
         if mcp_app is None:
-            return await _yanit(send, 404, "MCP bu kurulumda kapalı (EMANET_MCP=1 ve EMANET_MCP_ANAHTARLARI gerekli).")
+            return await _yanit(send, 404, __('MCP bu kurulumda kapalı (EMANET_MCP=1 ve EMANET_MCP_ANAHTARLARI gerekli).'))
         if not _mcp_yetkili(basliklar, yol):
-            return await _yanit(send, 401, "Geçerli bir MCP erişim anahtarı gerekli.")
+            return await _yanit(send, 401, __('Geçerli bir MCP erişim anahtarı gerekli.'))
         scope = {**scope, "path": "/mcp", "raw_path": b"/mcp"}
     elif yol.startswith("/api/"):
         gunluk_kontrol()
         if not yuk and _sinir_asildi("okuma", ip, OKUMA_SINIRI):
-            return await _yanit(send, 429, "Çok fazla istek. Bir dakika sonra yeniden deneyin.", [(b"retry-after", b"60")])
+            return await _yanit(send, 429, __('Çok fazla istek. Bir dakika sonra yeniden deneyin.'), [(b"retry-after", b"60")])
         if yontem == "POST":
             # CSRF: tarayıcıdan gelen yazma isteği yalnız bu sitenin sayfasından
             kaynak = basliklar.get("origin")
             if kaynak and urlsplit(kaynak).netloc != basliklar.get("host", ""):
-                return await _yanit(send, 403, "Bu istek başka bir siteden geldi.")
+                return await _yanit(send, 403, __('Bu istek başka bir siteden geldi.'))
             if not kaynak and basliklar.get("sec-fetch-site") == "cross-site":
-                return await _yanit(send, 403, "Bu istek başka bir siteden geldi.")
+                return await _yanit(send, 403, __('Bu istek başka bir siteden geldi.'))
             if not yuk and _sinir_asildi("yazma", ip, YAZMA_SINIRI):
-                return await _yanit(send, 429, "Çok fazla istek. Bir dakika sonra yeniden deneyin.", [(b"retry-after", b"60")])
+                return await _yanit(send, 429, __('Çok fazla istek. Bir dakika sonra yeniden deneyin.'), [(b"retry-after", b"60")])
         # Ziyaretçi demosu: yazma isteği ziyaretçinin kendi kopyasına gider
         if ZIYARETCI_ACIK and not yerel_mi():
             cerez = SimpleCookie(basliklar.get("cookie", ""))
@@ -374,7 +397,7 @@ async def app(scope, receive, send):
             with KILIT:
                 if yol == "/api/sifirla" and zid:
                     ziyaretciler.sil(zid)
-                    return await _yanit(send, 200, "Kendi demo alanın başlangıç hâline döndü.")
+                    return await _yanit(send, 200, __('Kendi demo alanın başlangıç hâline döndü.'))
                 if zid and ziyaretciler.var(zid):
                     token = _etkin.set(ziyaretciler.baglanti(zid))
                     kullanilan = zid
@@ -382,7 +405,7 @@ async def app(scope, receive, send):
                     zid = zid or secrets.token_hex(16)
                     # Yük testinde her kopya ayrı sayılır (IP başına günlük sınır ölçümü bozmasın); toplam sınır yine geçerli.
                     if not ziyaretciler.olustur(zid, f"yuk:{zid}" if yuk else ip):
-                        return await _yanit(send, 429, "Bugün bu adresten çok sayıda demo alanı açıldı. Yarın yeniden deneyin.")
+                        return await _yanit(send, 429, __('Bugün bu adresten çok sayıda demo alanı açıldı. Yarın yeniden deneyin.'))
                     token = _etkin.set(ziyaretciler.baglanti(zid))
                     kullanilan = zid
                     ek_baslik.append((b"set-cookie", (f"emanet_z={zid}; Path=/; Max-Age={Ziyaretciler.OMUR_SN}; HttpOnly; "
@@ -612,7 +635,7 @@ def cagri_oneri(i: OneriIstek):
 def cagri_onizle(i: CagriIstek):
     """Kullanıcı konuyu kendisi seçtiyse: o konuya göre atama ve yol gösterme."""
     if not i.kategori_id:
-        raise HTTPException(400, "Konu seçilmedi")
+        raise HTTPException(400, __('Konu seçilmedi'))
     with KILIT:
         kod = (con.execute("SELECT kod FROM kategori WHERE id=?", (i.kategori_id,)).fetchone() or [None])[0]
         a = cagri_formu.alan_bul(kod, i.cevaplar, i.alan, kurallar=yonlendirme.belirti_kurallari(con))
@@ -624,7 +647,7 @@ def cagri_onizle(i: CagriIstek):
 def _oncelik(kategori_id: int, etki, kapsam, sevkiyat, ne_zaman) -> dict:
     k = con.execute("SELECT kod, kritiklik FROM kategori WHERE id=?", (kategori_id,)).fetchone()
     if not k:
-        raise HTTPException(404, "Konu bulunamadı")
+        raise HTTPException(404, __('Konu bulunamadı'))
     return cagri_formu.aciliyet_hesapla(etki, kapsam, sevkiyat, k["kritiklik"], k["kod"] in cagri_formu.TALEP_KONULARI,
                                         ne_zaman)
 
@@ -636,10 +659,10 @@ def cagri_ac(i: CagriIstek):
         alan_notu = None
         if iki_asama:
             if not i.kategori_id:
-                raise HTTPException(400, "Konu seçilmedi")
+                raise HTTPException(400, __('Konu seçilmedi'))
             kod = con.execute("SELECT kod FROM kategori WHERE id=?", (i.kategori_id,)).fetchone()
             if not kod:
-                raise HTTPException(404, "Konu bulunamadı")
+                raise HTTPException(404, __('Konu bulunamadı'))
             try:
                 cevap = cagri_formu.cevaplari_dogrula(kod["kod"], i.cevaplar, con=con)
             except ValueError as e:
@@ -651,13 +674,12 @@ def cagri_ac(i: CagriIstek):
             ab = cagri_formu.alan_bul(kod["kod"], cevap, i.alan, kurallar=yonlendirme.belirti_kurallari(con))
             alan = ab["alan"]
             if ab["secilenle_farkli"]:
-                alan_notu = (f"Sistem alanı cevaba göre {katalog.ALANLAR[i.alan][0]} yerine "
-                             f"{katalog.ALANLAR[alan][0]} yaptı (belirti: {cevap.get('belirti', '-')})")
+                alan_notu = (__('Sistem alanı cevaba göre {0} yerine {1} yaptı (belirti: {2})', [katalog.ALANLAR[i.alan][0], katalog.ALANLAR[alan][0], cevap.get('belirti', '-')]))
             yer = i.yer or ((cagri_formu.cihaz_kaydi(con, cihaz) or {}).get("yer"))   # envanterdeki yer
         else:
             cihaz, yer, alan = None, i.yer, i.alan
         if i.lokasyon_id and not con.execute("SELECT 1 FROM lokasyon WHERE id=?", (i.lokasyon_id,)).fetchone():
-            raise HTTPException(400, "Tesis bulunamadı")
+            raise HTTPException(400, __('Tesis bulunamadı'))
         return usta.cagri_ac(con, i.metin, i.acan_birim, aciliyet, i.kategori_id, i.vardiya, acan_kisi=i.acan_kisi,
                              yer=yer, ek_bilgi=ek, cihaz=cihaz, lokasyon_id=i.lokasyon_id, alan=alan, alan_notu=alan_notu)
 
@@ -666,7 +688,7 @@ def cagri_ac(i: CagriIstek):
 def cihaz(no: str):
     """Formda numara yazılınca: envanter kaydı (model, yer) ve son 90 günün çağrıları."""
     if len(no) > 30:
-        raise HTTPException(400, "Cihaz numarası çok uzun")
+        raise HTTPException(400, __('Cihaz numarası çok uzun'))
     with KILIT:
         return cagri_formu.cihaz_gecmisi(con, no)
 
@@ -976,11 +998,11 @@ def risk_csv():
         h = risk.risk_haritasi(con)
     b = io.StringIO()
     w = csv.writer(b, delimiter=";")
-    w.writerow(["Konu", "Birim", "Kaynak", "Kritiklik", "Puan", "Seviye", "En çok çözen", "Payı", "Bilen sayısı",
-                "Kâğıtta bilen", "Yazılı çözüm", "Otomasyon payı", "Nedenler"])
+    w.writerow([__('Konu'), __('Birim'), __('Kaynak'), __('Kritiklik'), __('Puan'), __('Seviye'), __('En çok çözen'), __('Payı'), __('Bilen sayısı'),
+                __('Kâğıtta bilen'), __('Yazılı çözüm'), __('Otomasyon payı'), __('Nedenler')])
     for r in h:
         w.writerow([_csv_hucre(x) for x in [r["ad"], r["birim"], r["kaynak"], r["kritiklik"], r["puan"],
-                    {"kirmizi": "Yüksek", "sari": "Orta", "yesil": "Düşük", "seyrek": "Az veri"}[r["seviye"]] + (" (geçici)" if r["gecici"] else ""),
+                    {"kirmizi": __('Yüksek'), "sari": __('Orta'), "yesil": __('Düşük'), "seyrek": __('Az veri')}[r["seviye"]] + ((' ' + __('(geçici)')) if r["gecici"] else ""),
                     r["en_cok_cozen"]["ad"] if r["en_cok_cozen"] else "", str(r["yogunlasma"]).replace(".", ","),
                     r["yetkin_sayisi"], r["beyan_sayisi"], "yok" if r["kartsiz"] else "var",
                     str(r["otomasyon_payi"]).replace(".", ","), " · ".join(r["nedenler"])]])
@@ -1157,7 +1179,7 @@ def devir_kapat(devir_id: int):
     with KILIT:
         d = con.execute("SELECT kisi_id, cikis_tarihi FROM devir WHERE id=? AND durum='acik'", (devir_id,)).fetchone()
         if not d:
-            raise HTTPException(404, "Açık devir bulunamadı")
+            raise HTTPException(404, __('Açık devir bulunamadı'))
         return degisim.kisi_ayrildi(con, d["kisi_id"], d["cikis_tarihi"])
 
 
@@ -1213,17 +1235,17 @@ def egitim_takvimi_csv(butce_saat: int = 60, yontem: str = "optimum", haftalik_s
     import io
     import json
     if len(degisiklik) > 20000:
-        raise ValueError("Değişiklik listesi çok uzun")
+        raise ValueError(__('Değişiklik listesi çok uzun'))
     d = json.loads(degisiklik) if degisiklik else {}
     if not isinstance(d, dict):
-        raise ValueError("Değişiklik biçimi geçersiz")
+        raise ValueError(__('Değişiklik biçimi geçersiz'))
     i = PlanIstek(butce_saat=butce_saat, yontem=yontem, haftalik_sinir=haftalik_sinir, oturum_saat=oturum_saat,
                   gunluk_oturum=gunluk_oturum, calisma_gunu=calisma_gunu, baslangic=baslangic,
                   hafta_sinir=d.get("hafta_sinir", {}), kisi_yok=d.get("kisi_yok", []))
     t = _plan_ve_takvim(i)["takvim"]
     b = io.StringIO()
     w = csv.writer(b, delimiter=";")
-    w.writerow(["Hafta", "Tarih", "Gün", "Konu", "Ne yapılacak", "Veren", "Alan", "Süre (saat)", "Oturum", "Oturumun gündemi"])
+    w.writerow([__('Hafta'), __('Tarih'), __('Gün'), __('Konu'), __('Ne yapılacak'), __('Veren'), __('Alan'), __('Süre (saat)'), __('Oturum'), __('Oturumun gündemi')])
     for o in t["oturumlar"]:
         g = date.fromisoformat(o["tarih"])
         w.writerow([_csv_hucre(x) for x in [o["hafta"], g.strftime("%d.%m.%Y"), o["gun"], o["kategori"], o["tur_adi"],
@@ -1338,7 +1360,7 @@ def cirak_modu(i: AcikIstek):
 def recete_devreye_al(kod: str):
     with KILIT:
         if not con.execute("SELECT 1 FROM recete WHERE kod=?", (kod,)).fetchone():
-            raise HTTPException(404, "Otomatik çözüm bulunamadı")
+            raise HTTPException(404, __('Otomatik çözüm bulunamadı'))
         return otomasyon.yeniden_devreye_al(con, kod)
 
 
@@ -1349,7 +1371,7 @@ def sifirla():
     """Demo verisini başlangıç hâline döndürür."""
     with KILIT:
         if yerel_mi():
-            raise HTTPException(400, "Yerel veride sıfırlama kapalı; veriyi yenilemek için içe aktarmayı yeniden çalıştırın.")
+            raise HTTPException(400, __('Yerel veride sıfırlama kapalı; veriyi yenilemek için içe aktarmayı yeniden çalıştırın.'))
         return veri_uret.uret(con)
 
 
@@ -1378,15 +1400,15 @@ def betik():
     return FileResponse(WEB / "app.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
 
 
-# Arayüz çevirisi (ortak çevirmen + İngilizce sözlük; kaynak ysfdurak.com/araclar/ceviri)
-@api.get("/ceviri.js")
+# Arayüz çevirisi (anahtar tabanlı: __() + İngilizce katalog; kaynak ysfdurak.com/araclar/i18n)
+@api.get("/i18n.js")
 def ceviri_betigi():
-    return FileResponse(WEB / "ceviri.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
+    return FileResponse(WEB / "i18n.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
 
 
-@api.get("/ceviri-en.js")
+@api.get("/i18n-en.js")
 def ceviri_sozlugu():
-    return FileResponse(WEB / "ceviri-en.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
+    return FileResponse(WEB / "i18n-en.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
 
 
 @api.get("/stil.css")
