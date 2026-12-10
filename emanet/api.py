@@ -37,6 +37,13 @@ WEB = Path(__file__).resolve().parent.parent / "web"
 if (WEB / "i18n-en.js").exists():
     katalog_yukle(WEB / "i18n-en.js")   # tarayıcıyla aynı İngilizce katalog (sunucu iletileri de __() ile çevrilir)
 log = logging.getLogger("emanet")
+# Uygulama günlüğü kap çıktısına (docker logs) INFO düzeyinde düşer; uvicorn yalnız kendi günlüklerini ayarlar.
+if not log.handlers:
+    _h = logging.StreamHandler()
+    _h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s emanet: %(message)s"))
+    log.addHandler(_h)
+    log.setLevel(logging.INFO)
+    log.propagate = False
 
 # --- Sınırlar ve ayarlar (ortam değişkenleri) -----------------------------------------------------------
 # IP başına dakikada istek. Kurumda (EMANET_ZIYARETCI=0) bütün çalışanlar tek dış IP'den (NAT) gelebilir; demo
@@ -221,8 +228,15 @@ def gunluk_kontrol() -> None:
     with KILIT:
         if not yerel_mi() and (meta_al(ana_con, "uretim_tarihi") != date.today().isoformat()
                                or meta_al(ana_con, "veri_surumu") != str(veri_uret.VERI_SURUMU)):
-            veri_uret.uret(ana_con)
+            onceki = meta_al(ana_con, "uretim_tarihi") or "yok"
+            ozet = veri_uret.uret(ana_con)
+            kopya = len(list(ziyaretciler.dizin.glob("*.db"))) if ziyaretciler.dizin.exists() else 0
             ziyaretciler.temizle()
+            # Pilot ölçütü "gece sıfırlaması her gün çalıştı" bu satırla günlükten doğrulanır:
+            #   docker logs emanet 2>&1 | grep "Gece sıfırlaması"
+            log.info("Gece sıfırlaması: demo verisi yeniden üretildi (önceki %s → %s, veri sürümü %s, %s çağrı, "
+                     "%s ziyaretçi kopyası silindi)", onceki, date.today().isoformat(), veri_uret.VERI_SURUMU,
+                     (ozet or {}).get("usta_cagri", "?"), kopya)
 
 
 mcp_app = None
