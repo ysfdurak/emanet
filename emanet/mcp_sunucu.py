@@ -7,6 +7,7 @@ Tek başına çalıştırmak için (stdio):  python -m emanet.mcp_sunucu
 Web sunucusuyla birlikte:             /mcp adresinde (bkz. api.py)
 """
 from __future__ import annotations
+from .i18n import __
 
 import functools
 import threading
@@ -68,8 +69,7 @@ def _kisi_bul(con, kisi: str) -> int:
     aranan = usta.kucult(str(kisi))
     bulunan = [r for r in satirlar if aranan in usta.kucult(r["ad"])]
     if len(bulunan) != 1:
-        raise ValueError(f"'{kisi}' için {len(bulunan)} kişi bulundu. Tam ad veya numara verin: "
-                         + ", ".join(r["ad"] for r in (bulunan or satirlar)))
+        raise ValueError(__('\'{0}\' için {1} kişi bulundu. Tam ad veya numara verin: {2}', [kisi, len(bulunan), ", ".join(r["ad"] for r in (bulunan or satirlar))]))
     return bulunan[0]["id"]
 
 
@@ -85,7 +85,7 @@ def _konu_bul(con, konu: str) -> int:
     aranan = usta.kucult(konu)
     bulunan = [r for r in satirlar if aranan in usta.kucult(r["ad"]) or aranan == r["kod"].lower()]
     if len(bulunan) != 1:
-        raise ValueError(f"'{konu}' için {len(bulunan)} konu bulundu. Usta konuları: " + ", ".join(r["ad"] for r in satirlar))
+        raise ValueError(__('\'{0}\' için {1} konu bulundu. Usta konuları: {2}', [konu, len(bulunan), ", ".join(r["ad"] for r in satirlar)]))
     return bulunan[0]["id"]
 
 
@@ -119,11 +119,10 @@ def cagri_ac(metin: str, acan_birim: str = "Depolama", aciliyet: int = 2, vardiy
         if kid is None:
             o = usta.kategori_oner(con, metin)
             if o["kapsam_disi"]:
-                raise ValueError(f"Bu bir teknik arıza gibi görünüyor ({o['kapsam_disi']['ad']}). Usta yalnızca sistemsel "
-                                 f"çağrılara bakar; bakım sistemine bildirilmeli.")
+                raise ValueError(__('Bu bir teknik arıza gibi görünüyor ({0}). Usta yalnızca sistemsel çağrılara bakar; bakım sistemine bildirilmeli.', [o['kapsam_disi']['ad']]))
             if o["soru_gerekli"]:
-                raise ValueError("Konu belirsiz. Adaylar: " + ", ".join(f"{x['ad']} (%{round(x['puan'] * 100)})"
-                                 for x in o["oneriler"]) + ". 'konu' parametresiyle yeniden çağır.")
+                raise ValueError(__('Konu belirsiz. Adaylar: {0}. \'konu\' parametresiyle yeniden çağır.', [", ".join(f"{x['ad']} (%{round(x['puan'] * 100)})"
+                                 for x in o["oneriler"])]))
         kid_son = kid or usta.kategori_oner(con, metin)["oneriler"][0]["kategori_id"]
         k = con.execute("SELECT kod, kritiklik FROM kategori WHERE id=?", (kid_son,)).fetchone()
         # MCP'de zorunlu soru eksikse çağrı yine açılır; eksikler 'sorulmayanlar'da döner (Claude sorabilsin)
@@ -142,7 +141,7 @@ def cagri_ac(metin: str, acan_birim: str = "Depolama", aciliyet: int = 2, vardiy
             lok = next((r["id"] for r in con.execute("SELECT id, ad FROM lokasyon")
                         if usta.kucult(tesis) in usta.kucult(r["ad"])), None)
             if lok is None:
-                raise ValueError("Tesis bulunamadı: " + ", ".join(r["ad"] for r in con.execute("SELECT ad FROM lokasyon")))
+                raise ValueError(__('Tesis bulunamadı: {0}', [", ".join(r["ad"] for r in con.execute("SELECT ad FROM lokasyon"))]))
         elif cihaz:
             lok = (cagri_formu.cihaz_kaydi(con, cihaz) or {}).get("lokasyon_id")
         alan = cagri_formu.alan_bul(k["kod"], cevap, kurallar=yonlendirme.belirti_kurallari(con))["alan"]   # belirtiye göre ekip
@@ -156,7 +155,7 @@ def cagri_ac(metin: str, acan_birim: str = "Depolama", aciliyet: int = 2, vardiy
                                                    for m in o["mesajlar"] if m["cevap"] is None and m["tur"] in ("soru", "onay")])
                            if o else None),
                 toplu_ariza=c.get("toplu"), cagri=_sade_cagri(c),
-                oncelik=onc["gerekce"] if onc else "Kişinin seçtiği aciliyet", sorulmayanlar=sorulmayan, konu_guveni=c["oneri"]["guven"], belirleyici_sozcukler=c["oneri"]["belirleyici"],
+                oncelik=onc["gerekce"] if onc else __('Kişinin seçtiği aciliyet'), sorulmayanlar=sorulmayan, konu_guveni=c["oneri"]["guven"], belirleyici_sozcukler=c["oneri"]["belirleyici"],
                 atama=dict(kisi=c["atama"]["ad"], neden=c["atama"]["neden"], uzman_notu=c["atama"]["uzman_notu"],
                            model_siralamasi=c["atama"]["siralama"]),
                 yol=_yol_sade(c["yol"]))
@@ -227,7 +226,7 @@ def cagri_islem(cagri_id: int, islem: str, soru: str | None = None) -> dict:
         elif islem == "soru":
             c = usta.soru_sor(con, cagri_id, soru or "")
         else:
-            raise ValueError("islem: isleme_al ya da soru")
+            raise ValueError(__('islem: isleme_al ya da soru'))
     return dict(_sade_cagri(c), gecmis=[o["aciklama"] for o in c["olaylar"] if o["tur"] == "durum"])
 
 
@@ -309,7 +308,7 @@ def plan_takibi() -> dict:
     with KILIT:
         t = takip.plan_takibi(baglanti())
     if not t["var"]:
-        return dict(var=False, not_="Kayıtlı plan yok. Önce egitim_plani_oner ile plan çıkarıp web arayüzünden kaydedin.")
+        return dict(var=False, not_=__('Kayıtlı plan yok. Önce egitim_plani_oner ile plan çıkarıp web arayüzünden kaydedin.'))
     return dict(plan_tarihi=t["plan_tarihi"], tutma_orani=t["tutma_orani"], konular=t["konular"],
                 satirlar=[{k: x[k] for k in ("tur", "kategori", "ogrenen", "sonuc")} for x in t["satirlar"]])
 
@@ -389,7 +388,7 @@ def egitim_plani_oner(butce_saat: int = 40, yontem: str = "optimum", haftalik_si
     for o in t.pop("oturumlar"):
         kim = o["ogreten"] + (f" → {o['ogrenen']}" if o["ogrenen"] else "")
         t["haftalar"].setdefault(f"{o['hafta']}. hafta", []).append(
-            f"{o['gun']} {o['tarih']}: {o['kategori']} · {o['tur_adi']} · {kim} · {o['saat']} sa")
+            __('{0} {1}: {2} · {3} · {4} · {5} sa', [o['gun'], o['tarih'], o['kategori'], o['tur_adi'], kim, o['saat']]))
     p["takvim"] = t
     return p
 
@@ -414,7 +413,7 @@ def devir_durumu(kisi: str) -> dict:
         kid = _kisi_bul(c, kisi)
         r = c.execute("SELECT id FROM devir WHERE kisi_id=? AND durum='acik'", (kid,)).fetchone()
         if not r:
-            raise ValueError("Bu kişinin açık devri yok; devir_baslat ile başlatın")
+            raise ValueError(__('Bu kişinin açık devri yok; devir_baslat ile başlatın'))
         d = devir_surec.durum(c, r[0])
     d.pop("takvim", None)
     return d
@@ -496,8 +495,7 @@ def gecis_kaydet(yeni_konu_adi: str, eski_konu: str | None = None, tarih: str | 
         if not eski:
             b = con.execute("SELECT id FROM birim WHERE ad=?", (birim or "",)).fetchone()
             if not b:
-                raise ValueError("Öncülü olmayan bir sistem için birim adını verin: "
-                                 + ", ".join(r[0] for r in con.execute("SELECT ad FROM birim")))
+                raise ValueError(__('Öncülü olmayan bir sistem için birim adını verin: {0}', [", ".join(r[0] for r in con.execute("SELECT ad FROM birim"))]))
             birim_id = b[0]
         r = degisim.gecis_kaydet(con, yeni_konu_adi, tarih, eski, kisiler, aciklama, birim_id=birim_id)
     return r

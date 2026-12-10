@@ -1,22 +1,38 @@
 {
- "sozluk": "web/ceviri-en.js",
  "kaynaklar": [
-  "web/app.js",
-  "web/index.html",
+  "web/app.js"
+ ],
+ "html": [
+  "web/index.html"
+ ],
+ "css": [
+  "web/stil.css"
+ ],
+ "katalog": "web/i18n-en.js",
+ "py_kaynaklar": [
   "emanet/api.py",
   "emanet/cagri_formu.py",
+  "emanet/db.py",
+  "emanet/degisim.py",
   "emanet/devir.py",
   "emanet/egitim.py",
-  "emanet/katalog.py",
+  "emanet/gercek_ip.py",
+  "emanet/ice_aktar.py",
+  "emanet/mcp_sunucu.py",
+  "emanet/ogrenme.py",
+  "emanet/olcum.py",
   "emanet/otomasyon.py",
   "emanet/risk.py",
-  "emanet/takip.py",
-  "emanet/usta.py",
-  "emanet/yonlendirme.py",
-  "emanet/degisim.py",
-  "emanet/ice_aktar.py",
   "emanet/sutunlar.py",
-  "emanet/ogrenme.py"
+  "emanet/takip.py",
+  "emanet/takvim.py",
+  "emanet/usta.py",
+  "emanet/yonlendirme.py"
+ ],
+ "py_ice_aktar": "from .i18n import __",
+ "veri_kaynaklar": [
+  "emanet/katalog.py",
+  "emanet/veri_uret.py"
  ],
  "dokunma": [
   "(c.atanan_kisi_id=? OR c.cozen_kisi_id=?)",
@@ -193,5 +209,27 @@
  ],
  "dokunma_desen": [
   "^[A-ZÇĞİÖŞÜ][a-zçğıöşü]+ [A-ZÇĞİÖŞÜ][a-zçğıöşü]+$"
+ ],
+ "haric_cagri": [
+  "api"
+ ],
+ "turkce_izin": [
+  "İzmir",
+  "Yıldız Ev",
+  "Yaşam",
+  "Yalın",
+  "yazıcı",
+  "azı",
+  "zıc",
+  "Açıklama",
+  "Destek grubu",
+  "Çözen kişi",
+  "Çözüm",
+  "tür",
+  "seri no",
+  "sure_dk",
+  "egitim_plani_oner",
+  "devir_baslat",
+  "isleme_al"
  ]
 }

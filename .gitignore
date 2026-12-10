@@ -15,3 +15,7 @@ tmp/
 # Sürüm geçişi testinin fikstürleri (canlıdaki sürümün ürettiği veritabanı) depoda durur
 !tests/veri/surum-*.db
 !kurulum/.env.ornek
+
+# Anahtar tabanlı çeviri geçiş araçlarının çıktıları
+.i18n-eksik.json
+.i18n-veri.json

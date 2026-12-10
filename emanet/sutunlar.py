@@ -9,6 +9,7 @@ olay) olduğu gibi içe aktarılmaya çalışıldı; tanınmayan İngilizce süt
 "?" ile yazılmış boş değerler ve sıfır dakikalık çözümler bu dosyadaki kuralları doğurdu.
 """
 from __future__ import annotations
+from .i18n import __
 
 import re
 from datetime import datetime
@@ -91,4 +92,4 @@ def tarih_oku(s: str) -> datetime:
             return datetime.strptime(s, bicim)
         except ValueError:
             pass
-    raise ValueError(f"tarih okunamadı: '{s}'")
+    raise ValueError(__('tarih okunamadı: \'{0}\'', [s]))
