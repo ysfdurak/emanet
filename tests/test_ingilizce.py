@@ -28,15 +28,9 @@ _KAT = json.loads(_KAT[_KAT.index("{"):_KAT.rindex("}") + 1])
 KISILER = sorted({x for f in ("katalog.py", "veri_uret.py")
                   for tam in re.findall(rf'"({_AD} {_AD})"', (KOK / "emanet" / f).read_text(encoding="utf-8")) if tam not in _KAT
                   for x in (tam, tam.split()[0], tam.split()[1])}, key=len, reverse=True)
-GORUNEN_JS = """([izin, trk]) => { const out = []; const trSet = new Set(trk); const w = document.createTreeWalker(document.querySelector('#ana') || document.body, NodeFilter.SHOW_TEXT);
-  for (let n; (n = w.nextNode());) { if (n.parentElement.closest('[translate=no], script, style, textarea, option[value=""]')) continue;
-    let t = n.textContent.replace(/“[^”]*”/g, ''); for (const k of [...izin].sort((a, b) => b.length - a.length)) t = t.split(k).join(''); if (/[çğıöşüÇĞİÖŞÜ]/.test(t) || (t.toLowerCase().match(/[a-z]+/g) || []).some(k => trSet.has(k))) out.push(n.textContent.trim().slice(0, 120)); }
-  return out; }"""
-# Türkçe harfsiz Türkçe kelimeler ("gece", "yok", "biliyorsan"): katalog anahtarlarında (Türkçe kaynak metin) geçip
-# hiçbir İngilizce karşılıkta geçmeyen kelimeler. Sabit bir kelime listesi yerine kaynak metin kümesiyle karşılaştırılır.
-_KELIME = re.compile(r"[a-z]{2,}")
-_EN = {k for v in _KAT.values() for k in _KELIME.findall(str(v).lower())}
-TR_KELIMELER = sorted({k for a in _KAT for k in re.findall(r"(?<![\wçğıöşü])[a-z]{2,}(?![\wçğıöşü])", a.lower())} - _EN)
+# Görünen Türkçe metin: ortak yardımcı (ysfdurak.com/araclar/i18n/gorunen_turkce.js): Türkçe harf ya da katalogdaki Türkçe
+# iletilerde geçip İngilizce karşılıklarda geçmeyen kelime ("gece", "oturum"). translate="no" ve “…” alıntısı sayılmaz.
+GORUNEN_JS = (KOK / "tools" / "i18n" / "gorunen_turkce.js").read_text(encoding="utf-8")
 EKRANLAR = re.findall(r"^CIZ\.([a-z_]+)", (KOK / "web" / "app.js").read_text(encoding="utf-8"), re.M)
 
 
@@ -62,7 +56,7 @@ def test_ingilizce_ekranlarda_cevrilmemis_metin_yok(adres):  # noqa: F811
             s.goto(adres + "?lang=en#" + ekran)
             s.wait_for_timeout(1200)
             eksik |= set(s.evaluate("i18nEksik()"))
-            eksik |= set(s.evaluate(GORUNEN_JS, [IZINLI + KISILER, TR_KELIMELER]))
+            eksik |= set(s.evaluate(GORUNEN_JS, {"izin": IZINLI + KISILER, "kok": "#ana"}))
             if ekran == "risk":
                 (KOK / "docs" / "ekranlar").mkdir(parents=True, exist_ok=True)
                 s.screenshot(path=str(KOK / "docs" / "ekranlar" / "risk-en.png"), full_page=True)
@@ -81,10 +75,10 @@ def test_ingilizce_ekranlarda_cevrilmemis_metin_yok(adres):  # noqa: F811
             s.evaluate("id => git('detay', id)", cagri)
             s.wait_for_timeout(1200)
             eksik |= set(s.evaluate("i18nEksik()"))
-            eksik |= set(s.evaluate(GORUNEN_JS, [IZINLI + KISILER, TR_KELIMELER]))
+            eksik |= set(s.evaluate(GORUNEN_JS, {"izin": IZINLI + KISILER, "kok": "#ana"}))
         s.goto(adres + "?lang=en#otomasyon")
         s.wait_for_timeout(1200)
-        eksik |= set(s.evaluate(GORUNEN_JS, [IZINLI + KISILER, TR_KELIMELER]))
+        eksik |= set(s.evaluate(GORUNEN_JS, {"izin": IZINLI + KISILER, "kok": "#ana"}))
         assert s.inner_text("#dil") == "Türkçe"
         tarayici.close()
     assert not hatalar, hatalar
