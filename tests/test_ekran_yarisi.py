@@ -131,6 +131,22 @@ def test_oneri_beklerken_baska_ekrana_gecince_hata_yok(sayfa):
     assert sayfa.hatalar == []
 
 
+
+def test_ya_giderse_risk_beklerken_plana_gecince_plan_ezilmez(sayfa):
+    """İngilizce testinde CI'da ara sıra: "plan: Cannot set properties of null" (hesapla, takipYukle; 9-10 Aralık 2026).
+    "Ya giderse" kişi verilmeden açılınca önce /api/risk'i bekler. Kullanıcı o sırada başka ekrana geçerse api()
+    Eskidi fırlatıyordu ama CIZ.giderse içindeki try/catch onu yutup sayfayı yine de #ana'ya yazıyordu: yeni ekran
+    (plan) siliniyor, planın bekleyen yanıtları artık olmayan #pozet / #ptk'ye yazıyordu."""
+    # Gecikme sayfanın içinde (sync route.continue_ bekletmesi Playwright'ı da durdurur); git() beklenmez
+    sayfa.evaluate("""() => { const o = window.fetch; window.fetch = (u, a) => String(u).includes('/api/risk')
+      ? new Promise((r) => setTimeout(r, 1500)).then(() => o(u, a)) : o(u, a); }""")
+    sayfa.evaluate("() => { git('giderse'); }")
+    sayfa.wait_for_timeout(300)            # /api/risk yolda
+    sayfa.evaluate("() => { git('plan'); }")
+    sayfa.wait_for_timeout(4000)
+    assert sayfa.hatalar == []
+    assert sayfa.query_selector("#pozet") is not None, "plan ekranı başka ekranın geç yanıtıyla ezildi"
+
 # Telefon (360 px, %125 yazı): yatay kaydırma olmamalı. Ajanın telefon personası çağrı açıldı ekranında 66–101 px,
 # eğitim ekranında 5 px taşma buldu (uzun cihaz no ve soru adı, ölçü kutusundaki uzun değer).
 def _tasma(s):
@@ -167,3 +183,16 @@ def test_telefonda_egitim_ekrani_tasmaz(sayfa):
     sayfa.wait_for_selector("main h2, main h3")
     sayfa.wait_for_load_state("networkidle")
     assert _tasma(sayfa) <= 4
+
+
+def test_api_hatasini_yutan_catch_eskidi_yi_geri_firlatir():
+    """Kaynak denetimi: `try { … await api(…) … } catch { … }` api'nin Eskidi'sini (kullanıcı başka ekrana geçti)
+    yutarsa kod eski ekranı yeni ekranın üstüne yazar. Böyle bir catch ya Eskidi'yi geri fırlatır ya da hemen döner."""
+    import re
+    kaynak = (KOK / "web" / "app.js").read_text(encoding="utf-8")
+    sorunlu = []
+    for m in re.finditer(r"try \{([^{}]*await api\([^{}]*)\}\s*catch(?: \((\w+)\))? \{([^{}]*)\}", kaynak):
+        govde = m.group(3)
+        if "Eskidi" not in govde and "return" not in govde:
+            sorunlu.append(kaynak.count("\n", 0, m.start()) + 1)
+    assert not sorunlu, f"Eskidi'yi yutan catch (satır): {sorunlu}"
