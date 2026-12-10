@@ -289,7 +289,7 @@ def risk_haritasi(con: sqlite3.Connection, simdi: datetime | None = None, haric_
         birim_vardiya = {p["vardiya"] for p in v["kisiler"].values() if p["birim_id"] == k["birim_id"]}
         bos = [vd for vd in VARDIYALAR if vardiya[vd] == 0 and vd in birim_vardiya]
         if bos and h["yetkin_sayisi"] > 0:
-            ad = {"gunduz": __('gündüz'), "aksam": __('akşam'), "gece": "gece"}
+            ad = {"gunduz": __('gündüz'), "aksam": __('akşam'), "gece": __('gece')}
             nedenler.append(__('{0} vardiyasında bilen yok', [', '.join(ad[b] for b in bos)]))
         sonuc.append(dict(
             kategori_id=k["id"], kod=k["kod"], ad=k["ad"], birim=k["birim"], birim_id=k["birim_id"],

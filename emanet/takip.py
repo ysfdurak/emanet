@@ -333,7 +333,7 @@ def _devir_md(d: dict) -> str:
         satir += [f"### {x['ad']}{' (kritik)' if x['kritik'] else ''}",
                   __('- Son 90 günde çağrıların {0} çözdü ({1} çağrı)', [yuzde(x['pay'], 'ini'), x['son_90_gun']]),
                   __('- Geride bilen: {0}', [', '.join(x['kalan_yetkinler']) or 'kimse']),
-                  __('- Yazılı çözüm: {0} · çözümlerinin {1} not düşmüş', ['var' if x['kart_var'] else 'yok', yuzde(x['not_orani'], 'ine')]),
+                  __('- Yazılı çözüm: {0} · çözümlerinin {1} not düşmüş', [__('var') if x['kart_var'] else __('yok'), yuzde(x['not_orani'], 'ine')]),
                   __('- Önerilen devralan: {0} ({1})', [x['devralan'] or '-', x['devralan_neden']])]
         for a in x["adimlar"]:
             satir.append(f"- [ ] {a}")
@@ -466,7 +466,7 @@ def dikkat(con: sqlite3.Connection, simdi: datetime | None = None) -> list[dict]
                                          "WHERE p.lokasyon_id=? AND a.alan='donanim' AND p.cikis IS NULL", (l["id"],))}
         yok = [v for v in ("gunduz", "aksam", "gece") if v not in var]
         if con.execute("SELECT 1 FROM cagri WHERE lokasyon_id=? LIMIT 1", (l["id"],)).fetchone() and yok:
-            eksik.append(f"{l['ad'].split()[0]} ({', '.join({'gunduz': __('gündüz'), 'aksam': __('akşam'), 'gece': 'gece'}[v] for v in yok)})")
+            eksik.append(f"{l['ad'].split()[0]} ({', '.join({'gunduz': __('gündüz'), 'aksam': __('akşam'), 'gece': __('gece')}[v] for v in yok)})")
     if eksik:
         liste.append(dict(seviye="mavi", metin=__('Yerinde donanım ekibi olmayan vardiyalar: {0}. Bu saatlerde cihaz ve ağ arızaları uzaktan yönlendiriliyor.', ["; ".join(eksik)]), sayfa="risk"))
     from .yonlendirme import kural_onerileri, yonlendirme_olculeri
