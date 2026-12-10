@@ -12,6 +12,7 @@ yanında ServiceNow ("opened_at", "resolved_at", "assignment_group", "category",
 sayılır ve bu, sonuçta not olarak söylenir.
 """
 from __future__ import annotations
+from .i18n import __
 
 import bisect
 import csv
@@ -40,7 +41,7 @@ def oku(metin: str) -> tuple[list[dict], list[str], dict]:
     sayılarak listelenir ("çözen boş: 718 satır")."""
     metin = metin.lstrip("\ufeff").strip()
     if not metin:
-        raise ValueError("Döküm boş")
+        raise ValueError(__('Döküm boş'))
     ilk = metin.splitlines()[0]
     ayrac = max([";", ",", "\t"], key=ilk.count)
     okuyucu = csv.DictReader(io.StringIO(metin), delimiter=ayrac)
@@ -48,35 +49,34 @@ def oku(metin: str) -> tuple[list[dict], list[str], dict]:
     notlar = []
     if "cozen" not in okuyucu.fieldnames and "atanan" in okuyucu.fieldnames:
         okuyucu.fieldnames = ["cozen" if a == "atanan" else a for a in okuyucu.fieldnames]
-        notlar.append(f"Çözen sütunu yok; '{kaynak_adlar['atanan']}' (atanan kişi) çözen sayıldı.")
+        notlar.append(__('Çözen sütunu yok; \'{0}\' (atanan kişi) çözen sayıldı.', [kaynak_adlar['atanan']]))
     eksik = [z for z in ZORUNLU if z not in okuyucu.fieldnames]
     if not ({"sure_dk", "kapanis"} & set(okuyucu.fieldnames)):
-        eksik.append("sure_dk ya da kapanis")
+        eksik.append(__('sure_dk ya da kapanis'))
     if eksik:
-        raise ValueError("Eksik sütun: " + ", ".join(eksik) + ". Gerekenler: tarih, birim, konu, cozen ve "
-                         "sure_dk ya da kapanis. Bulunan sütunlar: " + ", ".join(okuyucu.fieldnames))
+        raise ValueError(__('Eksik sütun: {0}. Gerekenler: tarih, birim, konu, cozen ve sure_dk ya da kapanis. Bulunan sütunlar: {1}', [", ".join(eksik), ", ".join(okuyucu.fieldnames)]))
     satirlar, hatalar, nedenler = [], [], Counter()
     for i, r in enumerate(okuyucu, start=2):
         if i - 1 > EN_FAZLA_SATIR:
-            hatalar.append(f"{EN_FAZLA_SATIR} satırdan sonrası alınmadı")
+            hatalar.append(__('{0} satırdan sonrası alınmadı', [EN_FAZLA_SATIR]))
             nedenler[f"{EN_FAZLA_SATIR} satır sınırı"] += 1
             break
         try:
             s = dict(birim=deger(r.get("birim")), konu=deger(r.get("konu")), cozen=deger(r.get("cozen")))
-            bos = [ad for ad, k in (("konu", "konu"), ("çözen", "cozen")) if not s[k]]
+            bos = [ad for ad, k in (("konu", "konu"), (__('çözen'), "cozen")) if not s[k]]
             if not s["birim"] and bos:
                 bos.insert(0, "birim")
             if bos:
-                raise ValueError(", ".join(bos) + " boş")
+                raise ValueError(__('{0} boş', [", ".join(bos)]))
             s["tarih"] = tarih_oku(r.get("tarih") or "")
             if not bos_mu(r.get("sure_dk")):
                 dk = float(str(r["sure_dk"]).replace(",", "."))
             elif not bos_mu(r.get("kapanis")):
                 dk = (tarih_oku(r["kapanis"]) - s["tarih"]).total_seconds() / 60
             else:
-                raise ValueError("süre boş")
+                raise ValueError(__('süre boş'))
             if dk < 0:
-                raise ValueError("kapanış açılıştan önce")
+                raise ValueError(__('kapanış açılıştan önce'))
             s["sure_dk"] = max(1, round(dk))     # aynı dakikada çözülen (ör. otomatik kapanan) çağrı 1 dk sayılır
             v = (r.get("vardiya") or "").strip().lower().replace("ü", "u").replace("ş", "s")
             s["vardiya"] = v if v in ("gunduz", "aksam", "gece") else None
@@ -89,7 +89,7 @@ def oku(metin: str) -> tuple[list[dict], list[str], dict]:
         except (ValueError, TypeError, KeyError) as e:
             nedenler[re.sub(r"'.*'", "'…'", str(e))] += 1
             if len(hatalar) < 10:
-                hatalar.append(f"Satır {i}: {e}")
+                hatalar.append(__('Satır {0}: {1}', [i, e]))
     # Birimi boş satır: çözenin dökümde en sık geçtiği birim kullanılır (ServiceNow'da grupsuz çözülen olay; UCI 498'de
     # 2.077 satır). Çözen hiçbir satırda birimle geçmiyorsa satır atlanır.
     kisi_birim: dict[str, Counter] = {}
@@ -106,9 +106,9 @@ def oku(metin: str) -> tuple[list[dict], list[str], dict]:
         nedenler["birim boş, kişinin birimi dökümde yok"] += len(satirlar) - len(kalan)
     satirlar = kalan
     if dolan:
-        notlar.append(f"{dolan} satırda birim boştu; çözenin dökümde en sık geçtiği birim kullanıldı.")
+        notlar.append(__('{0} satırda birim boştu; çözenin dökümde en sık geçtiği birim kullanıldı.', [dolan]))
     if not satirlar:
-        raise ValueError("Okunabilen satır yok. " + " ".join(hatalar[:3]))
+        raise ValueError(__('Okunabilen satır yok. {0}', [" ".join(hatalar[:3])]))
     return satirlar, hatalar, dict(atlanan=dict(nedenler.most_common()), notlar=notlar)
 
 
@@ -137,7 +137,7 @@ def yukle(con: sqlite3.Connection, metin: str, kaynak: str = "Döküm") -> dict:
         if ad not in kisi:
             b = kisi_birim[ad].most_common(1)[0][0]
             cur.execute("INSERT INTO kisi(ad,birim_id,rol,vardiya) VALUES(?,?,?,?)",
-                        (ad, birim[b], "Döküm", vs.most_common(1)[0][0]))
+                        (ad, birim[b], __('Döküm'), vs.most_common(1)[0][0]))
             kisi[ad] = cur.lastrowid
             yeni["kisi"] += 1
 
@@ -157,14 +157,14 @@ def yukle(con: sqlite3.Connection, metin: str, kaynak: str = "Döküm") -> dict:
         kod = f"D{len(kategori) + 1:03d}"
         cur.execute("INSERT INTO kategori(kod,ad,birim_id,kritiklik,anahtar_kelimeler,aciklama,ogrenme_saati,"
                     "temel_sure_dk,kaynak,talimat_var) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                    (kod, ad, bid, krit, "", f"{kaynak} kaynağından içe aktarıldı", ogr, temel, kaynak, talimat))
+                    (kod, ad, bid, krit, "", __('{0} kaynağından içe aktarıldı', [kaynak]), ogr, temel, kaynak, talimat))
         kategori[(ad, bid)] = cur.lastrowid
         yeni["konu"] += 1
 
     veri = []
     for s in satirlar:
         bas = s["tarih"]
-        veri.append((s["konu"], "Döküm", 2, kategori[(s["konu"], birim[s["birim"]])], kisi[s["cozen"]],
+        veri.append((s["konu"], __('Döküm'), 2, kategori[(s["konu"], birim[s["birim"]])], kisi[s["cozen"]],
                      kisi[s["cozen"]], bas.isoformat(timespec="minutes"),
                      (bas + timedelta(minutes=s["sure_dk"])).isoformat(timespec="minutes"), s["sure_dk"],
                      s["vardiya"] or _vardiya(bas.hour), kaynak))
@@ -206,15 +206,14 @@ def analiz_et(metin: str) -> dict:
     from .db import baglan
     con = baglan(":memory:")
     try:
-        sonuc = yukle(con, metin, "Yüklenen döküm")
+        sonuc = yukle(con, metin, __('Yüklenen döküm'))
         acilis = [datetime.fromisoformat(r[0]) for r in con.execute("SELECT acilis FROM cagri")]
         simdi, disarida = analiz_ani(acilis, risk.PENCERE_GUN)
         h = risk.risk_haritasi(con, simdi)
         bas = (simdi - timedelta(days=risk.PENCERE_GUN)).date().isoformat()
         son = (simdi - timedelta(days=1)).date().isoformat()
         if disarida:
-            sonuc["notlar"].append(f"Analiz, çağrıların en yoğun olduğu {risk.PENCERE_GUN} güne ({bas} – {son}) göre "
-                                   f"yapıldı; bu pencerenin dışında kalan {disarida} çağrı puana girmedi.")
+            sonuc["notlar"].append(__('Analiz, çağrıların en yoğun olduğu {0} güne ({1} – {2}) göre yapıldı; bu pencerenin dışında kalan {3} çağrı puana girmedi.', [risk.PENCERE_GUN, bas, son, disarida]))
         return dict(yukleme=sonuc, ozet=risk.ozet(h), konular=[k for k in h if k["seviye"] != "seyrek"],
                     seyrek=[dict(ad=k["ad"], birim=k["birim"], toplam_cozum=k["toplam_cozum"]) for k in h
                             if k["seviye"] == "seyrek"],

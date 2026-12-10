@@ -773,6 +773,48 @@ Doğrulama: yerel yarış betiği (gecikmeli ağ, 8 hızlı ekran geçişi) önc
 **Mülakatta sorulabilir:** Python'da tek süreç neden 200 kullanıcıda yavaşlar, ne yaparsınız? (GIL, CPU'ya bağlı model;
 `workers=N` + süreç başına model önbelleği belleği → `mem_limit` artar; ya da öneriyi önbelleğe almak)
 
+## 8d. İngilizce sürüm: anahtar tabanlı çeviri (Aralık 2026)
+
+> Önce: ekrana giren her metni sözlükten çeviren DOM çevirmeni (MutationObserver). Sonra: her metin kodda `__()` çağrısı,
+> İngilizcesi `web/i18n-en.js` kataloğunda. Ortak araçlar ysfdurak.com `araclar/i18n`; ilk taşınan WDL, ikinci Emanet.
+
+**Neden geçildi?** Sözlük cümleyi parçalardan görür: "1 calls" çoğulu, `<b>` ile bölünmüş cümlede yanlış yerde duran
+kelime, eksik çevirinin ancak ekranda görülmesi. Anahtar tabanlı yolda kaynak denetlenebilir: `tools/i18n/i18n_kontrol.py`
+koddaki her iletinin katalogda olduğunu, `{0}` sayısının tuttuğunu ve `__()` dışında metin kalmadığını CI'da garanti eder.
+
+**Emanet'i WDL'den zorlaştıran: sunucu metni.** WDL tarayıcıda çalışır; Emanet'te risk nedenleri, devir ve eğitim planı,
+otomasyon günlüğü Python sunucusunda üretilir. Üç kural:
+
+| Metin | Nerede üretilir | Dil nasıl seçilir | Ekranda |
+|---|---|---|---|
+| Okuma isteğinde hesaplanan (risk nedeni, plan, takvim) | `emanet/*.py` → `__()` | tarayıcı `X-Dil: en` gönderir (`i18n.js` fetch'e kendisi ekler); `api.py` isteğin başında `dil_ayarla()` (contextvar: eşzamanlı isteklerin dili karışmaz); önbellek anahtarında dil var | geldiği gibi |
+| Yazma isteğinde üretilip saklanan (otomasyon günlüğü, Teams mesajı, kart başlığı) | aynı kod, ama yazma isteği **Türkçe** çalışır | — | `kac()` → `__d()`: katalogdaki `{0}`'lı iletiler desen olarak denenir ("Roller atandı: Ali" → "Roles assigned: Ali") |
+| Örnek veri (konu, rol, birim, çözüm adımı) | `katalog.py`, `veri_uret.py`, modül düzeyi sabitler | — | veri değeri: katalogda karşılığı var; `kac()` ya da `__()` argümanı olarak kendiliğinden çevrilir |
+
+**Neden yazma isteği Türkçe?** Saklanan metin bir kayıttır: İngilizce bir ziyaretçinin açtığı çağrının günlüğü İngilizce
+saklansaydı Türkçe kullanıcı onu İngilizce görürdü, Usta'nın modeli de Türkçe metinle eğitilir. Kayıt tek dilde kalır,
+çeviri gösterimde yapılır.
+
+**Bulunan tuzaklar ("bu yapı uygun değil, şöyle uygulanır")**
+
+| Tuzak | Belirti | Doğrusu |
+|---|---|---|
+| Kimlik olarak da kullanılan metin sarıldı | `durum='güvenli'` İngilizcede `'safe'` oldu, `sira['safe']` → 500 hatası | Karşılaştırmada, sözlük anahtarında ya da istemcide `=== 'x'` ile geçen dize sarılmaz (`kimlik_dizeleri`), ekranda `__d()` çevirir |
+| Seçenek değeri görünen metin | `<option>${kac(b)}</option>` İngilizcede sunucuya "Shipping" gönderdi | `value="${kacHam(b)}"`: değer her zaman Türkçe, görünen metin çevrilir |
+| Örnek çağrı şablonu sarıldı | `'{y} yazıcısı çevrimdışı'.format(...)` İngilizce kayıt üretirdi; model Türkçe metinle eğitilir | `{ad}` içeren şablon veridir, sarılmaz |
+| SQL'de metin birleştirme | `'Çözüm kartı: ' \|\| baslik` çevrilemez | Sorgu tür ve değeri döndürür, metin Python'da `__()` ile kurulur |
+| Türkçe ek fonksiyonları | "%67'sini" İngilizcede anlamsız | `dil.yuzde()` / `sek()` / `yek()` İngilizcede eksiz: "67%" |
+| Kelimeye yapışık yer tutucu | `'{0} çözüm{1}'` deseni "çözümü"nü "resolutionsü" yaptı | Desen yapışık yer tutucuyu kullanmaz; ileti iki ayrı ileti olur |
+| Liste tek kaçışla basıldı | `kac(adlar.join(", "))` birleşik metni çeviremez | `adlar.map(kac).join(", ")` |
+
+**Testler:** `tests/test_ingilizce.py` bütün ekranları ve bir yazma akışını (çağrı aç, otomasyon senaryosu) İngilizce gezer;
+`i18nEksik()` boş ve görünen metinde Türkçe harf yok (kişi adları, “…” içindeki kullanıcı alıntısı ve izinli özel adlar hariç).
+`python3 -m pytest -q` (183 test) Türkçe davranışın değişmediğini gösterir.
+
+**Mülakat:** "Sunucunun ürettiği metni nasıl çevirdiniz?" → İstek başına dil (contextvar), saklanan kayıt tek dilde, gösterimde
+katalog deseni. "Neden istek dilini global değişkende tutmadınız?" → ASGI sunucusu aynı anda birçok isteği işler; global
+değişken bir isteğin dilini diğerine taşır. contextvar her isteğin kendi bağlamında yaşar.
+
 ## 9. Mülakat soruları
 
 1. **Neden büyük dil modeli değil de klasik makine öğrenmesi?** Veri azken daha iyi ya da eşit, açıklanabilir, saniyede eğitilir, şirket verisi dışarı çıkmaz.
@@ -877,3 +919,4 @@ satırının nasıl değiştiğine bak. Değeri geri al.
 | 2 Aralık 2026 | Gerçek veriyle kıyas (UCI 498 ServiceNow): ServiceNow/Jira dökümü olduğu gibi okunur, en yoğun pencere, seyrek konu "Az veri", eşitlikte hacim, vardiya uyarısı yalnız çalışılan vardiyada; tek sütun kuralı `sutunlar.py`; 6 MB döküm; bağımsız hesapla 286 konu aynı (docs/KIYAS.md) |
 | 2 Aralık 2026 | 1.1.0 · Kuruma hazır paket: yedek aracı, sürüm geçişi testi, /healthz sürüm; yük testi (100/200/500) ve ziyaretçi bağlantısı hatası (§8c) |
 | 4 Aralık 2026 | Kullanıcı gibi deneyen ajanın bulguları: ekran geçiş yarışı (`gezinti` + `Eskidi`), bağlantı hatası Türkçe (bkz. 8c) |
+| 9 Aralık 2026 | İngilizce sürüm anahtar tabanlı çeviriye geçti (`__()` + katalog, sunucuda `i18n.py`, saklı metin `__d()`); kimlik dizesi, seçenek değeri ve SQL metni tuzakları düzeltildi; İngilizce testine yazma akışı (bkz. 8d) |

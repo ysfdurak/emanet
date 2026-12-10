@@ -13,6 +13,7 @@ takvimi garanti etmez ama anlaşılır ve öngörülebilirdir: "önce en tehlike
 Saf işlevdir (veritabanına dokunmaz); test ve MCP aynı kodu kullanır.
 """
 from __future__ import annotations
+from .i18n import __
 
 import math
 from collections import defaultdict
@@ -31,15 +32,15 @@ def sonraki_pazartesi(gun: date) -> date:
 
 def ayar_dogrula(haftalik_sinir: float, oturum_saat: float, gunluk_oturum: int, calisma_gunu: int) -> None:
     if not 0.5 <= haftalik_sinir <= 40:
-        raise ValueError("Haftalık sınır 0,5 ile 40 saat arasında olmalı")
+        raise ValueError(__('Haftalık sınır 0,5 ile 40 saat arasında olmalı'))
     if oturum_saat not in (0.5, 1.0, 1.5, 2.0, 3.0, 4.0):
-        raise ValueError("Oturum süresi 0,5, 1, 1,5, 2, 3 ya da 4 saat olmalı")
+        raise ValueError(__('Oturum süresi 0,5, 1, 1,5, 2, 3 ya da 4 saat olmalı'))
     if oturum_saat > haftalik_sinir:
-        raise ValueError("Oturum süresi haftalık sınırdan uzun olamaz")
+        raise ValueError(__('Oturum süresi haftalık sınırdan uzun olamaz'))
     if not 1 <= gunluk_oturum <= 4:
-        raise ValueError("Günlük oturum sayısı 1 ile 4 arasında olmalı")
+        raise ValueError(__('Günlük oturum sayısı 1 ile 4 arasında olmalı'))
     if calisma_gunu not in (5, 6):
-        raise ValueError("Çalışma günü 5 (Pzt–Cum) ya da 6 (Pzt–Cmt) olmalı")
+        raise ValueError(__('Çalışma günü 5 (Pzt–Cum) ya da 6 (Pzt–Cmt) olmalı'))
 
 
 def oturum_gundemi(gundem: list[str], parca: int, parca_sayisi: int) -> list[str]:
@@ -57,7 +58,7 @@ def oturum_gundemi(gundem: list[str], parca: int, parca_sayisi: int) -> list[str
         return [gundem[i]]
     kalan = P - (L - 1)
     sira = i - (L - 1) + 1
-    return [gundem[-1] + (f" ({sira}/{kalan})" if kalan > 1 else "")]
+    return [__('{0} ({1}/{2})', [gundem[-1], sira, kalan]) if kalan > 1 else gundem[-1]]
 
 
 def takvim_olustur(satirlar: list[dict], baslangic: date, haftalik_sinir: float = 2.0,
@@ -79,7 +80,7 @@ def takvim_olustur(satirlar: list[dict], baslangic: date, haftalik_sinir: float 
     hafta_sinir = {int(h): float(v) for h, v in (hafta_sinir or {}).items()}
     for h, v in hafta_sinir.items():
         if not 1 <= h <= EN_FAZLA_HAFTA or not 0 <= v <= 40:
-            raise ValueError("Haftaya özel sınır: hafta 1-104, saat 0-40 olmalı")
+            raise ValueError(__('Haftaya özel sınır: hafta 1-104, saat 0-40 olmalı'))
     kisi_yok = {(int(k), int(h)) for k, h in (kisi_yok or set())}
     # ilk_gun verilirse (devir: bugün) oturumlar o günden önceye konmaz; hafta sayımı yine pazartesiden
     ilk = ilk_gun or baslangic
@@ -113,7 +114,7 @@ def takvim_olustur(satirlar: list[dict], baslangic: date, haftalik_sinir: float 
             while True:
                 hafta, gun_ici = divmod(gun_sira, calisma_gunu)
                 if hafta >= EN_FAZLA_HAFTA:
-                    raise ValueError("Bu ayarlarla takvim iki yıldan uzun sürüyor; haftalık sınırı artırın")
+                    raise ValueError(__('Bu ayarlarla takvim iki yıldan uzun sürüyor; haftalık sınırı artırın'))
                 if all(haftalik[(k, hafta)] + sure <= sinir(hafta, k) + 1e-9 and gunluk[(k, gun_sira)] < gunluk_oturum
                        and (k, hafta + 1) not in kisi_yok for k in kisiler):
                     break

@@ -12,6 +12,7 @@ notlar uzmanın uzmana yazdığı adımlardır ("entegrasyon günlüğünde belg
 kişinin yapabileceği şeyler değildir. Kendin dene yalnız kullanıcının güvenle yapabileceği adımları içerir.
 """
 from __future__ import annotations
+from .i18n import __
 
 import json
 import re
@@ -184,7 +185,7 @@ def aciliyet_hesapla(etki: str | None = None, kapsam: str | None = None, sevkiya
         n = ne_zaman if ne_zaman in NE_ZAMAN else "hafta"
         seviye = NE_ZAMAN[n][1]
         return dict(seviye=seviye, ad=ACILIYET_AD[seviye],
-                    gerekce=f"Talep ({NE_ZAMAN[n][0].lower()}); talepler arızaların önüne geçmez.")
+                    gerekce=__('Talep ({0}); talepler arızaların önüne geçmez.', [NE_ZAMAN[n][0].lower()]))
     e = etki if etki in ETKI else "yavas"
     k = kapsam if kapsam in KAPSAM else "ben"
     puan = ETKI[e][1] + KAPSAM[k][1]
@@ -192,10 +193,10 @@ def aciliyet_hesapla(etki: str | None = None, kapsam: str | None = None, sevkiya
     neden = [ETKI[e][0].lower(), KAPSAM[k][0].lower()]
     if sevkiyat and e != "yok" and seviye < 3:
         seviye = 3
-        neden.append("bekleyen araç ya da sevkiyat saati var")
+        neden.append(__('bekleyen araç ya da sevkiyat saati var'))
     if kritiklik >= 3 and e == "durdu" and seviye < 2:
         seviye = 2
-        neden.append("konu kritik")
+        neden.append(__('konu kritik'))
     return dict(seviye=seviye, ad=ACILIYET_AD[seviye], gerekce=" + ".join(neden).capitalize() + f" → {ACILIYET_AD[seviye]}")
 
 
@@ -234,10 +235,10 @@ def cevaplari_dogrula(kod: str | None, cevaplar: dict | None, zorunlu_denetle: b
         v = str(cevaplar.get(s["kod"], "")).strip()[:200]
         if not v:
             if s.get("zorunlu") and zorunlu_denetle:
-                raise ValueError(f"'{s['soru']}' gerekli")
+                raise ValueError(__('\'{0}\' gerekli', [s['soru']]))
             continue
         if s["tur"] == "secim" and v not in s["secenekler"]:
-            raise ValueError(f"'{s['soru']}' için geçersiz seçim")
+            raise ValueError(__('\'{0}\' için geçersiz seçim', [s['soru']]))
         temiz[s["kod"]] = v
     return temiz
 
@@ -334,7 +335,7 @@ def form(con: sqlite3.Connection, kategori_id: int, yer: str | None = None, loka
          metin: str | None = None) -> dict:
     k = con.execute("SELECT id, kod, ad, kritiklik, alan FROM kategori WHERE id=?", (kategori_id,)).fetchone()
     if not k:
-        raise ValueError("Konu bulunamadı")
+        raise ValueError(__('Konu bulunamadı'))
     kendin = con.execute("SELECT deger FROM meta WHERE anahtar=?", (f"kendin_cozdu:{k['kod']}",)).fetchone()
     oto = con.execute("SELECT ad FROM recete WHERE kategori_kod=? AND tur IN ('talep','onarim') AND askida=0 LIMIT 1",
                       (k["kod"],)).fetchone()
@@ -353,7 +354,7 @@ def kendin_cozdu(con: sqlite3.Connection, kategori_id: int) -> int:
     """Kişi kendin dene adımlarıyla çözüp çağrı açmadı: konu başına sayılır (açılmayan çağrı ölçüsü)."""
     k = con.execute("SELECT kod FROM kategori WHERE id=?", (kategori_id,)).fetchone()
     if not k:
-        raise ValueError("Konu bulunamadı")
+        raise ValueError(__('Konu bulunamadı'))
     anahtar = f"kendin_cozdu:{k['kod']}"
     con.execute("INSERT INTO meta(anahtar, deger) VALUES(?, '1') "
                 "ON CONFLICT(anahtar) DO UPDATE SET deger=CAST(deger AS INTEGER)+1", (anahtar,))
@@ -428,25 +429,25 @@ def envanter_ice_aktar(con: sqlite3.Connection, metin: str, tam: bool = False) -
     import io
     metin = (metin or "").lstrip("﻿").strip()
     if not metin:
-        raise ValueError("Envanter boş")
+        raise ValueError(__('Envanter boş'))
     ayrac = max([";", ",", "\t"], key=metin.splitlines()[0].count)
     okuyucu = csv.DictReader(io.StringIO(metin), delimiter=ayrac)
     okuyucu.fieldnames = [_ENVANTER_AD.get(_baslik(a), _baslik(a)) for a in okuyucu.fieldnames or []]
     if "no" not in okuyucu.fieldnames:
-        raise ValueError("Eksik sütun: no (cihaz numarası)")
+        raise ValueError(__('Eksik sütun: no (cihaz numarası)'))
     simdi = datetime.now().date().isoformat()
     eklenen = guncellenen = 0
     hatalar, gorulen = [], set()
     for i, r in enumerate(okuyucu, start=2):
         if i - 1 > ENVANTER_SATIR:
-            hatalar.append(f"{ENVANTER_SATIR} satırdan sonrası alınmadı")
+            hatalar.append(__('{0} satırdan sonrası alınmadı', [ENVANTER_SATIR]))
             break
         no = cihaz_no(r.get("no"))
         if not no:
-            hatalar.append(f"{i}. satır: numara boş")
+            hatalar.append(__('{0}. satır: numara boş', [i]))
             continue
-        tur = _TUR.get((r.get("tur") or "").strip().lower(), (r.get("tur") or "diğer").strip().lower()[:20] or "diğer")
-        durum = "hurda" if (r.get("durum") or "").strip().lower() in ("hurda", "pasif", "kayıttan düşüldü") else "aktif"
+        tur = _TUR.get((r.get("tur") or "").strip().lower(), (r.get("tur") or __('diğer')).strip().lower()[:20] or __('diğer'))
+        durum = "hurda" if (r.get("durum") or "").strip().lower() in ("hurda", "pasif", 'kayıttan düşüldü') else "aktif"
         lok = None
         if (r.get("lokasyon") or "").strip():   # tesis adı yoksa eklenir (envanter tesisin kaynağıdır)
             ad = r["lokasyon"].strip()[:60]

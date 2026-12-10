@@ -4,6 +4,8 @@ Ek, sayının okunuşunun son sözcüğüne göre seçilir (67 → "altmış yed
 """
 from __future__ import annotations
 
+from .i18n import etkin_dil
+
 _BIRLER = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"]
 _ONLAR = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"]
 _SERT = set("fstkçşhp")
@@ -50,11 +52,11 @@ def ek(n: int, tur: str) -> str:
 
 
 def sayi(n: int, tur: str) -> str:
-    """'8' + ek → "8'i"."""
-    return f"{n}'{ek(n, tur)}"
+    """'8' + ek → "8'i". İngilizce istekte ek yoktur: "8"."""
+    return str(n) if etkin_dil() == "en" else f"{n}'{ek(n, tur)}"
 
 
 def yuzde(oran: float, tur: str) -> str:
-    """0,67 → "%67'sini"."""
+    """0,67 → "%67'sini". İngilizce istekte "67%"."""
     n = round(oran * 100)
-    return f"%{n}'{ek(n, tur)}"
+    return f"{n}%" if etkin_dil() == "en" else f"%{n}'{ek(n, tur)}"

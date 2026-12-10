@@ -25,6 +25,7 @@ Değişimler:
     Yeni personel  : kimse işe girdiği için yedek sayılmaz; 3 çözümle yetkin olur (çırak modu, usta.py).
 """
 from __future__ import annotations
+from .i18n import __
 
 import json
 import math
@@ -263,36 +264,33 @@ def risk_haritasi(con: sqlite3.Connection, simdi: datetime | None = None, haric_
         seyrek = seyrek_mi(sum(tam.values()), k["kritiklik"], bool(yeni))
         if seyrek:
             h["seviye"] = "seyrek"
-            nedenler.append(f"Son {PENCERE_GUN} günde {sum(tam.values())} çözüm: karar için az veri. "
-                            "Konu kritikse kritikliği 3 yapın, puana girsin.")
+            nedenler.append(__('Son {0} günde {1} çözüm: karar için az veri. Konu kritikse kritikliği 3 yapın, puana girsin.', [PENCERE_GUN, sum(tam.values())]))
         gecis = v["gecis"].get(k["id"])
         adaylar = gecis_adaylari(v, k["id"], haric_kisi)
         if yeni and yeni["erken_uyari"]:
-            nedenler.append(f"Yeni sistemde bilgi tek kişide toplanıyor: çağrıların {yuzde(yeni['en_cok']['pay'], 'ini')} "
-                            f"{yeni['en_cok']['ad']} çözüyor (ilk {yeni['yas_gun']} gün)")
+            nedenler.append(__('Yeni sistemde bilgi tek kişide toplanıyor: çağrıların {0} {1} çözüyor (ilk {2} gün)', [yuzde(yeni['en_cok']['pay'], 'ini'), yeni['en_cok']['ad'], yeni['yas_gun']]))
         elif yeni:
-            nedenler.append(f"Yeni konu ({yeni['yas_gun']} gündür, {yeni['cagri']} çağrı): puan geçici, "
-                            + ("kâğıtta bilenler bilen sayıldı" if yeni["beyanli"] else "kâğıtta bilen de yok"))
+            nedenler.append(__('Yeni konu ({0} gündür, {1} çağrı): puan geçici, {2}', [yeni['yas_gun'], yeni['cagri'], (__('kâğıtta bilenler bilen sayıldı') if yeni["beyanli"] else __('kâğıtta bilen de yok'))]))
         if en_cok and h["yogunlasma"] >= 0.6 and not (yeni and yeni["erken_uyari"]):
-            nedenler.append(f"Çağrıların {yuzde(h['yogunlasma'], 'ini')} {v['kisiler'][en_cok[0]]['ad']} çözüyor")
+            nedenler.append(__('Çağrıların {0} {1} çözüyor', [yuzde(h['yogunlasma'], 'ini'), v['kisiler'][en_cok[0]]['ad']]))
         if h["yetkin_sayisi"] <= 1:
-            nedenler.append("Yedek yok" if h["yetkin_sayisi"] == 1 else "Konuyu düzenli çözen kimse yok")
+            nedenler.append(__('Yedek yok') if h["yetkin_sayisi"] == 1 else __('Konuyu düzenli çözen kimse yok'))
         if h["kartsiz"]:
-            nedenler.append("Yazılı çözüm yok")
+            nedenler.append(__('Yazılı çözüm yok'))
             if k["kaynak"] == "usta" and k["not_orani"] is not None and k["not_orani"] < 0.4:
-                nedenler.append(f"Çözümlerin yalnızca {yuzde(k['not_orani'], 'ine')} not düşülmüş")
+                nedenler.append(__('Çözümlerin yalnızca {0} not düşülmüş', [yuzde(k['not_orani'], 'ine')]))
         if h["kartsiz"] and gecis and gecis["eski_kart"]:
-            nedenler.append(f"Eski sistemin {gecis['eski_kart']} çözüm kartı var; yeni sisteme uyarlanırsa yazılı çözüm sayılır")
+            nedenler.append(__('Eski sistemin {0} çözüm kartı var; yeni sisteme uyarlanırsa yazılı çözüm sayılır', [gecis['eski_kart']]))
         nedenler.extend(k["oto_uyari"])
         for e in eskiyen[:2]:
-            nedenler.append(f"Pratiği kalmamış yedek: {e['ad']} (son çözüm {e['ay_once']} ay önce)")
+            nedenler.append(__('Pratiği kalmamış yedek: {0} (son çözüm {1} ay önce)', [e['ad'], e['ay_once']]))
         # Yalnız birimin gerçekten çalıştığı vardiyalar sayılır: gündüz çalışan bir BT masasında "gece bilen yok" uyarısı
         # her konuda çıkıp asıl nedeni gömüyordu (gerçek ServiceNow dökümü, docs/KIYAS.md).
         birim_vardiya = {p["vardiya"] for p in v["kisiler"].values() if p["birim_id"] == k["birim_id"]}
         bos = [vd for vd in VARDIYALAR if vardiya[vd] == 0 and vd in birim_vardiya]
         if bos and h["yetkin_sayisi"] > 0:
-            ad = {"gunduz": "gündüz", "aksam": "akşam", "gece": "gece"}
-            nedenler.append(f"{', '.join(ad[b] for b in bos)} vardiyasında bilen yok")
+            ad = {"gunduz": __('gündüz'), "aksam": __('akşam'), "gece": "gece"}
+            nedenler.append(__('{0} vardiyasında bilen yok', [', '.join(ad[b] for b in bos)]))
         sonuc.append(dict(
             kategori_id=k["id"], kod=k["kod"], ad=k["ad"], birim=k["birim"], birim_id=k["birim_id"],
             kaynak=("Usta" if k["kaynak"] == "usta" else k["kaynak"]),
@@ -309,8 +307,8 @@ def risk_haritasi(con: sqlite3.Connection, simdi: datetime | None = None, haric_
             yeni_konu=yeni, gecici=bool(yeni and not yeni["erken_uyari"]), gecis_adaylari=adaylar,
             gecis=(dict(tarih=gecis["tarih"], eski_ad=gecis["eski_ad"],
                         anahtar=[v["kisiler"][p]["ad"] for p in gecis["anahtar"]]) if gecis else None),
-            azaltanlar=([f"Çağrıların {yuzde(h['oto_payi'], 'i')} otomasyonla kapanabiliyor"] if h["oto_payi"] else [])
-            + (["Taslak otomatik çözüm var (adım adım rehber)"] if k["recete_turu"] == "taslak" else []),
+            azaltanlar=([__('Çağrıların {0} otomasyonla kapanabiliyor', [yuzde(h['oto_payi'], 'i')])] if h["oto_payi"] else [])
+            + ([__('Taslak otomatik çözüm var (adım adım rehber)')] if k["recete_turu"] == "taslak" else []),
         ))
     # Eşit puanda çok çağrılı konu önce: aynı 80 puanlı iki konudan 400 çağrılısı 6 çağrılısından önce görülmeli.
     sonuc.sort(key=lambda r: (-r["puan"], -r["toplam_cozum"], r["ad"]))
@@ -344,12 +342,10 @@ def veri_bilgisi(con: sqlite3.Connection) -> dict:
         "tur": "kurum" if yerel else "sentetik",
         "tohum": None if yerel else meta_al(con, "tohum"),
         "veri_surumu": meta_al(con, "veri_surumu"),
-        "not": ("Kurumun kendi kayıtlarından hesaplandı. Puan bir öneridir; devir, eğitim ve izin kararını yönetici verir."
+        "not": (__('Kurumun kendi kayıtlarından hesaplandı. Puan bir öneridir; devir, eğitim ve izin kararını yönetici verir.')
               if yerel else
-              "Sentetik veri (tohumlu üretici): puanlar ve model başarısı yöntemi gösterir, gerçek kurum performansı değildir. "
-              "Puan bir öneridir; devir, eğitim ve izin kararını yönetici verir."),
-        "insan_onayi": "Risk puanı kendiliğinden işlem başlatmaz; devir ve eğitim planı yöneticinin onayıyla açılır, otomasyonda "
-                       "'onaylı' ve 'insan' seviyesindeki adımlar onaysız çalışmaz.",
+              __('Sentetik veri (tohumlu üretici): puanlar ve model başarısı yöntemi gösterir, gerçek kurum performansı değildir. Puan bir öneridir; devir, eğitim ve izin kararını yönetici verir.')),
+        "insan_onayi": __('Risk puanı kendiliğinden işlem başlatmaz; devir ve eğitim planı yöneticinin onayıyla açılır, otomasyonda \'onaylı\' ve \'insan\' seviyesindeki adımlar onaysız çalışmaz.'),
     }
 
 
@@ -399,7 +395,7 @@ def ya_giderse(con: sqlite3.Connection, kisi_id: int, gun: int = 21, dakika_mali
     """
     v = _veri(con, simdi)
     if kisi_id not in v["kisiler"]:
-        raise ValueError("Kişi bulunamadı")
+        raise ValueError(__('Kişi bulunamadı'))
     gun = max(1, min(int(gun), 365))
     once = {r["kategori_id"]: r for r in risk_haritasi(con, _v=v)}
     sonra = {r["kategori_id"]: r for r in risk_haritasi(con, haric_kisi=kisi_id, _v=v)}
@@ -435,8 +431,7 @@ def ya_giderse(con: sqlite3.Connection, kisi_id: int, gun: int = 21, dakika_mali
         ek_dakika=toplam_dk, ek_saat=round(toplam_dk / 60, 1),
         dakika_maliyeti=dakika_maliyeti, tl_etkisi=round(toplam_dk * dakika_maliyeti),
         ozet_once=ozet(list(once.values())), ozet_sonra=ozet(list(sonra.values())),
-        ozet=(f"{p['ad']} {gun} gün yoksa {len(etkilenen)} konu etkilenir, "
-              f"{len(yedeksiz)} konu yedeksiz kalır; beklenen ek bekleme {str(round(toplam_dk / 60, 1)).replace('.', ',')} saat."),
+        ozet=(__('{0} {1} gün yoksa {2} konu etkilenir, {3} konu yedeksiz kalır; beklenen ek bekleme {4} saat.', [p['ad'], gun, len(etkilenen), len(yedeksiz), str(round(toplam_dk / 60, 1)).replace('.', ',')])),
     )
 
 
@@ -534,7 +529,7 @@ def egitim_plani(con: sqlite3.Connection, butce_saat: int = 40, yontem: str = "o
                  kaydet: bool = False, simdi: datetime | None = None) -> dict:
     """Verilen saat bütçesiyle riski en çok düşüren kart yazma ve eğitim eşleşmeleri."""
     if yontem not in ("optimum", "kural"):
-        raise ValueError("Yöntem 'optimum' veya 'kural' olmalı")
+        raise ValueError(__('Yöntem \'optimum\' veya \'kural\' olmalı'))
     butce = max(0, min(int(butce_saat), 500))
     v = _veri(con, simdi)
     eskiyen = {k["id"]: pratigi_kalmayanlar(v, k["id"]) for k in v["kategoriler"]}
@@ -563,7 +558,7 @@ def egitim_plani(con: sqlite3.Connection, butce_saat: int = 40, yontem: str = "o
         if s["kart"]:
             satirlar.append(dict(kategori_id=k["id"], kategori=k["ad"], tur="kart", saat=kart_saati(k), sure_tahmini=not k.get("sure_onay"),
                                  ogreten_id=ogreten, ogreten=v["kisiler"][ogreten]["ad"] if ogreten else None,
-                                 ogrenen_id=None, ogrenen=None, neden="Konunun yazılı çözümü yok"))
+                                 ogrenen_id=None, ogrenen=None, neden=__('Konunun yazılı çözümü yok')))
         yetkin = {p for p, n in sayim.items() if n >= yetkin_esigi(sum(sayim.values()))}
         kapsama = {vd: sum(1 for p in yetkin if v["kisiler"][p]["vardiya"] == vd) for vd in VARDIYALAR}
         adaylar = [p for p in v["kisiler"].values()
@@ -579,16 +574,16 @@ def egitim_plani(con: sqlite3.Connection, butce_saat: int = 40, yontem: str = "o
             p = adaylar.pop(0)
             if p["id"] in eski_ids:
                 saat = _yarim_saat(k["ogrenme_saati"] * TAZELEME_ORANI)
-                neden = f"Tazeleme: bu konuyu eskiden çözüyordu, son çözümü {eski_ids[p['id']]['ay_once']} ay önce"
+                neden = __('Tazeleme: bu konuyu eskiden çözüyordu, son çözümü {0} ay önce', [eski_ids[p['id']]['ay_once']])
             elif p["id"] in gecen_ids:
                 saat = _yarim_saat(k["ogrenme_saati"] * GECIS_ORANI)
-                neden = f"Geçiş eğitimi: eski sistemde ({v['gecis'][k['id']]['eski_ad']}) bu işi düzenli yapıyordu"
+                neden = __('Geçiş eğitimi: eski sistemde ({0}) bu işi düzenli yapıyordu', [v['gecis'][k['id']]['eski_ad']])
             else:
                 saat = k["ogrenme_saati"]
-                vardiya = {'gunduz': 'Gündüz', 'aksam': 'Akşam', 'gece': 'Gece'}[p['vardiya']]
+                vardiya = {'gunduz': __('Gündüz'), 'aksam': __('Akşam'), 'gece': __('Gece')}[p['vardiya']]
                 bilen = kapsama[p['vardiya']]
-                neden = (f"{vardiya} vardiyasında bu konuyu bilen kimse yok" if bilen == 0
-                         else f"{vardiya} vardiyasında bu konuyu yalnız {bilen} kişi biliyor")
+                neden = (__('{0} vardiyasında bu konuyu bilen kimse yok', [vardiya]) if bilen == 0
+                         else __('{0} vardiyasında bu konuyu yalnız {1} kişi biliyor', [vardiya, bilen]))
             kapsama[p["vardiya"]] += 1
             yuk[p["id"]] = yuk.get(p["id"], 0) + saat
             satirlar.append(dict(kategori_id=k["id"], kategori=k["ad"],
@@ -643,7 +638,7 @@ def tek_kisiye_kalanlar(con: sqlite3.Connection, gun_sayisi: int = 7, simdi: dat
                 kart_var=bool(k["kart_var"]),
                 izindeki_yetkinler=[v["kisiler"][p]["ad"] for p in giden],
                 kalan_yetkinler=[v["kisiler"][p]["ad"] for p in kalan],
-                durum="yedeksiz" if not kalan else "tek kişi"))
+                durum="yedeksiz" if not kalan else 'tek kişi'))
     konular.sort(key=lambda x: (x["durum"] != "yedeksiz", -x["kritiklik"]))
     return dict(baslangic=bas, bitis=bit,
                 izinliler=[dict(ad=i["ad"], baslangic=i["baslangic"], bitis=i["bitis"], tur=i["tur"])

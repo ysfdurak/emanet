@@ -17,6 +17,7 @@ Süre dört parçaya ayrılır (depo 6 gün, 3 vardiya; pazar kapalı):
 Hizmet süresi (açanın gözünden, hedeflerin ölçtüğü) = çalışma + vardiya beklemesi.
 """
 from __future__ import annotations
+from .i18n import __
 
 import json
 import sqlite3
@@ -74,10 +75,10 @@ def hedefler(con: sqlite3.Connection) -> dict[int, dict]:
 
 def hedef_kaydet(con: sqlite3.Connection, aciliyet: int, tepki_dk: int | None, cozum_dk: int | None) -> dict:
     if aciliyet not in (1, 2, 3):
-        raise ValueError("Öncelik 1, 2 ya da 3 olmalı")
+        raise ValueError(__('Öncelik 1, 2 ya da 3 olmalı'))
     for x in (tepki_dk, cozum_dk):
         if x is not None and not 5 <= x <= 60 * 24 * 14:
-            raise ValueError("Hedef 5 dakika ile 14 gün arasında olmalı")
+            raise ValueError(__('Hedef 5 dakika ile 14 gün arasında olmalı'))
     h = hedefler(con)
     if tepki_dk is None and cozum_dk is None:
         h.pop(aciliyet, None)
@@ -110,7 +111,7 @@ def _gecisler(con: sqlite3.Connection, ids: list[int]) -> tuple[dict[int, list],
         for r in satir:
             z = datetime.fromisoformat(r["zaman"][:16])
             a = r["aciklama"] or ""
-            if "→ İşlemde" in a and r["cagri_id"] not in ilk_islem and a.startswith(("Atandı", "Açık")):
+            if "→ İşlemde" in a and r["cagri_id"] not in ilk_islem and a.startswith((__('Atandı'), __('Açık'))):
                 ilk_islem[r["cagri_id"]] = z
             if "→ Bilgi bekleniyor" in a:
                 acik[r["cagri_id"]] = z
