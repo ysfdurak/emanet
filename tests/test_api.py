@@ -293,3 +293,26 @@ def test_kurumda_ip_siniri_nat_icin_genis():
     assert oku(EMANET_ZIYARETCI="1") == ["40", "300"]
     assert oku(EMANET_ZIYARETCI="0") == ["400", "3000"]
     assert oku(EMANET_ZIYARETCI="0", EMANET_ISTEK_SINIRI="55") == ["55", "3000"]
+
+
+def test_gece_sifirlamasi_gunluge_satir_yazar(c):
+    """Pilot ölçütü 'gece sıfırlaması her gün çalıştı' kap günlüğünden doğrulanır (docker logs | grep)."""
+    import logging
+    from emanet import api
+    from emanet.db import meta_yaz
+    kayitlar = []
+
+    class Yakala(logging.Handler):
+        def emit(self, r):
+            kayitlar.append(r.getMessage())
+    h = Yakala()
+    api.log.addHandler(h)
+    try:
+        meta_yaz(api.ana_con, "uretim_tarihi", "2000-01-01")   # dünden kalmış veri
+        api.gunluk_kontrol()
+        api.gunluk_kontrol()                                     # aynı gün ikinci kez: yeniden üretmez, yazmaz
+    finally:
+        api.log.removeHandler(h)
+    satir = [k for k in kayitlar if k.startswith("Gece sıfırlaması")]
+    assert len(satir) == 1, kayitlar
+    assert "önceki 2000-01-01" in satir[0] and "çağrı" in satir[0]

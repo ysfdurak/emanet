@@ -205,7 +205,8 @@
   "şarj",
   "şifre",
   "şifre,parola,hesap kilit,kullanıcı adı,giriş yapamıyorum",
-  "şube"
+  "şube",
+  "%(asctime)s %(levelname)s emanet: %(message)s"
  ],
  "dokunma_desen": [
   "^[A-ZÇĞİÖŞÜ][a-zçğıöşü]+ [A-ZÇĞİÖŞÜ][a-zçğıöşü]+$"
