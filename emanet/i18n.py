@@ -78,6 +78,9 @@ def _desen_kur():
     _DESENLER.sort(key=lambda d: -d[0])
 
 
+_CUMLE_SONU = r'[.!?]\s+(?=[A-ZÇĞİÖŞÜ0-9“"\'(])'
+
+
 def _ek_sil(v):
     m = re.fullmatch(r'(%?)(-?\d+(?:[.,]\d+)?)([\'’][a-zçğıöşü]+)?', v)
     return (m.group(2) + '%' if m.group(1) else m.group(2)) if m else v
@@ -120,6 +123,12 @@ def desen_cevir(metin):
     if out == m and re.search(r'\s(→|·)\s', m):   # ayırıcıyla birleşmiş parçalar: "Atandı → Kapalı"
         parca = re.split(r'(\s(?:→|·)\s)', m)
         yeni = ''.join(p if i % 2 else desen_cevir(p) for i, p in enumerate(parca))
+        if yeni != m:
+            out = yeni
+    if out == m and re.search(_CUMLE_SONU, m):   # art arda eklenmiş cümleler: her cümle ayrı (tarayıcıdaki __d ile aynı)
+        cumle = re.split('(' + _CUMLE_SONU + ')', m)
+        yeni = ''.join(desen_cevir(cumle[c] + (cumle[c + 1].strip() if c + 1 < len(cumle) else ''))
+                       + (' ' if c + 1 < len(cumle) else '') for c in range(0, len(cumle), 2))
         if yeni != m:
             out = yeni
     if len(_ONBELLEK) > 5000:
