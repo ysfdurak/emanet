@@ -1,7 +1,7 @@
 // Anonim kullanım ölçümü ve geri bildirim düğmesi (ortak servis: olcum.ysfdurak.com; kaynak: ysfdurak.com → sunucu/olcum).
 // Yalnız resmî demo adresinde yüklenir: kendi sunucusuna kurulan kopyalar dışarıya hiç istek atmaz.
 // Gönderilenler: ekran adı, aktif süre, cihaz türü, dil. Çağrı metni, kişi adı, IP gönderilmez; çerez yok; DNT/GPC'ye uyar.
-// Dil düğmesi (ceviri.js + ceviri-en.js): İngilizcedeyken Türkçeye, Türkçedeyken İngilizceye geçer
+// Dil düğmesi (i18n.js + i18n-en.js, anahtar tabanlı): İngilizcedeyken Türkçeye, Türkçedeyken İngilizceye geçer
 const dilDugmesi = document.getElementById('dil');
 if (dilDugmesi) {
   dilDugmesi.textContent = window.DIL === 'en' ? 'Türkçe' : 'English';
