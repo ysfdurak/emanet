@@ -12,7 +12,7 @@
 //   kalan = sayfa.evaluate(JS, {'izin': ['Diyalog Atölyesi', 'Türkçe'], 'kok': '#ana'})
 //   assert not kalan, kalan
 // izin: ekranda kalabilecek özel adlar (ürün, kişi, birim adı); kok: taranacak bölüm (yoksa body).
-// Sayılmayanlar: translate="no" içi (kullanıcının yazdığı metin), script/style/textarea/noscript, [hidden] ve
+// Sayılmayanlar: rakam ya da alt çizgi içeren kelimeler (kimlik: plan_x1y2, SKU-0042), translate="no" içi (kullanıcının yazdığı metin), script/style/textarea/noscript, [hidden] ve
 // “…” içindeki alıntılar. Kapalı açılır listelerin seçenekleri SAYILIR (ekranda seçilince görünür).
 ({ izin = [], kok = null } = {}) => {
   const EN = window.I18N_EN || {};
@@ -31,7 +31,10 @@
     let t = n.nodeValue.replace(/“[^”]*”/g, '');
     for (const k of izinler) t = t.split(k).join('');
     if (!t.trim()) continue;
-    if (/[çğıöşüÇĞİÖŞÜ]/.test(t) || (t.toLowerCase().match(/[a-z]+/g) || []).some((k) => tr.has(k))) out.add(n.nodeValue.trim().slice(0, 120));
+    // Rakam ya da alt çizgi içeren kelime kimliktir (plan_mxhj1bmo1, SKU-0042, A-01-02): içindeki rastgele harf öbekleri
+    // Türkçe kelimeye denk gelebilir ve test rastgele kırmızı olur (WDL, 10 Aralık 2026). Kimlik çevrilmez, sayılmaz.
+    const sozcukler = t.split(/\s+/).filter((s) => s && !/[\d_]/.test(s)).join(' ');
+    if (/[çğıöşüÇĞİÖŞÜ]/.test(t) || (sozcukler.toLowerCase().match(/[a-z]+/g) || []).some((k) => tr.has(k))) out.add(n.nodeValue.trim().slice(0, 120));
   }
   return [...out];
 }

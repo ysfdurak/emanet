@@ -191,6 +191,13 @@
       var parca = m.split(/(\s(?:→|·)\s)/), yeni = parca.map(function (p, i) { return i % 2 ? p : __d(p); }).join('');
       if (yeni !== m) out = yeni;
     }
+    // Art arda eklenmiş cümleler ("İş yükü: … seçildi. En benzer 15 … çözmüş."): bütünü desen tutmazsa her cümle ayrı
+    // denenir. Sunucu nedenleri " " ile birleştirince bütün metin hiçbir desene uymuyordu (Emanet, 10 Aralık 2026).
+    if (out === m && /[.!?]\s+(?=[A-ZÇĞİÖŞÜ0-9“"'(])/.test(m)) {
+      var cumle = m.split(/([.!?]\s+)(?=[A-ZÇĞİÖŞÜ0-9“"'(])/), birlesik = '';
+      for (var c = 0; c < cumle.length; c += 2) birlesik += __d(cumle[c] + (cumle[c + 1] ? cumle[c + 1].trim() : '')) + (cumle[c + 1] ? ' ' : '');
+      if (birlesik !== m) out = birlesik;
+    }
     if (out === m && /[çğıöşüÇĞİÖŞÜ]/.test(m)) sunucuEksik.add(m);
     if (dCache.size > 5000) dCache.clear();
     dCache.set(m, out);
