@@ -2366,5 +2366,22 @@ window.CEVIRI_EN = {
  "{0} son 30 günde {1} kez arızalandı; {2} cihaz daha tekrar tekrar arızalanıyor ({3}). Tekrar onarmak yerine değişim ya da bakım konuşulmalı.": "{0} failed {1} times in the last 30 days; {2} more devices fail again and again ({3}). Discuss replacement or maintenance instead of repairing again.",
  "{0} son 30 günde {1} kez arızalandı. Tekrar onarmak yerine değişim ya da bakım konuşulmalı.": "{0} failed {1} times in the last 30 days. Discuss replacement or maintenance instead of repairing again.",
  "Yerinde donanım ekibi olmayan vardiyalar: {0}. Bu saatlerde cihaz ve ağ arızaları uzaktan yönlendiriliyor.": "Shifts without an on-site hardware team: {0}. During these hours device and network faults are routed remotely.",
- "Depo Sistemleri": "Warehouse Systems"
+ "Depo Sistemleri": "Warehouse Systems",
+ "Örn. Yazıcı çevrimdışı görünüyor, etiket basmıyor": "E.g. The printer shows as offline and won't print labels",
+ "örn. paketleme hattı 2": "e.g. packing line 2",
+ "örn. Hata ekranının fotoğrafını gönderebilir misiniz?": "e.g. Could you send a photo of the error screen?",
+ "Yeni sahip": "New owner",
+ "Ayrılanın haftalık devir saatini azalt": "Decrease the leaver's weekly handover hours",
+ "Ayrılanın haftalık devir saatini artır": "Increase the leaver's weekly handover hours",
+ "Devralanın haftalık devir saatini azalt": "Decrease the successor's weekly handover hours",
+ "Devralanın haftalık devir saatini artır": "Increase the successor's weekly handover hours",
+ "Plan anı → hedef → bugün": "At planning → target → today",
+ "Bu konunun süresini sen gir": "Enter the time for this topic yourself",
+ "Öncelik:": "Priority:",
+ "Çözen:": "Resolved by:",
+ "← Kuyruk": "← Queue",
+ "eğitim:": "training:",
+ "izinde / yok": "on leave / absent",
+ "{0} izinde / yok": "{0} on leave / absent",
+ "- Yok": "- None"
 };

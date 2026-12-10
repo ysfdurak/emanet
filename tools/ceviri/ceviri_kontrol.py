@@ -27,7 +27,7 @@ KOD = re.compile(r'=>|;(?! )|[{}]|^[.#\[]|^/|://|^\w+\(|\$\{|^--|^[a-z]+[A-Z]\w*
 
 # CSS sınıf listesi ('cip cip-acik', 'rozet risk-{0}') ve SQL
 SINIF = re.compile(r'[a-z0-9{}_]+(?:-[a-z0-9{}_-]+)?(?: [a-z0-9{}_]+(?:-[a-z0-9{}_-]+)?)*')
-SQL = re.compile(r'\b(CREATE|SELECT|INSERT|UPDATE|DELETE FROM|NOT NULL|INTEGER|PRIMARY KEY|PRAGMA)\b')
+SQL = re.compile(r'\b(CREATE|SELECT|INSERT|UPDATE|DELETE FROM|NOT NULL|INTEGER|PRIMARY KEY|PRAGMA|ORDER BY|GROUP BY|LEFT JOIN)\b')
 
 
 def yorumsuz_js(t):
@@ -76,6 +76,25 @@ def coz(s):
             .replace('\\u00a0', ' '))
 
 
+ETIKET = re.compile(r'<[a-zA-Z/!]')
+NITELIK_JS = re.compile(r'\b(?:title|placeholder|aria-label|alt|data-ipucu)="([^"]+)"')
+
+
+def html_parcalari(s):
+    """JS dizesindeki görünen metin parçaları. '+' ile kurulan HTML'de etiket iki dizeye bölünür
+    ('<input title="X" value="' + v + '">Metin'): tam etiketler, sondaki yarım etiket başı ve baştaki yarım
+    etiket kuyruğu atılır; title/placeholder/aria-label değerleri ayrıca döner. Etiket izi olmayan dize olduğu gibi kalır."""
+    bas = re.match(r'^([^<>]*)>', s)
+    kuyruk = bool(bas) and ('"' in bas.group(1) or '=' in bas.group(1) or not bas.group(1).strip())
+    if not ETIKET.search(s) and not kuyruk or SQL.search(s):
+        return [s]  # SQL'deki < ve > karşılaştırmadır, etiket değil
+    parcalar = NITELIK_JS.findall(s)
+    if kuyruk:
+        s = s[bas.end():]
+    s = re.sub(r'<[a-zA-Z/!][^<>]*$', '', re.sub(r'<[a-zA-Z/!][^<>]*>', '\n', s))
+    return parcalar + [s]
+
+
 def metinler_js(t):
     for tur, ham in yorumsuz_js(t):
         s = coz(ham)
@@ -85,7 +104,7 @@ def metinler_js(t):
             n[0] += 1
             return '{%d}' % (n[0] - 1)
         s = re.sub('\x00', yer, s)
-        for parca in re.split(r'<[^>]*>', s) if '<' in s and '>' in s else [s]:
+        for parca in html_parcalari(s):
             for satir in parca.split('\n'):
                 # ekranda " · " ve ", " ile birleşen parça: çevirmen ayırıcıyı kendisi böler
                 yield re.sub(r'^(?:·\s*|,\s+)', '', satir.strip()).strip()
@@ -146,11 +165,11 @@ def arayuz_metni(s, ayar):
         return False
     if s in ayar.get('dokunma', []) or any(re.search(d, s) for d in ayar.get('dokunma_desen', [])):
         return False
-    if ' ' not in s and ('/' in s or ':' in s or '$' in s):
-        return False  # yol, anahtar ya da biçim dizesi: api/{0}, pin:{0}
+    if ' ' not in s and ('/' in s or ':' in s or '$' in s) and not (TR.search(s) and re.fullmatch(r'[^\s/:$]+:', s)):
+        return False  # yol, anahtar ya da biçim dizesi: api/{0}, pin:{0} ("Amaç:" gibi Türkçe etiket hariç)
     if KOD.search(re.sub(r'\{\d+\}', '', s)):
         return False
-    if s in ('Türkçe', 'English'):
+    if re.fullmatch(r'(?:Türkçe|English)(?: \(beta\))?', s):
         return False  # dil düğmesinin etiketleri bilerek iki dilde
     if SINIF.fullmatch(s) and not TR.search(s) and ' ' not in s.strip('{}0123456789') or SINIF.fullmatch(s) and '-' in s or SQL.search(s) or s in ('use strict', 'use client'):
         return False
@@ -161,8 +180,23 @@ def arayuz_metni(s, ayar):
     kelime = re.findall(r'[A-Za-z]+', s)
     if len(kelime) >= 2 and re.search(r'[A-Za-z] [A-Za-z]', s):
         return True
+    # Noktalama ile ayrılmış iki kelime: "Aktif / pasif", "Kontrol (dk/palet)", "Etiket — koridorlar"
+    # (MIME türü, "; Secure" gibi çerez eki ve iki yanı büyük harf kısaltma olan ürün adı sayılmaz)
+    if (re.search(r'[A-Za-z]*[a-z]{2,}[ ]?[/—–(][ ]?[A-Za-z]*[a-z]{2,}', s) and ' ' in s
+            and not re.match(r'[a-z]+/[\w.+-]+;', s) and not s.startswith(';')):
+        return True
+    # Sonu "…" ya da ":" olan tek kelime: "Kaydediliyor…"
+    if re.fullmatch(r'[^\w\s;]?\s?[A-Z][a-z]{2,}(?:…|:)?', s):
+        return True
     # Türkçe harfsiz tek kelime: büyük harfle başlayan, yalnız harf ("Kaydet", "Sil")
     return bool(re.fullmatch(r'[A-Z][a-z]{2,}', s))
+
+
+def numarasiz(s):
+    """Yer tutucular {0}'dan yeniden numaralanır: '{5} kart yazma saati' ile '{0} kart yazma saati' aynı anahtardır
+    (şablon dizesinden kesilen parçanın numarası şablondaki sırasıdır, çalışma zamanı desen eşleştirmesi numaraya bakmaz)."""
+    sira = {}
+    return re.sub(r'\{(\d+)\}', lambda m: '{%d}' % sira.setdefault(m.group(1), len(sira)), s)
 
 
 def sozluk_oku(yol):
@@ -180,7 +214,7 @@ def tara(kok='.'):
         if 'node_modules' not in css:
             ayar['_siniflar'] |= set(re.findall(r'\.([a-zA-Z][\w-]*)', open(css, encoding='utf-8').read()))
     anahtar = set(sozluk) | {k[7:] for k in sozluk if k.startswith('@parca:')}
-    anahtar_kirp = {k.strip() for k in anahtar}
+    anahtar_kirp = {k.strip() for k in anahtar} | {numarasiz(k.strip()) for k in anahtar}
     bul = {}
     for desen in ayar['kaynaklar']:
         for yol in sorted(glob.glob(os.path.join(kok, desen), recursive=True)):
@@ -189,9 +223,12 @@ def tara(kok='.'):
             t = open(yol, encoding='utf-8').read()
             uret = metinler_html(t) if yol.endswith('.html') else metinler_py(t) if yol.endswith('.py') else metinler_js(t)
             for s in uret:
-                if arayuz_metni(s, ayar) and s not in anahtar_kirp:
+                if arayuz_metni(s, ayar) and s not in anahtar_kirp and numarasiz(s) not in anahtar_kirp:
                     bul.setdefault(s, os.path.relpath(yol, kok))
     bos = [k for k, v in sozluk.items() if not str(v).strip()]
+    # Tek kelimelik parça girdisi başka kelimenin içinde de değişir: "@parca:satır" → "Sipariş satırı" "Sipariş rowsı" olur (WDL, Aralık 2026)
+    bos += ['%s (tek kelimelik parça: başka kelimenin içinde de değişir; desen kullan)' % k for k in sozluk
+            if k.startswith('@parca:') and ' ' not in k[7:].strip() and not re.search(r'[^\w]', k[7:].strip())]
     return bul, bos
 
 

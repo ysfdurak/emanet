@@ -1651,7 +1651,7 @@ CIZ.plan = async (butce) => {
         if (kim) { if (!planDeg.kisi_yok.some(([k, hh]) => k === +kim && hh === w)) planDeg.kisi_yok.push([+kim, w]); }
         else planDeg.hafta_sinir[w] = 0;
       }
-      const ad = kim ? kutu.querySelector('[data-dk="kim"]').selectedOptions[0].textContent.replace(" izinde / yok", "") : "Eğitim";
+      const ad = kim ? kutu.querySelector('[data-dk="kim"]').selectedOptions[0].textContent.replace(/ (?:izinde \/ yok|on leave \/ absent)$/, "") : "Eğitim";
       return degistir(`${ad} ${n === 1 ? h + ". hafta" : h + "." + "–" + (h + n - 1) + ". haftalar"} dışarıda; ${kisaTarih(haftaTarihi(t, h + n))} haftası yeniden başlar.`);
     }
     if (hs) {
