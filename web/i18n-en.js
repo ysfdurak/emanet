@@ -1704,6 +1704,7 @@ window.I18N_EN = {
  "bilgi": "info",
  "girilmedi": "not entered",
  "pazar": "Sunday",
+ "Gerekli: {0}": "Required: {0}",
  "gece": "night",
  "(biliyorsan)": "(if you know)",
  "tek": "only one",

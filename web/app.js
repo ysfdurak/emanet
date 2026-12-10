@@ -342,7 +342,7 @@ CIZ.cagri = async (veri) => {
     if (!canli() || !$("#ac")) return;
     $("#ac").disabled = !hazir();
     const ek = F ? eksikZorunlu() : [];
-    if ($("#eksik")) $("#eksik").textContent = ek.length ? "Gerekli: " + ek.map(s => s.soru).join(", ") : "";
+    if ($("#eksik")) $("#eksik").textContent = ek.length ? __('Gerekli: {0}', [ek.map(s => s.soru).join(", ")]) : "";
     if (!hazir()) return;
     const o = await api("cagri/oncelik", {kategori_id: F.kategori_id, etki: F.etki, kapsam: F.kapsam, sevkiyat: F.sevkiyat, ne_zaman: F.ne_zaman}, {okuma: true});
     $("#oncelik").innerHTML = (__('Öncelik: {0}', [rozet(o.seviye === 3 ? "kirmizi" : o.seviye === 2 ? "sari" : "gri", o.ad)]) + ' <span class="kucuk">' + kac(o.gerekce) + '</span>');
@@ -436,7 +436,7 @@ CIZ.cagri = async (veri) => {
       F.cevaplar[e.target.dataset.metinCevap] = e.target.value;
       if (e.target.dataset.metinCevap === "cihaz") cihazBak(e.target.value);
       $("#ac").disabled = !hazir();
-      if ($("#eksik")) $("#eksik").textContent = eksikZorunlu().length ? "Gerekli: " + eksikZorunlu().map(s => s.soru).join(", ") : "";
+      if ($("#eksik")) $("#eksik").textContent = eksikZorunlu().length ? __('Gerekli: {0}', [eksikZorunlu().map(s => s.soru).join(", ")]) : "";
     }
     if (e.target.id === "yer") yerDegisti();
   };

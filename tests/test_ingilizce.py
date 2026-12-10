@@ -51,11 +51,14 @@ def test_ingilizce_ekranlarda_cevrilmemis_metin_yok(adres):  # noqa: F811
             pytest.skip(f"Chromium yok: {e}")
         s = tarayici.new_page(viewport={"width": 1350, "height": 900})
         hatalar = []
-        s.on("pageerror", lambda e: hatalar.append(str(e)))
+        nerede = ["açılış"]
+        # Yığın ve ekran adı: CI'da ara sıra düşen yarış hatası ("Cannot set properties of null") hangi satırda, belli olsun
+        s.on("pageerror", lambda e: hatalar.append(f"{nerede[0]}: {e} | {(e.stack or '').splitlines()[1:3]}"))
         s.goto(adres + "?lang=en")
         s.wait_for_selector("#nav button[data-alan]")
         eksik = set(s.evaluate("i18nEksik()"))
         for ekran in EKRANLAR:
+            nerede[0] = ekran
             s.goto(adres + "?lang=en#" + ekran)
             s.wait_for_timeout(1200)
             eksik |= set(s.evaluate("i18nEksik()"))
@@ -74,6 +77,7 @@ def test_ingilizce_ekranlarda_cevrilmemis_metin_yok(adres):  # noqa: F811
           return [c.id, o.cagri_id, c.acan_birim || ''];
         }""")
         for cagri in yaz[:2]:
+            nerede[0] = f"detay {cagri}"
             s.evaluate("id => git('detay', id)", cagri)
             s.wait_for_timeout(1200)
             eksik |= set(s.evaluate("i18nEksik()"))
