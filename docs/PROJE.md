@@ -618,6 +618,9 @@ Hiçbiri başka kişiye ya da şirket verisine bağlı değil.
 
 **Durum (25 Kasım 2026):** 2 ve 3 tamam; 1 ve 4 süreye bağlı (9 Aralık).
 
+**Ölçüt 1 sonucu (10 Aralık 2026):** Kap 25 Kasım'dan 9 Aralık TR 11:45'e kadar çalıştı. O saatte site bilerek, geçici olarak durduruldu (planlı çalışma); kap o an yeniden kuruldu. Bu yüzden `RestartCount 0` yalnız 9 Aralık'tan sonrasını gösterir; önceki dönem için kayıt yok. Kesinti izlemesinde 25 Kasım–10 Aralık arasında hiç kesinti kaydı açılmadı, ama izleme bu dönemde günde 2–3 kez çalışabildi. Bellek 173 MB / 768 MB (hedef < 500 MB). Karar: planlı durdurma dışında çökme görülmediği için ölçüt **sağlandı** sayıldı.
+**Ders:** Kararlılık ölçütü tek bir anlık `docker inspect` ile kanıtlanmaz: kap yeniden kurulunca sayaç sıfırlanır. Kanıt için her gece başlangıç zamanı, yeniden başlama sayısı ve bellek bir dosyaya yazılmalı; planlı durdurma da kayda girmeli.
+
 **Durum (2 Aralık 2026, pilot çıkışı denetimi):** Ölçüt 3 yeniden yapıldı: Bugün, Çağrılar, Riskler, Eğitim ve Değişimler telefonda ve masaüstünde temiz tarayıcıyla gezildi; axe 8 görünümde 0 ihlal, yatay taşma ve konsol hatası yok. Ölçüt 2'nin gürültü testi CI'da her gönderimde geçiyor (154 test). Tek bulgu: eğitim takviminin kapalı özeti "haftada 2 sa" diyordu, 1. haftada ise "11 oturum, 11 saat" yazıyordu; sınır kişi başı olduğu hâlde toplam gibi okunuyordu. Özet artık "kişi başı haftada 2 sa" diyor. Ölçüt 1 (14 gün kararlılık, 9 Aralık) ve 4 (demo + 10 soru) kullanıcıda.
 
 **Ölçüt 2 — gürültü testi** (`python -m araclar.gurultu_testi`, ayrıca `tests/test_gurultu.py`).
