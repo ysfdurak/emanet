@@ -413,6 +413,13 @@ _TUR = {"yazici": "yazici", "yazıcı": "yazici", "etiket yazıcısı": "yazici"
         "el terminali": "terminal", "rf terminal": "terminal"}
 
 
+def _baslik(a: str | None) -> str:
+    """CSV başlığını karşılaştırılabilir yapar. str.lower() 'İ' harfini "i" + birleşik nokta (U+0307) yapar;
+    "TİP", "DEMİRBAŞ NO" gibi Excel'den büyük harfle gelen başlıklar bu yüzden tanınmıyordu (hata defteri:
+    "Türkçe büyük harfli CSV başlığı reddedildi")."""
+    return (a or "").strip().replace("İ", "i").lower().replace("\u0307", "")
+
+
 def envanter_ice_aktar(con: sqlite3.Connection, metin: str, tam: bool = False) -> dict:
     """Demirbaş sisteminden alınan CSV'yi cihaz tablosuna yazar (varsa günceller).
     Sütunlar: no (gerekli), tür, model, yer, seri no, durum. tam=True: listede olmayan aktif cihazlar hurdaya ayrılır
@@ -424,7 +431,7 @@ def envanter_ice_aktar(con: sqlite3.Connection, metin: str, tam: bool = False) -
         raise ValueError("Envanter boş")
     ayrac = max([";", ",", "\t"], key=metin.splitlines()[0].count)
     okuyucu = csv.DictReader(io.StringIO(metin), delimiter=ayrac)
-    okuyucu.fieldnames = [_ENVANTER_AD.get((a or "").strip().lower(), (a or "").strip().lower()) for a in okuyucu.fieldnames or []]
+    okuyucu.fieldnames = [_ENVANTER_AD.get(_baslik(a), _baslik(a)) for a in okuyucu.fieldnames or []]
     if "no" not in okuyucu.fieldnames:
         raise ValueError("Eksik sütun: no (cihaz numarası)")
     simdi = datetime.now().date().isoformat()
