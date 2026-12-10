@@ -533,7 +533,7 @@ CIZ.olcum = async (gun) => {
     try {
       await api("olcumler/hedef", {aciliyet: o, tepki_dk: t ? Math.round(+t) : null, cozum_dk: c ? Math.round(+c * 60) : null});
       bildir(t || c ? __('Hedef kaydedildi.') : __('Hedef kaldırıldı.')); CIZ.olcum(gun);
-    } catch (err) { bildir(err.message); }
+    } catch (err) { if (err instanceof Eskidi) return; bildir(err.message); }
   };
 };
 
@@ -592,16 +592,16 @@ CIZ.detay = async (id) => {
       const r = await api(`cagri/${id}/aktar`, {neden: n, alan: n === "yanlis_ekip" ? $("#aktaralan").value : null,
         kategori_id: n === "yanlis_konu" ? +$("#aktarkat").value : null, aciklama: $("#aktaracik").value || null});
       bildir(r.mudurde ? __('Çağrı {0} kararına gitti.', [r.koordinator.ad]) : __('Çağrı {0} kişisine aktarıldı.', [r.atanan])); git("detay", id);
-    } catch (err) { bildir(err.message); }
+    } catch (err) { if (err instanceof Eskidi) return; bildir(err.message); }
   };
   const mb = $("#mudurbtn"); if (mb) mb.onclick = async () => {
     try { const r = await api(`cagri/${id}/mudur-karari`, {kisi_id: +$("#mudurkisi").value}); bildir(__('Karar verildi: {0}.', [r.atanan])); git("detay", id); }
-    catch (err) { bildir(err.message); }
+    catch (err) { if (err instanceof Eskidi) return; bildir(err.message); }
   };
   const ia = $("#isleme"); if (ia) ia.onclick = async () => { await api(`cagri/${id}/isleme-al`, {}); bildir(__('Çağrı işleme alındı.')); git("detay", id); };
   const ss = $("#sorgonder"); if (ss) ss.onclick = async () => {
     try { await api(`cagri/${id}/soru`, {soru: $("#soru").value}); bildir(__('Soru Teams\'ten gönderildi; cevap gelince çağrı İşlemde\'ye döner.')); git("detay", id); }
-    catch (e) { bildir(e.message); }
+    catch (e) { if (e instanceof Eskidi) return; bildir(e.message); }
   };
   $("#kp").onclick = async () => {
     await api(`cagri/${id}/kapat`, {sure_dk: +$("#ks").value || null, cozum_notu: $("#ka").value || null, karta_donustur: $("#kk").checked, baslik: $("#kb").value || null, kok_neden: $("#kn").value || null});
@@ -784,7 +784,7 @@ CIZ.devir = async (id) => {
   ciz(); surenDevirler();
   const yenile = async (yol, govde, ileti) => {
     try { d = await api(yol, govde); const y = scrollY; ciz(); scrollTo(0, y); if (ileti) bildir(ileti); }
-    catch (err) { bildir(err.message); }
+    catch (err) { if (err instanceof Eskidi) return; bildir(err.message); }
   };
   $("#ana").onchange = e => {
     const dv = e.target.closest("[data-devralan]"); if (dv) return yenile(`devir-sureci/${d.id}/konu/${dv.dataset.devralan}`, {devralan_id: +dv.value}, __('Devralan değişti; aşama sıfırdan başlar.'));
@@ -805,7 +805,7 @@ CIZ.devir = async (id) => {
       const r = await api(`devir-sureci/${d.id}/kapat`, {}); T = await api("tanimlar");
       return yenile("devir-sureci/" + d.id, undefined, __('Devir tamamlandı; {0} ayrıldı olarak kaydedildi{1}.', [r.kisi.ad, r.yeniden_atanan.length ? __(', {0} açık çağrısı yeniden yönlendirildi', [r.yeniden_atanan.length]) : ""]));
     }
-    if (e.target.id === "dilerlet") { e.target.disabled = true; try { const r = await api(`devir-sureci/${d.id}/ilerlet`, {}); d = r.devir; ciz(); bildir(__('İki hafta ilerletildi: devralanlar {0} çağrı çözdü.', [r.uretilen_cagri])); } catch (err) { bildir(err.message); } }
+    if (e.target.id === "dilerlet") { e.target.disabled = true; try { const r = await api(`devir-sureci/${d.id}/ilerlet`, {}); d = r.devir; ciz(); bildir(__('İki hafta ilerletildi: devralanlar {0} çağrı çözdü.', [r.uretilen_cagri])); } catch (err) { if (err instanceof Eskidi) return; bildir(err.message); } }
   };
 };
 /* Süreyi kim belirliyor: toplam saati kendi haftalık sınırına en çok yük olan kişi */
@@ -878,7 +878,8 @@ CIZ.giderse = async (ad) => {
   // Doğrudan sekmeden gelinirse boş sayfa yerine en riskli konunun ustasıyla başla
   let varsayilan = false;
   if (!ad) {
-    try { ad = (await api("risk")).konular.find(k => k.en_cok_cozen)?.en_cok_cozen.ad; varsayilan = !!ad; } catch { /* boş kalır */ }
+    try { ad = (await api("risk")).konular.find(k => k.en_cok_cozen)?.en_cok_cozen.ad; varsayilan = !!ad; }
+    catch (e) { if (e instanceof Eskidi) throw e; /* kullanıcı başka ekrana geçti: bu sayfayı yazma. Başka hatada boş kalır */ }
   }
   const gruplar = T.birimler.map(b => `<optgroup label="${kac(b.ad)}">${T.kisiler.filter(p => p.birim_id === b.id).map(p => `<option value="${kacHam(p.id)}" ${p.ad === ad ? "selected" : ""}>${kac(p.ad)} · ${kac(p.rol)}</option>`).join("")}</optgroup>`).join("");
   $("#ana").innerHTML = ('\n  ' + yoksaBasligi("giderse") + '\n  <p class="alt">' + __('Bu kişi bir süre hiç olmazsa (ayrılık, uzun rapor) hangi işler sahipsiz kalır, çağrılar ne kadar fazla bekler?') + '</p>\n  <div class="kart"><div class="sira">\n    <div style="flex:2 1 220px"><label for="gk">' + __('Kişi') + '</label><select id="gk">' + gruplar + '</select></div>\n    <div><label for="gg">' + __('Kaç gün yok?') + '</label><input id="gg" type="number" min="1" max="365" value="21"></div>\n    <div><label for="gm">' + __('Bekleme maliyeti (TL/dk)') + '</label><input id="gm" type="number" min="0" value="0"></div>\n    <div style="flex:0 0 auto"><button class="dugme" id="gh">' + __('Hesapla') + '</button></div></div>\n    <p class="kucuk">' + __('Maliyet isteğe bağlıdır; bir çağrının beklediği her dakikanın işe maliyetini sen girersin.') + '</p>\n    ' + (varsayilan ? ('<p class="kucuk">' + __('Örnek olarak en riskli konunun ustası seçildi; başka birini seçip {0}Hesapla{1}\'ya bas.', ['<b>', '</b>']) + '</p>') : "") + '</div>\n  <div id="gs"></div>');
@@ -888,7 +889,7 @@ CIZ.giderse = async (ad) => {
         : ('<p class="kucuk">' + __('Bu kişi son 90 günde çağrı çözmemiş; gidişi haritayı değiştirmiyor.') + '</p>')) + '\n    </div>\n    ' + (y.otomasyonlar.length ? ('<div class="kart"><h3>' + __('Bakımını yaptığı otomasyonlar') + '</h3><p class="kucuk">' + __('Çağrı çözmek dışında da ona bağlı işler var: bu otomatik çözümler bozulursa (sistem güncellemesi, şifre değişikliği…) düzeltecek kişi o. Yokken bozulan otomatik çözüm askıya düşer ve çağrılar insana döner.') + '</p>\n      <ul class="liste">' + y.otomasyonlar.map(a => `<li>${rozet("mor", {talep: __('Talep'), onarim: __('Onarım'), paket: __('İK paketi'), taslak: __('Taslak')}[a.tur])}<div class="govde">${kac(a.ad)}</div></li>`).join("") + '</ul></div>') : "") + '\n    <details class="kart"><summary><b>' + __('Hesabın varsayımları') + '</b></summary>\n      <ul><li>' + __('Beklenen çağrı = konunun günlük çağrı sayısı × gün × kişinin o konudaki payı.') + '</li>\n      <li>' + __('Çözüm süresi çarpanı: geride bilen biri varsa 1,1 · yoksa ama yazılı çözüm varsa 1,5 · ikisi de yoksa 2,5.') + '</li>\n      <li>' + __('Ek bekleme = beklenen çağrı × konunun temel çözüm süresi × (çarpan − 1).') + '</li></ul></details>\n    <div class="kart"><h3>' + __('Ayrılıyorsa: devri başlat') + '</h3>\n      <p class="kucuk">' + __('Devir bir rapor değil, son çalışma gününe kadar süren bir süreç: her konu için bir devralan seçilir; devralan önce izler, sonra usta yanındayken çözer, sonra tek başına. İlerleme gerçek çağrılarla ölçülür.') + '</p>\n      <div class="sira"><div><label for="gct">' + __('Son çalışma günü') + '</label><input id="gct" type="date" value="' + gunSonra(21) + '" min="' + gunSonra(1) + '"></div>\n        <div style="flex:0 0 auto"><button class="dugme" id="gdv">' + __('Devri başlat') + '</button></div></div></div>\n    <p><button class="dugme ikincil" data-sayfa="plan" data-veri="60">' + __('Bu riski düşürecek eğitim planını çıkar') + '</button></p>');
     $("#gdv").onclick = async () => {
       try { const d = await api("devir-sureci", {kisi_id: +$("#gk").value, cikis_tarihi: $("#gct").value}); git("devir", String(d.id)); }
-      catch (err) { bildir(err.message); }
+      catch (err) { if (err instanceof Eskidi) return; bildir(err.message); }
     };
   }
   $("#gh").onclick = () => dugmeyleHesapla($("#gh"), hesapla,
