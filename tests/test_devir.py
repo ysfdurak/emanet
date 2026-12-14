@@ -144,3 +144,48 @@ def test_ayrilik_tek_akis(con):
     r = degisim.kisi_ayrildi(con, k, "2026-12-16")
     assert r["devir_kapandi"] == 1 and r["kisi"]["cikis"] == "2026-12-16"
     assert not devir.acik_devirler(con)
+
+
+def test_gorusme_bilgi_turu_kosul_ve_dogrulayan(con):
+    """Ö-007: cevap türüyle, geçerli olduğu koşulla ve doğrulayanla saklanır; eski düz metin kayıt da okunur."""
+    d = devir.baslat(con, kid(con, "Murat Özkan"), "2026-12-16", simdi=S)
+    con.execute("UPDATE devir SET gorusme=? WHERE id=?", ('{"0": "Eski düz cevap"}', d["id"]))   # eski kayıt biçimi
+    g = devir.durum(con, d["id"], S)["gorusme"]
+    assert g[0]["cevap"] == "Eski düz cevap" and g[0]["kosul"] == "" and g[0]["tur"] == "Yöntem"
+    assert [x["tur"] for x in g][2] == "İlişki: kim, ne için"
+    devir.gorusme_kaydet(con, d["id"], 1, "Kuyruğu sil, servisi yeniden başlat", "Yalnız gece vardiyasında", "Emre Çelik")
+    devir.gorusme_kaydet(con, d["id"], 1, "Kuyruğu sil, servisi yeniden başlat.")   # koşul verilmezse eskisi kalır
+    s = devir.durum(con, d["id"], S)
+    assert s["gorusme"][1]["kosul"] == "Yalnız gece vardiyasında" and s["gorusme"][1]["dogrulayan"] == "Emre Çelik"
+    assert s["kapanis"]["dogrulanmamis"] == 1                        # eski cevap doğrulanmadı
+    with pytest.raises(ValueError):
+        devir.gorusme_kaydet(con, d["id"], 1, "x", "k" * 301)
+    md = devir.tutanak(con, d["id"], S)
+    assert "_Bilgi türü: Koşula bağlı püf noktası_" in md and "- Doğrulayan: Emre Çelik" in md
+    assert "doğrulanmadı (yalnız ayrılanın beyanı)" in md
+
+
+def test_kapanis_kontrolu_devralanin_kapattigi_cagrilari_gosterir(con):
+    """Ö-007: devir tamam sayılmadan önce eksik konular ve devralanın kapattığı çağrı sayısı görünür, tutanağa girer."""
+    d = devir.baslat(con, kid(con, "Murat Özkan"), "2026-12-16", simdi=S)
+    k = devir.durum(con, d["id"], S)["kapanis"]
+    assert not k["hazir"] and k["eksik"]
+    e = k["eksik"][0]
+    assert e["tek_basina"] < e["gerekli"] and "ad" in e
+    md = devir.tutanak(con, d["id"], S)
+    assert "## Kapanış kontrolü" in md and f"devralanın kapattığı çağrı {e['tek_basina']}/{e['gerekli']}" in md
+
+
+def test_gorusme_sorulari_ingilizce_ekranda_cevrilir(con):
+    """Görüşme soruları ve bilgi türü İngilizce istekte katalogdan çevrilir (önceden Türkçe kalıyordu)."""
+    from pathlib import Path
+    from emanet.i18n import dil_ayarla, dil_geri_al, katalog_yukle
+    katalog_yukle(Path(__file__).resolve().parent.parent / "web" / "i18n-en.js")
+    d = devir.baslat(con, kid(con, "Murat Özkan"), "2026-12-16", simdi=S)
+    j = dil_ayarla("en")
+    try:
+        g = devir.durum(con, d["id"], S)["gorusme"]
+    finally:
+        dil_geri_al(j)
+    assert g[0]["tur"] == "Method"
+    assert not any(ch in "çğıöşüÇĞİÖŞÜ" for x in g for ch in x["soru"] + x["tur"]), [x["soru"] for x in g]

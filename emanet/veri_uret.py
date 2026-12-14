@@ -329,6 +329,12 @@ def uret(con: sqlite3.Connection, bugun: date | None = None, tohum: int = 42,
     # üretilir ki ana rastgele akış ve ayarlı senaryolar bozulmasın. Çoğu 0,85-1,15; birkaç kişi belirgin farklı.
     hiz_rnd = random.Random(tohum + 77)
     hiz = {ad: round(hiz_rnd.choice([0.8, 0.9, 0.95, 1.0, 1.0, 1.05, 1.1, 1.15, 1.3, 1.4]), 2) for ad in sorted(kisi_vardiya)}
+    # Yeniden atanan çağrıda ilk öneri başka bir konuydu (aynı birimden komşu konu). Ayrı tohum: ana akış bozulmasın.
+    # Öneri isabeti (usta.konu_isabet_egilimi) bu alandan okunur; hepsi doğru olsaydı her konu %100 görünürdü.
+    oneri_rnd = random.Random(tohum + 91)
+    birim_kat = {}
+    for x in kat:
+        birim_kat.setdefault(x["birim"], []).append(x["id"])
     for acilis, vardiya in _zamanlar(adet, gun, bugun, rnd):
         k = rnd.choices(kat, weights=hacim)[0]
         alt = rnd.choice(k["altlar"])
@@ -348,11 +354,13 @@ def uret(con: sqlite3.Connection, bugun: date | None = None, tohum: int = 42,
             if rnd.random() < not_orani else None
         # İlk yönlendirme: o dönemki kural tabanlı sistem %88 doğru, kalanı yeniden atanmış
         yeniden = rnd.random() > 0.88
+        komsu = [x for x in birim_kat[k["birim"]] if x != k["id"]]
+        onerilen = oneri_rnd.choice(komsu) if yeniden and komsu else k["id"]
         cur.execute(
             "INSERT INTO cagri(metin,acan_birim,aciliyet,kategori_id,onerilen_kategori_id,guven,durum,atanan_kisi_id,"
             "cozen_kisi_id,acilis,kapanis,sure_dk,kart_id,yeniden_atama,vardiya,cozum_notu,kaynak,acan_kisi)"
             " VALUES(?,?,?,?,?,NULL,'kapali',?,?,?,?,?,?,?,?,?,'usta',?)",
-            (_metin(alt["sablonlar"], rnd), acan := rnd.choice(K.ACAN_BIRIMLER), aciliyet(k), k["id"], k["id"],
+            (_metin(alt["sablonlar"], rnd), acan := rnd.choice(K.ACAN_BIRIMLER), aciliyet(k), k["id"], onerilen,
              kisi_id[cozen], kisi_id[cozen], acilis.isoformat(timespec="minutes"),
              (acilis + timedelta(minutes=sure)).isoformat(timespec="minutes"), sure, kart, int(yeniden), vardiya, cozum,
              rnd.choice(K.ACAN_KISILER[acan])))

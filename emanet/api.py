@@ -1142,6 +1142,8 @@ class DevirMaddeIstek(BaseModel):
 
 class DevirGorusmeIstek(BaseModel):
     cevap: str = Field(max_length=2000)
+    kosul: str | None = Field(default=None, max_length=300)        # bilgi hangi koşulda geçerli
+    dogrulayan: str | None = Field(default=None, max_length=300)   # bilgiyi kim doğruladı
 
 
 class DevirSahipIstek(BaseModel):
@@ -1189,7 +1191,7 @@ def devir_madde(devir_id: int, kod: str, i: DevirMaddeIstek):
 @api.post("/api/devir-sureci/{devir_id}/gorusme/{soru_no}")
 def devir_gorusme(devir_id: int, soru_no: int, i: DevirGorusmeIstek):
     with KILIT:
-        devir_surec.gorusme_kaydet(con, devir_id, soru_no, i.cevap)
+        devir_surec.gorusme_kaydet(con, devir_id, soru_no, i.cevap, i.kosul, i.dogrulayan)
         return devir_surec.durum(con, devir_id)
 
 
