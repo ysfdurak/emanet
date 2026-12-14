@@ -10,6 +10,7 @@ services:
     env_file: ../.env
     environment:
       EMANET_MCP: "1"          # portföy demosunda Claude bağlantısı açık; kurum kurulumunda varsayılan kapalı
+      EMANET_MCP_HERKESE: "1"  # demoda anahtarsız salt okunur bağlantı (Claude bağlayıcı dizini); kurumda yazılmaz
     restart: unless-stopped
     read_only: true
     tmpfs:

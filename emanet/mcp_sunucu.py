@@ -37,15 +37,74 @@ _con = None
 KILIT = threading.RLock()
 
 
+# Herkese açık salt okunur bağlantı (Claude bağlayıcı dizini, Aralık 2026): anahtarsız istek yalnız bu sunucuyu görür.
+# Okuma araçları iki sunucuya da kaydedilir; yazan araçlar yalnız anahtarlı sunucuda vardır.
+acik_sunucu = MCPServer(
+    name="Emanet",
+    instructions=(
+        "Emanet + Usta works on synthetic data from a fictional warehouse (Yıldız Ev & Yaşam); data resets nightly. "
+        "This public connection is read-only. Usta routes system support calls (IT, warehouse systems) with a model "
+        "learned from past calls and shows how similar calls were solved; Emanet scores key-person dependency risk "
+        "per topic. If you do not know person or topic numbers, call risk_haritasi or cagrilari_listele first. "
+        "Risk score is 0-100: 60+ red, 35-59 amber, below green. Pass dil='en' for English text where supported. "
+        "Türkçe: veriler sentetiktir ve her gece sıfırlanır; bu bağlantı salt okunurdur."
+    ),
+)
+
+# Her aracın İngilizce başlığı ve türü: True = salt okunur (veri değiştirmez), False = yazar.
+# Yeni araç buraya yazılmadan kaydedilemez (arac() hata verir); salt okunurluk tests/test_mcp_dizin.py ile denenir.
+ARACLAR: dict[str, tuple[str, bool]] = {
+    "cagri_ac": ("Open a support call", False),
+    "cagrilari_listele": ("List support calls", True),
+    "nasil_cozuldu": ("How similar calls were solved", True),
+    "cagri_olculeri": ("Support call metrics", True),
+    "cagri_aktar": ("Reassign a call", False),
+    "cagri_islem": ("Advance a call", False),
+    "cagriyi_kapat": ("Close a call", False),
+    "model_basarimi": ("Routing model accuracy", True),
+    "otomasyon_durumu": ("Automation status", True),
+    "mesaja_cevap_ver": ("Answer a pending Teams message", False),
+    "otomasyon_potansiyeli": ("Automation potential", True),
+    "izin_kontrolu": ("Leave request check", True),
+    "devir_dosyasi": ("Handover file for a leaver", True),
+    "plan_takibi": ("Training plan follow-up", True),
+    "risk_seyri": ("Risk trend", True),
+    "risk_haritasi": ("Key-person risk map", True),
+    "tek_kisiye_kalanlar": ("Topics left to one person", True),
+    "ya_giderse": ("What if this person is away", True),
+    "egitim_plani_oner": ("Suggest a cross-training plan", True),
+    "devir_baslat": ("Start a handover", False),
+    "devir_durumu": ("Handover status", True),
+    "konu_sureleri": ("Topic training times", True),
+    "konu_suresi_ayarla": ("Set a topic's training time", False),
+    "cihaz_gecmisi": ("Device history", True),
+    "egitim_icerigi": ("Training content for a topic", True),
+    "degisimler": ("Team and system changes", True),
+    "ise_alisma": ("New hire progress", True),
+    "gecis_kaydet": ("Record a system migration", False),
+}
+
+
 def arac(f):
-    """Aracı kaydeder; çekirdekten gelen ValueError mesajını olduğu gibi Claude'a iletir."""
+    """Aracı kaydeder; çekirdekten gelen ValueError mesajını olduğu gibi Claude'a iletir.
+    Başlık ve readOnlyHint/destructiveHint ARACLAR'dan gelir; salt okunur araç açık sunucuya da kaydedilir."""
+    from mcp.types import ToolAnnotations
+    if f.__name__ not in ARACLAR:
+        raise KeyError(f.__name__)   # ARACLAR içine başlık ve salt okunurluk yazılmalı
+    baslik, salt_okuma = ARACLAR[f.__name__]
+    isaret = ToolAnnotations(title=baslik, read_only_hint=salt_okuma, destructive_hint=False,
+                             idempotent_hint=salt_okuma, open_world_hint=False)
+
     @functools.wraps(f)
     def sarmal(*a, **k):
         try:
             return f(*a, **k)
         except ValueError as e:
             raise ToolError(str(e)) from e
-    return sunucu.tool()(sarmal)
+    sunucu.tool(title=baslik, annotations=isaret)(sarmal)
+    if salt_okuma:
+        acik_sunucu.tool(title=baslik, annotations=isaret)(sarmal)
+    return sarmal
 
 
 def baglanti():

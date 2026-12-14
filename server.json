@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.ysfdurak/emanet",
+  "title": "Emanet – Key-Person Risk and Support Call Routing",
+  "description": "Key-person dependency risk, what-if-someone-leaves analysis and support call routing (demo data).",
+  "version": "1.2.0",
+  "websiteUrl": "https://emanet.ysfdurak.com/",
+  "repository": {
+    "url": "https://github.com/ysfdurak/emanet",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://emanet.ysfdurak.com/mcp"
+    }
+  ]
+}

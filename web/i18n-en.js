@@ -682,6 +682,7 @@ window.I18N_EN = {
  "Gerçekte": "In reality",
  "Gevşek kablo veya güç kaynağı": "Loose cable or power supply",
  "Geçerli bir MCP erişim anahtarı gerekli.": "A valid MCP access key is required.",
+ "Bulunamadı.": "Not found.",
  "Geçerli bir seçenek seçin{0}": "Choose a valid option{0}",
  "Geçersiz alan": "Invalid area",
  "Geçici proje": "Temporary project",

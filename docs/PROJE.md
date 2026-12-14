@@ -921,5 +921,6 @@ satırının nasıl değiştiğine bak. Değeri geri al.
 | 26 Kasım 2026 | Altıncı tur: kişi hız farkı (VERI_SURUMU 9), belirtiye göre kendin dene, ayrılık tek akış, kütüphane ekip süzgeci, açılışta model ısıtma; ilk PR akışı; 153 test |
 | 2 Aralık 2026 | Gerçek veriyle kıyas (UCI 498 ServiceNow): ServiceNow/Jira dökümü olduğu gibi okunur, en yoğun pencere, seyrek konu "Az veri", eşitlikte hacim, vardiya uyarısı yalnız çalışılan vardiyada; tek sütun kuralı `sutunlar.py`; 6 MB döküm; bağımsız hesapla 286 konu aynı (docs/KIYAS.md) |
 | 2 Aralık 2026 | 1.1.0 · Kuruma hazır paket: yedek aracı, sürüm geçişi testi, /healthz sürüm; yük testi (100/200/500) ve ziyaretçi bağlantısı hatası (§8c) |
+| 14 Aralık 2026 | 1.2.0 · Canlı. Claude bağlayıcı dizini için herkese açık salt okunur MCP (`EMANET_MCP_HERKESE`, anahtarsız 20 okuma aracı; yazan 8 araç anahtar ister), her araçta İngilizce başlık ve `readOnlyHint`, `server.json` ve MCP Registry iş akışı (`docs/BAGLAYICI_DIZINI.md`) |
 | 4 Aralık 2026 | Kullanıcı gibi deneyen ajanın bulguları: ekran geçiş yarışı (`gezinti` + `Eskidi`), bağlantı hatası Türkçe (bkz. 8c) |
 | 9 Aralık 2026 | İngilizce sürüm anahtar tabanlı çeviriye geçti (`__()` + katalog, sunucuda `i18n.py`, saklı metin `__d()`); kimlik dizesi, seçenek değeri ve SQL metni tuzakları düzeltildi; İngilizce testine yazma akışı (bkz. 8d) |

@@ -164,7 +164,13 @@ Sunucu çalışırken MCP adresi `/mcp` olur (Streamable HTTP) ve anahtar ister:
 bağlayıcı adresi `https://<alan>/mcp`, anahtar istek başlığında `Authorization: Bearer <anahtar>` (önerilen; `…/mcp/<anahtar>` da çalışır ama anahtar adreste görünür). Anahtarlar
 `.env` içinde `EMANET_MCP=1` ve `EMANET_MCP_ANAHTARLARI` (virgülle, her biri en az 24 karakter; `openssl rand -hex 32`).
 MCP varsayılan **kapalı**: kurum kurulumunda yapay zekâ bağlantısı yalnız kurum açarsa çalışır (portföy demosunda `deploy/docker-compose.ortak.yml` açar).
-MCP ortak demo verisiyle çalışır, ziyaretçi kopyalarını görmez. 28 araç:
+MCP ortak demo verisiyle çalışır, ziyaretçi kopyalarını görmez. 28 araç; her birinde İngilizce başlık ve
+salt okunurluk işareti (`readOnlyHint`) vardır, 20'si veri değiştirmez (`tests/test_mcp_dizin.py` gerçekten yazmadıklarını dener).
+
+**Herkese açık salt okunur bağlantı:** `EMANET_MCP_HERKESE=1` ile anahtarsız `/mcp` isteği yalnız bu 20 okuma aracını
+görür; yazan 8 araç (çağrı açma, kapatma, aktarma, devir başlatma, süre ayarlama, geçiş kaydı, mesaja cevap, çağrı ilerletme)
+anahtar ister. Yanlış anahtar kısıtlı bağlantıya düşmez, 401 alır. Portföy demosu açar (Claude bağlayıcı dizini:
+[docs/BAGLAYICI_DIZINI.md](docs/BAGLAYICI_DIZINI.md)); kurum kurulumunda kapalıdır.
 
 | Araç | Ne yapar |
 | --- | --- |
