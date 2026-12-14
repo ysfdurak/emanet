@@ -1442,6 +1442,13 @@ def ceviri_betigi():
     return FileResponse(WEB / "i18n.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
 
 
+# Resmî demo dışında (kurum kurulumu) ortak ölçüm yerine ağ isteği göndermeyen geri bildirim düğmesi
+# (kaynak: ysfdurak.com/sablonlar/geri-bildirim; ayarı index.html'deki <meta name="geri-bildirim">)
+@api.get("/geri-bildirim.js")
+def geri_bildirim_betigi():
+    return FileResponse(WEB / "geri-bildirim.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
+
+
 @api.get("/i18n-en.js")
 def ceviri_sozlugu():
     return FileResponse(WEB / "i18n-en.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
