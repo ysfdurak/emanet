@@ -461,6 +461,7 @@ kapatır; hiçbir şey diske yazılmaz. Analiz, dökümün son gününe göre ya
 Sorular:
 15. "Çağrıyı aç" düğmesine basınca arkada hangi adımlar sırayla olur?
 15b. İki ziyaretçi neden birbirinin çağrısını görmez, ama ikisi de aynı modeli kullanabilir?
+15c. Kullanıcı yanıt gelmeden başka ekrana geçerse eski yanıt neden yeni ekranı ezmez?
 
 ## 8. MCP (mcp_sunucu.py)
 
@@ -486,13 +487,21 @@ Sorular:
 - **Konteyner:** salt okunur kök, yazma yalnız `/veri` birimine ve 64 MB `/tmp`'ye; `cap_drop: ALL`,
   `no-new-privileges`, 768 MB bellek, 128 süreç, kayıt sınırı. Port açılmaz; Caddy ortak `web`
   ağından `emanet:8000`'e iletir.
-- **Başlatma:** `python -m emanet` (uvicorn, tek işçi, vekil başlıklarını yorumlamaz).
+- **Başlatma:** `python -m emanet` (uvicorn, vekil başlıklarını yorumlamaz). İşçi sayısı `EMANET_ISCI`
+  (varsayılan 1, en çok 8; `__main__.py` → `isci_sayisi`). MCP açıksa (`EMANET_MCP=1`) her zaman tek işçi:
+  MCP oturumları süreç belleğinde tutulur, ikinci işçiye düşen istek oturumu bulamaz.
 - **Veri:** `/veri/emanet.db` her gün ilk istekte yeniden üretilir, ziyaretçi kopyaları
   `/veri/ziyaretci/` altında 24 saat yaşar. Yedek yok (demo). Kendi verinle kurulumda yedeğe eklenir.
+- **Gece sıfırlaması kaydı:** veri yeniden üretilince `gunluk_kontrol()` kap çıktısına tek satır yazar
+  ("Gece sıfırlaması: demo verisi yeniden üretildi (önceki … → …, veri sürümü N, ~912 çağrı, K ziyaretçi kopyası
+  silindi)"). Zamanlayıcı yoktur; satırın saati gece yarısından sonraki ilk isteğin saatidir. Kanıt: `docker logs emanet 2>&1 | grep "Gece sıfırlaması"`.
 
 Sorular:
 17. Bu proje neden GitHub Pages ya da Cloudflare Workers'ta değil de VPS'te?
 18. Sunucu yeniden başlarsa veri kaybolur mu, önemli mi?
+18b. 200'den fazla eşzamanlı kullanıcı beklenen kurumda işçi sayısını nasıl artırırsın, MCP açıksa neden artmaz?
+18c. Gece sıfırlamasının her gün çalıştığını neyle gösterirsin?
+18d. Pilot ölçüt 1 (14 gün kararlılık) "sağlandı" sayıldı; hangi kanıt eksikti ve ders neydi?
 
 ## Mülakatta gelebilecek üç soru
 
@@ -624,3 +633,13 @@ belirleyici sözcükleri yazıyor; emin olmadığında soruyor. Risk puanı ise 
 56. `usta.olculer` modelin test başarısını ilk çağrıda hesaplıyor (eğitim + değerlendirme). Artık `yasam`
     (FastAPI lifespan) açılışta bir kez çağırır; ziyaretçi kopyaları aynı önbellekten yararlanır. Isıtma hata
     verirse kayda yazılır, uygulama yine açılır; ilk istek eskisi gibi kendisi hesaplar.
+15c. Ekran değişince bekleyen `api()` çağrısı `Eskidi` fırlatır ve sayfa yazılmaz. Önceden "Ya giderse" içindeki boş
+    `catch` bunu yutup eski sonucu yeni ekrana (eğitim planı) yazıyordu; artık `Eskidi` geri fırlatılır, hata iletisi
+    gösteren `catch`'ler de onu sessizce geçer. Koruma: `tests/test_ekran_yarisi.py` yanıtı 1,5 sn geciktirip dener.
+18b. `.env`'de `EMANET_ISCI=2` ve compose'da `mem_limit: 1g` (model önbelleği süreç başınadır). MCP açıksa uygulama
+    tek işçiyle başlar: MCP oturumları süreç içinde tutulur, başka işçiye düşen istek oturumu bulamazdı.
+18c. Veri yeniden üretilince kap çıktısına "Gece sıfırlaması: …" satırı düşer; `docker logs emanet | grep "Gece sıfırlaması"`
+    her gün bir satır göstermeli. Önceden sıfırlama sessizdi, pilot ölçütünü kanıtlayan kayıt yoktu.
+18d. Kap 9 Aralık'ta planlı durdurmayla yeniden kuruldu; `RestartCount 0` yalnız sonrasını gösteriyordu, önceki dönem
+    için kayıt yoktu. Ders: kararlılık tek bir anlık `docker inspect` ile kanıtlanmaz; her gece başlangıç zamanı,
+    yeniden başlama sayısı ve bellek bir dosyaya yazılmalı, planlı durdurma da kayda girmeli.
