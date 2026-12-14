@@ -1807,6 +1807,37 @@
       ]
     },
     {
+      "id": "em-15c",
+      "unite": "u12",
+      "tur": "yaz",
+      "soru": "Kullanıcı yanıt gelmeden başka ekrana geçerse eski yanıt neden yeni ekranı ezmez?",
+      "cevap": "Ekran değişince bekleyen `api()` çağrısı `Eskidi` fırlatır ve sayfa yazılmaz. Önceden \"Ya giderse\" içindeki boş `catch` bunu yutup eski sonucu yeni ekrana (eğitim planı) yazıyordu; artık `Eskidi` geri fırlatılır, hata iletisi gösteren `catch`'ler de onu sessizce geçer. Koruma: `tests/test_ekran_yarisi.py` yanıtı 1,5 sn geciktirip dener.",
+      "anahtar": [
+        "Eskidi",
+        "boş catch|yutuyordu|geri fırlatılır",
+        "geciktirip|1,5 sn"
+      ],
+      "ipuclari": [
+        "web/app.js",
+        "HAKIMIYET.md › 7. Arayüz ve API (api.py, web/index.html, web/app.js, web/stil.css)",
+        "Ekran değişince bekleyen…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Kullanıcı yanıt gelmeden başka ekrana geçerse eski yanıt neden yeni ekranı ezmez?"
+        },
+        {
+          "dosya": "web/app.js",
+          "alinti": "class Eskidi extends Error {}"
+        },
+        {
+          "dosya": "tests/test_ekran_yarisi.py",
+          "alinti": "def test_ya_giderse_risk_beklerken_plana_gecince_plan_ezilmez"
+        }
+      ]
+    },
+    {
       "id": "em-16",
       "unite": "u12",
       "tur": "yaz",
@@ -1908,6 +1939,91 @@
         {
           "dosya": "Dockerfile",
           "alinti": "HEALTHCHECK"
+        }
+      ]
+    },
+    {
+      "id": "em-18b",
+      "unite": "u12",
+      "tur": "yaz",
+      "soru": "200'den fazla eşzamanlı kullanıcı beklenen kurumda işçi sayısını nasıl artırırsın, MCP açıksa neden artmaz?",
+      "cevap": "`.env`'de `EMANET_ISCI=2` ve compose'da `mem_limit: 1g` (model önbelleği süreç başınadır). MCP açıksa uygulama tek işçiyle başlar: MCP oturumları süreç içinde tutulur, başka işçiye düşen istek oturumu bulamazdı.",
+      "anahtar": [
+        "EMANET_ISCI",
+        "mem_limit|1g|bellek",
+        "MCP oturum|süreç içinde|tek işçi"
+      ],
+      "ipuclari": [
+        "emanet/__main__.py",
+        "HAKIMIYET.md › 9. Yayın (Dockerfile, deploy/docker-compose.ortak.yml, ysfdurak.com/sunucu/kurulum-emanet.sh)",
+        ".env'de EMANET_ISCI=2…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "200'den fazla eşzamanlı kullanıcı beklenen kurumda işçi sayısını nasıl artırırsın, MCP açıksa neden artmaz?"
+        },
+        {
+          "dosya": "emanet/__main__.py",
+          "alinti": "def isci_sayisi(ortam=os.environ) -> int:"
+        },
+        {
+          "dosya": "deploy/KURULUM.md",
+          "alinti": "EMANET_ISCI=2"
+        }
+      ]
+    },
+    {
+      "id": "em-18c",
+      "unite": "u12",
+      "tur": "yaz",
+      "soru": "Gece sıfırlamasının her gün çalıştığını neyle gösterirsin?",
+      "cevap": "Veri yeniden üretilince kap çıktısına \"Gece sıfırlaması: …\" satırı düşer; `docker logs emanet | grep \"Gece sıfırlaması\"` her gün bir satır göstermeli. Önceden sıfırlama sessizdi, pilot ölçütünü kanıtlayan kayıt yoktu.",
+      "anahtar": [
+        "Gece sıfırlaması",
+        "docker logs",
+        "sessiz|kayıt yoktu"
+      ],
+      "ipuclari": [
+        "gunluk_kontrol()",
+        "HAKIMIYET.md › 9. Yayın (Dockerfile, deploy/docker-compose.ortak.yml, ysfdurak.com/sunucu/kurulum-emanet.sh)",
+        "Veri yeniden üretilince kap çıktısına…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Gece sıfırlamasının her gün çalıştığını neyle gösterirsin?"
+        },
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "docker logs emanet 2>&1 | grep \"Gece sıfırlaması\""
+        }
+      ]
+    },
+    {
+      "id": "em-18d",
+      "unite": "u12",
+      "tur": "yaz",
+      "soru": "Pilot ölçüt 1 (14 gün kararlılık) \"sağlandı\" sayıldı; hangi kanıt eksikti ve ders neydi?",
+      "cevap": "Kap 9 Aralık'ta planlı durdurmayla yeniden kuruldu; `RestartCount 0` yalnız sonrasını gösteriyordu, önceki dönem için kayıt yoktu. Ders: kararlılık tek bir anlık `docker inspect` ile kanıtlanmaz; her gece başlangıç zamanı, yeniden başlama sayısı ve bellek bir dosyaya yazılmalı, planlı durdurma da kayda girmeli.",
+      "anahtar": [
+        "RestartCount|yeniden kuruldu",
+        "anlık|docker inspect",
+        "her gece|dosyaya yazılmalı"
+      ],
+      "ipuclari": [
+        "docs/PROJE.md",
+        "HAKIMIYET.md › 9. Yayın (Dockerfile, deploy/docker-compose.ortak.yml, ysfdurak.com/sunucu/kurulum-emanet.sh)",
+        "Kap 9 Aralık'ta planlı durdurmayla…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "docs/HAKIMIYET.md",
+          "alinti": "Pilot ölçüt 1 (14 gün kararlılık) \"sağlandı\" sayıldı; hangi kanıt eksikti ve ders neydi?"
+        },
+        {
+          "dosya": "docs/PROJE.md",
+          "alinti": "Kararlılık ölçütü tek bir anlık `docker inspect` ile kanıtlanmaz"
         }
       ]
     }
