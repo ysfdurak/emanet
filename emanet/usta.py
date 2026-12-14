@@ -6,7 +6,7 @@ Kararlar ogrenme.py'deki modellerden gelir; burası onları iş kurallarıyla bi
   - Her önerinin yanında nedeni döner.
 """
 from __future__ import annotations
-from .i18n import __
+from .i18n import __, veri
 
 import json
 import sqlite3
@@ -94,7 +94,73 @@ def kategori_oner(con: sqlite3.Connection, metin: str, n: int = 3, alan: str | N
         neden = __('Seçtiğin “{0}” alanında tek konu var: {1}.', [K.ALANLAR.get(alan, (alan,))[0], kat[ilk[0]]['ad']])
     return dict(oneriler=oneriler, guven=round(ilk[1], 3), soru_gerekli=soru or bool(teknik),
                 soru=(__('Sorun aşağıdakilerden hangisine daha yakın?') if soru else None),
-                neden=neden, belirleyici=sozcukler, kapsam_disi=teknik)
+                neden=neden, belirleyici=sozcukler, kapsam_disi=teknik,
+                isabet=konu_isabet_egilimi(con, ilk[0]) if not yeni else None)
+
+
+# ---------------------------------------------------------------- güven ayarı (Ö-025)
+ISABET_PENCERE = 30          # son kaç öneriye bakılır
+ISABET_EN_AZ = 10            # bundan az öneride oran gösterilmez (iki doğru bir yanlışla %67 yanıltır)
+ISABET_DEGISIM = 0.10        # iki pencere arasında bu kadar fark "değişti" sayılır
+
+
+def _anlamli(a: dict, b: dict) -> bool:
+    """İki oran farkı rastlantıdan büyük mü (iki oran z testi, %95). 30 öneride 3-4 puanlık oynama olağandır;
+    her oynamaya "düştü" demek kullanıcıyı gereksiz kuşkuya, her düzelmeye "düzeldi" demek gereksiz güvene iter."""
+    p = (a["dogru"] + b["dogru"]) / (a["n"] + b["n"])
+    se = (p * (1 - p) * (1 / a["n"] + 1 / b["n"])) ** 0.5
+    return se > 0 and abs(a["dogru"] / a["n"] - b["dogru"] / b["n"]) / se >= 1.96
+
+
+def konu_isabet_egilimi(con: sqlite3.Connection, kategori_id: int, n: int = ISABET_PENCERE) -> dict:
+    """Usta bu konuyu önerdiğinde ne sıklıkla doğru çıktı: son n kapanmış öneri ve ondan önceki n.
+
+    Ku ve ark. 2026 (bilişsel yetenek ve güven ayarı): kullanıcı modelin genel başarısını değil, şu an önüne
+    gelen öneri türündeki geçmişini görünce ne zaman güvenip ne zaman kontrol edeceğini daha iyi ayarlıyor.
+    Ölçü kesinliktir (öneri doğru muydu); konu çağrı kapanınca kesinleştiği için yalnız kapalı çağrılar sayılır.
+    İsabet belirgin değiştiyse veriden çıkan tek satırlık neden yazılır (geçiş, yeni konu ya da en çok karışan konu)."""
+    satir = [dict(r) for r in con.execute(
+        "SELECT c.kategori_id, c.acilis, k.ad FROM cagri c JOIN kategori k ON k.id=c.kategori_id "
+        "WHERE c.onerilen_kategori_id=? AND c.kaynak='usta' AND c.durum='kapali' "
+        "ORDER BY c.acilis DESC, c.id DESC LIMIT ?", (kategori_id, 2 * n))]
+    son, onceki = satir[:n], satir[n:]
+
+    def olc(liste):
+        dogru = sum(1 for r in liste if r["kategori_id"] == kategori_id)
+        return dict(n=len(liste), dogru=dogru, oran=round(dogru / len(liste), 3) if len(liste) >= ISABET_EN_AZ else None)
+
+    def karisan(liste):
+        c = Counter(r["ad"] for r in liste if r["kategori_id"] != kategori_id)
+        return c.most_common(1)[0] if c else (None, 0)
+
+    a, b = olc(son), olc(onceki)
+    yon, neden = None, None
+    if a["oran"] is not None and b["oran"] is not None and abs(a["oran"] - b["oran"]) >= ISABET_DEGISIM \
+            and _anlamli(a, b):
+        yon = "dustu" if a["oran"] < b["oran"] else "duzeldi"
+        bas, bit = son[-1]["acilis"][:10], son[0]["acilis"][:10]
+        gecis = con.execute(
+            "SELECT g.tarih, y.ad FROM gecis g JOIN kategori y ON y.id=g.yeni_kategori_id "
+            "WHERE (g.eski_kategori_id=? OR g.yeni_kategori_id=?) AND g.tarih BETWEEN ? AND ? ORDER BY g.tarih DESC LIMIT 1",
+            (kategori_id, kategori_id, bas, bit)).fetchone()
+        yeni_konu = con.execute(
+            "SELECT ad, substr(acilis,1,10) FROM kategori WHERE id!=? AND acilis IS NOT NULL AND substr(acilis,1,10) BETWEEN ? AND ? "
+            "AND birim_id=(SELECT birim_id FROM kategori WHERE id=?) ORDER BY acilis DESC LIMIT 1",
+            (kategori_id, bas, bit, kategori_id)).fetchone()
+        if yon == "dustu":
+            ad, adet = karisan(son)
+            if gecis:
+                neden = __('{0} tarihindeki {1} geçişinden sonra çağrıların dili değişti; model yeni çağrılarla öğreniyor.', [gecis[0], veri(gecis[1])])
+            elif yeni_konu:
+                neden = __('{0} konusu {1} tarihinde açıldı; ikisine benzeyen çağrılar karışıyor.', [veri(yeni_konu[0]), yeni_konu[1]])
+            elif ad:
+                neden = __('Son yanlış önerilerin {0} tanesi aslında {1} konusuydu.', [adet, veri(ad)])
+        else:
+            ad, adet = karisan(onceki)
+            if ad:
+                neden = __('Önceki dönemde {0} çağrı {1} ile karışmıştı; düzeltilen konular eğitime girdi, son dönemde {2}.',
+                           [adet, veri(ad), sum(1 for r in son if r["ad"] == ad)])
+    return dict(son=a, onceki=b, yon=yon, neden=neden, pencere=n)
 
 
 # ---------------------------------------------------------------- yönlendirme

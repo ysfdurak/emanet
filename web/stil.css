@@ -208,3 +208,5 @@ details.devam>summary{cursor:pointer;padding:.5rem 0;font-weight:600;color:var(-
 /* Dil düğmesi (ceviri.js) */
 .dil-dugmesi { font: inherit; font-size: 0.8rem; min-height: 32px; padding: 0 12px; border: 1px solid currentColor; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
 .dil-dugmesi:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+.gorusme-soru{margin-bottom:14px}.gorusme-ek{gap:10px;margin-top:6px}.gorusme-ek>div{flex:1 1 200px}.gorusme-ek input{width:100%}

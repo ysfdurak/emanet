@@ -304,6 +304,42 @@ açıldığında kullanıcı fark etmiyordu. Metin yazılınca örnek cümleler 
 ve sorular hâlâ görünmüyorsa tahminin altında "6 kısa soru açıldı ↓" düğmesi çıkıyor. Kuyrukta çağrının yeri
 görünüyor. Yetki ve kurulum talebinde "Nerede?" sorulmuyor.
 
+### Görüşmede bilgi türü, koşul ve doğrulayan; kapanış kontrolü (14 Aralık 2026, Ö-007)
+
+Kaynak: Teichmann ve ark. 2026, "AI tabanlı bilgi sistemleri neyi yakalamalı?". Makalenin ana bulgusu: yöntem,
+koşula bağlı püf noktası ve ilişki bilgisi ("kimi aradığın") aynı kutuya yazılınca devralan hangisinin ne zaman
+geçerli olduğunu ayıramıyor; bilginin kimden geldiği ve kimin doğruladığı da kayboluyor.
+
+- Görüşmenin her sorusu bir **bilgi türüne** bağlı: Yöntem, Koşula bağlı püf noktası, İlişki (kim, ne için), Dönemsel iş,
+  Bekleyen değişiklik. Türler `devir.GORUSME_TURLERI`'nde.
+- Her cevabın yanına **"Hangi koşulda geçerli?"** ve **"Kim doğruladı?"** yazılır. Doğrulanmamış cevap tutanakta
+  "yalnız ayrılanın beyanı" olarak görünür; devralan ona buna göre güvenir.
+- Saklama: `devir.gorusme` JSON'unda her cevap `{cevap, kosul, dogrulayan}`. Eski kayıtlar düz metindi; `_cevap()`
+  ikisini de okur, göç gerekmez.
+- **Kapanış kontrolü:** "Devri tamamla" ilk tıklamada, devralanın henüz 3 çağrıyı kapatmadığı konuları sayısıyla
+  gösterir ("ERP entegrasyon hatası 0/3"). Kapatma **engellenmez**: kişi çıkış günü gider, sistem bunu durduramaz.
+  Eksik konular tutanağın "Kapanış kontrolü" bölümüne yazılır; yönetici ilk haftalarda o konuları izler.
+  Neden engel değil: alan uzmanı gözüyle, ayrılık bir karar değil bir olgu; engelleyen ekran kullanıcıyı sistemi
+  atlatmaya iter (kişiyi elle pasifleştirir, kayıt hiç tutulmaz).
+
+### Öneri kartında isabet eğilimi (14 Aralık 2026, Ö-025)
+
+Kaynak: Ku ve ark. 2026, bilişsel yetenek ve güven ayarı. Kullanıcı modelin genel başarısını değil, önündeki öneri
+türündeki geçmişini görünce ne zaman güvenip ne zaman kontrol edeceğini daha iyi ayarlıyor.
+
+- Çağrı formundaki öneri kartı: "Usta bu konuyu önerdiği son 30 çağrının 28 tanesinde haklı çıktı (%93; önceki 30: %90)."
+  Ölçü **kesinlik**: Usta bu konuyu önerdiğinde final konu da bu muydu (`cagri.onerilen_kategori_id` ile `kategori_id`,
+  yalnız kapalı çağrılar; açık çağrının konusu henüz kesin değil). Hesap `usta.konu_isabet_egilimi`.
+- 10'dan az öneride oran gösterilmez ("henüz yeterli öneri geçmişi yok"): 3 öneriden 2 doğru "%67" diye yanıltır.
+- İki pencere arasındaki fark ancak **anlamlıysa** (en az 10 puan ve iki oran z testi, %95) "↓/↑" ve tek satırlık neden
+  yazılır. Neden veriden çıkar: pencerede bu konuya ait sistem geçişi, aynı birimde yeni açılan konu, ya da yanlış
+  önerilerin en çok gittiği konu. 30 öneride 3-4 puanlık oynama olağandır; her oynamaya "düştü" demek gereksiz kuşku,
+  her düzelmeye "düzeldi" demek gereksiz güven üretir.
+- **Örnek veri düzeltmesi:** Üreteç her çağrının ilk önerisini doğru yazıyordu (yorumda "%88 doğru" dese de); bütün
+  konular %100 görünürdü. Artık yeniden atanan çağrıda ilk öneri aynı birimden komşu bir konu (ayrı tohum, ana
+  rastgele akış ve diğer testler değişmedi). Sorgu için `ix_cagri_oneri` dizini açılışta eklenir.
+- Test: `tests/test_isabet.py` (5), `tests/test_devir.py` (2 yeni).
+
 ### İki aşamalı çağrı formu
 
 Eleştiri: "Çağrı açma kısmı fazla basit." Eski form tek metin + kişinin seçtiği aciliyetti. Sorunları:
@@ -924,3 +960,4 @@ satırının nasıl değiştiğine bak. Değeri geri al.
 | 14 Aralık 2026 | 1.2.0 · Canlı. Claude bağlayıcı dizini için herkese açık salt okunur MCP (`EMANET_MCP_HERKESE`, anahtarsız 20 okuma aracı; yazan 8 araç anahtar ister), her araçta İngilizce başlık ve `readOnlyHint`, `server.json` ve MCP Registry iş akışı (`docs/BAGLAYICI_DIZINI.md`) |
 | 4 Aralık 2026 | Kullanıcı gibi deneyen ajanın bulguları: ekran geçiş yarışı (`gezinti` + `Eskidi`), bağlantı hatası Türkçe (bkz. 8c) |
 | 9 Aralık 2026 | İngilizce sürüm anahtar tabanlı çeviriye geçti (`__()` + katalog, sunucuda `i18n.py`, saklı metin `__d()`); kimlik dizesi, seçenek değeri ve SQL metni tuzakları düzeltildi; İngilizce testine yazma akışı (bkz. 8d) |
+| 14 Aralık 2026 | Makale önerileri: görüşmede bilgi türü, koşul ve doğrulayan; devir kapanış kontrolü (Ö-007); öneri kartında konunun isabet eğilimi ve anlamlı değişimin nedeni (Ö-025); örnek veride ilk öneri artık %88 doğru; 211 test |

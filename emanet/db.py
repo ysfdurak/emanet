@@ -256,7 +256,7 @@ CREATE TABLE IF NOT EXISTS devir (
     baslangic    TEXT NOT NULL,                          -- devrin başladığı an; ilerleme bundan sonraki çağrılarla ölçülür
     durum        TEXT NOT NULL DEFAULT 'acik',           -- acik | tamam | iptal
     haftalik_sinir REAL NOT NULL DEFAULT 4,              -- devir oturumları için kişi başı haftalık saat
-    gorusme      TEXT NOT NULL DEFAULT '{}'              -- bilgi aktarım görüşmesi: {soru_no: cevap}
+    gorusme      TEXT NOT NULL DEFAULT '{}'              -- bilgi aktarım görüşmesi: {soru_no: {cevap, kosul, dogrulayan}} (eski kayıtta düz metin)
 );
 CREATE TABLE IF NOT EXISTS devir_konu (
     devir_id     INTEGER NOT NULL REFERENCES devir(id),
@@ -326,6 +326,7 @@ def _gocler(con: sqlite3.Connection) -> None:
             if ad not in var:
                 con.execute(f"ALTER TABLE {tablo} ADD COLUMN {ad} {tip}")
     con.execute("CREATE INDEX IF NOT EXISTS ix_cagri_cihaz ON cagri(cihaz, acilis)")
+    con.execute("CREATE INDEX IF NOT EXISTS ix_cagri_oneri ON cagri(onerilen_kategori_id, acilis)")   # öneri isabeti
     # Durumu verilmeden eklenen çağrı (döküm, eski kod yolları) durumunu kaba duruma göre alır
     con.execute("UPDATE cagri SET asama = CASE WHEN durum='kapali' THEN 'kapali' WHEN atanan_kisi_id IS NULL THEN 'acik' "
                 "ELSE 'atandi' END WHERE asama IS NULL")

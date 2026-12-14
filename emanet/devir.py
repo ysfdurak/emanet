@@ -17,7 +17,7 @@ Görüşme soruları sistemin tek başına çıkaramayacağı bilgiyi (dış ile
 dönemsel işler) yakalar. Çıktı, ayrılan, devralanlar ve yöneticinin onaylayacağı devir tutanağıdır.
 """
 from __future__ import annotations
-from .i18n import __
+from .i18n import __, veri
 
 import json
 import math
@@ -35,6 +35,13 @@ GORUSME_SORULARI = [
     "Dönemsel yaptığın, kimsenin fark etmediği işler var mı (haftalık kontrol, ay sonu, sezon öncesi)?",
     "Yarım kalan ya da yakında beklenen bir iş, değişiklik var mı?",
 ]
+# Bilgi türü (Teichmann ve ark. 2026, "AI tabanlı bilgi sistemleri neyi yakalamalı?"): aynı cevap kutusu yöntem,
+# koşula bağlı püf noktası ve ilişki bilgisini karıştırırsa devralan hangisinin ne zaman geçerli olduğunu bilemez.
+# Her soru bir türe aittir; cevabın yanına "hangi koşulda geçerli" ve "kim doğruladı" yazılır. Doğrulanmamış bilgi
+# tutanakta öyle görünür: devralan ona ustanın sözü kadar güvenebilir.
+GORUSME_TURLERI = ["Yöntem", "Koşula bağlı püf noktası", "İlişki: kim, ne için", "Dönemsel iş", "Bekleyen değişiklik"]
+GORUSME_EK_SINIR = 300
+
 ELLE_MADDELER = {
     "hesap": "Hesaplar ve yetkiler çıkış günü kapatılsın (İK kaydıyla işten çıkış paketi)",
     "ekipman": "Cihazlar, anahtarlar ve kartlar teslim alınsın",
@@ -42,6 +49,13 @@ ELLE_MADDELER = {
 
 
 AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
+
+
+def _cevap(deger) -> dict:
+    """Görüşme cevabı: eski kayıtta düz metin, yenide {cevap, kosul, dogrulayan}."""
+    if isinstance(deger, dict):
+        return dict(cevap=deger.get("cevap", ""), kosul=deger.get("kosul", ""), dogrulayan=deger.get("dogrulayan", ""))
+    return dict(cevap=deger or "", kosul="", dogrulayan="")
 
 
 def tarih_tr(iso: str) -> str:
@@ -155,8 +169,9 @@ def durum(con: sqlite3.Connection, devir_id: int, simdi: datetime | None = None)
                       yapildi=False, otomatik=True) for k in konular if not k["kart_var"] and k["ayrilan_pay"] >= 0.4]
     maddeler += [dict(kod=f"kart:{k['kategori_id']}", metin=__('{0}: kart yazıldı', [k['ad']]), yapildi=True, otomatik=True)
                  for k in konular if k["kart_var"] and k["kategori_id"] in yazilan]
-    maddeler.append(dict(kod="gorusme", metin=__('Bilgi aktarım görüşmesi ({0}/{1} soru)', [sum(1 for c in gorusme.values() if c.strip()), len(GORUSME_SORULARI)]),
-                         yapildi=all((gorusme.get(str(i)) or "").strip() for i in range(len(GORUSME_SORULARI))), otomatik=True))
+    cevaplar = [_cevap(gorusme.get(str(i))) for i in range(len(GORUSME_SORULARI))]
+    maddeler.append(dict(kod="gorusme", metin=__('Bilgi aktarım görüşmesi ({0}/{1} soru)', [sum(1 for c in cevaplar if c["cevap"].strip()), len(GORUSME_SORULARI)]),
+                         yapildi=all(c["cevap"].strip() for c in cevaplar), otomatik=True))
     maddeler += [dict(kod=k, metin=m, yapildi=elle.get(k, False), otomatik=False) for k, m in ELLE_MADDELER.items()]
 
     # Takvim: kalan devir oturumları (kart + kalan öğretme), çıkış tarihine yetişiyor mu?
@@ -251,6 +266,12 @@ def durum(con: sqlite3.Connection, devir_id: int, simdi: datetime | None = None)
         uyarilar.append(dict(seviye="sari", metin=__('Devralan farklı vardiyada: {0}. Yanında öğrenme için usta ile devralanın vardiyalarını birkaç gün çakıştırın.', [", ".join(farkli_vardiya)])))
     if not [k for k in konular if k["devralan_id"]]:
         uyarilar.append(dict(seviye="kirmizi", metin=__('Hiçbir konuya devralan seçilmedi.')))
+    # Kapanış kontrolü (Ö-007): devir "tamam" sayılmadan önce her konuda devralanın tek başına kapattığı çağrı sayısı
+    # görünür. Ayrılık beklemez (kişi çıkış günü gider), o yüzden kapatma engellenmez; eksik konu tutanağa yazılır.
+    eksik = [dict(ad=k["ad"], devralan=k["devralan"], tek_basina=k["devirden_sonra"], gerekli=BILEN_ESIK)
+             for k in konular if k["asama"] < 3]
+    kapanis = dict(hazir=not eksik, eksik=eksik,
+                   dogrulanmamis=sum(1 for c in cevaplar if c["cevap"].strip() and not c["dogrulayan"].strip()))
     tamam_konu = sum(1 for k in konular if k["asama"] >= 3)
     ilerleme = round((sum(k["asama"] for k in konular) / (3 * len(konular)) if konular else 1) * 0.7
                      + (sum(m["yapildi"] for m in maddeler) / len(maddeler)) * 0.3, 2)
@@ -259,7 +280,8 @@ def durum(con: sqlite3.Connection, devir_id: int, simdi: datetime | None = None)
     return dict(id=devir_id, durum=d["durum"], kisi=dict(id=d["kisi_id"], ad=d["ad"], birim=d["birim"], vardiya=d["vardiya"]),
                 cikis_tarihi=d["cikis_tarihi"], baslangic=d["baslangic"][:10], gun_kaldi=gun_kaldi,
                 haftalik_sinir=d["haftalik_sinir"], konular=konular, maddeler=maddeler, adaylar=adaylar,
-                gorusme=[dict(no=i, soru=q, cevap=gorusme.get(str(i), "")) for i, q in enumerate(GORUSME_SORULARI)],
+                gorusme=[dict(no=i, soru=veri(q), tur=veri(GORUSME_TURLERI[i]), **cevaplar[i]) for i, q in enumerate(GORUSME_SORULARI)],
+                kapanis=kapanis,
                 takvim=t, uyarilar=uyarilar, ilerleme=ilerleme, onerilen_sinir=onerilen_sinir,
                 devralan_sinir=d["devralan_sinir"], onerilen_devralan_sinir=onerilen_devralan_sinir,
                 ozet=dict(konu=len(konular), tamam=tamam_konu, zaten=sum(1 for k in konular if k["zaten_biliyor"]), madde=len(maddeler), madde_tamam=sum(m["yapildi"] for m in maddeler)))
@@ -318,14 +340,21 @@ def madde_isaretle(con: sqlite3.Connection, devir_id: int, kod: str, yapildi: bo
     con.commit()
 
 
-def gorusme_kaydet(con: sqlite3.Connection, devir_id: int, soru_no: int, cevap: str) -> None:
+def gorusme_kaydet(con: sqlite3.Connection, devir_id: int, soru_no: int, cevap: str, kosul: str | None = None,
+                   dogrulayan: str | None = None) -> None:
+    """Cevabı ve (verildiyse) geçerli olduğu koşulu ve doğrulayanı kaydeder; verilmeyen alan eski değerini korur."""
     _acik_devir(con, devir_id)
     if not 0 <= soru_no < len(GORUSME_SORULARI):
         raise ValueError(__('Soru bulunamadı'))
     if len(cevap) > 2000:
         raise ValueError(__('Cevap en fazla 2000 karakter olabilir'))
+    if any(x is not None and len(x) > GORUSME_EK_SINIR for x in (kosul, dogrulayan)):
+        raise ValueError(__('Koşul ve doğrulayan en fazla {0} karakter olabilir', [GORUSME_EK_SINIR]))
     g = json.loads(con.execute("SELECT gorusme FROM devir WHERE id=?", (devir_id,)).fetchone()[0] or "{}")
-    g[str(soru_no)] = cevap.strip()
+    eski = _cevap(g.get(str(soru_no)))
+    g[str(soru_no)] = dict(cevap=cevap.strip(),
+                           kosul=(kosul if kosul is not None else eski["kosul"]).strip(),
+                           dogrulayan=(dogrulayan if dogrulayan is not None else eski["dogrulayan"]).strip())
     con.execute("UPDATE devir SET gorusme=? WHERE id=?", (json.dumps(g, ensure_ascii=False), devir_id))
     con.commit()
 
@@ -380,7 +409,17 @@ def tutanak(con: sqlite3.Connection, devir_id: int, simdi: datetime | None = Non
     s += ["", "## Kontrol listesi", ""] + [f"- [{'x' if m['yapildi'] else ' '}] {m['metin']}" for m in d["maddeler"]]
     s += ["", __('## Bilgi aktarım görüşmesi'), ""]
     for g in d["gorusme"]:
-        s += [f"**{g['soru']}**", "", (g["cevap"] or "_(cevaplanmadı)_"), ""]
+        s += [f"**{g['soru']}**", "", __('_Bilgi türü: {0}_', [g['tur']]), "", (g["cevap"] or __('_(cevaplanmadı)_')), ""]
+        if g["cevap"]:
+            s += [__('- Geçerli olduğu koşul: {0}', [g['kosul'] or __('belirtilmedi')]),
+                  __('- Doğrulayan: {0}', [g['dogrulayan'] or __('doğrulanmadı (yalnız ayrılanın beyanı)')]), ""]
+    s += ["", __('## Kapanış kontrolü'), ""]
+    if d["kapanis"]["hazir"]:
+        s += [__('Her konuda devralan en az {0} çağrıyı tek başına kapattı ya da işi zaten biliyordu.', [BILEN_ESIK]), ""]
+    else:
+        s += [__('Devralanın tek başına yetişmediği konular (çıkıştan sonra ilk haftalarda yakından izleyin):'), ""]
+        s += [__('- {0}: {1}, devralanın kapattığı çağrı {2}/{3}', [veri(e['ad']), e['devralan'] or __('devralan yok'), e['tek_basina'], e['gerekli']]) for e in d["kapanis"]["eksik"]]
+        s += [""]
     if d["uyarilar"]:
         s += ["## Açık riskler", ""] + [f"- {u['metin']}" for u in d["uyarilar"]] + [""]
     s += ["## Onay", "", __('| Rol | Ad | İmza / tarih |'), "| --- | --- | --- |", __('| Ayrılan | {0} | |', [d['kisi']['ad']])]
