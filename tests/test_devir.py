@@ -174,3 +174,18 @@ def test_kapanis_kontrolu_devralanin_kapattigi_cagrilari_gosterir(con):
     assert e["tek_basina"] < e["gerekli"] and "ad" in e
     md = devir.tutanak(con, d["id"], S)
     assert "## Kapanış kontrolü" in md and f"devralanın kapattığı çağrı {e['tek_basina']}/{e['gerekli']}" in md
+
+
+def test_gorusme_sorulari_ingilizce_ekranda_cevrilir(con):
+    """Görüşme soruları ve bilgi türü İngilizce istekte katalogdan çevrilir (önceden Türkçe kalıyordu)."""
+    from pathlib import Path
+    from emanet.i18n import dil_ayarla, dil_geri_al, katalog_yukle
+    katalog_yukle(Path(__file__).resolve().parent.parent / "web" / "i18n-en.js")
+    d = devir.baslat(con, kid(con, "Murat Özkan"), "2026-12-16", simdi=S)
+    j = dil_ayarla("en")
+    try:
+        g = devir.durum(con, d["id"], S)["gorusme"]
+    finally:
+        dil_geri_al(j)
+    assert g[0]["tur"] == "Method"
+    assert not any(ch in "çğıöşüÇĞİÖŞÜ" for x in g for ch in x["soru"] + x["tur"]), [x["soru"] for x in g]
