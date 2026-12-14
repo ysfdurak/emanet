@@ -1,0 +1,23 @@
+name: MCP Registry kaydı
+# Resmî MCP Registry'ye (registry.modelcontextprotocol.io) server.json'ı yayınlar.
+# Elle çalıştırılır (Actions → MCP Registry kaydı → Run workflow). Sürüm değişince server.json'daki
+# "version" artırılıp yeniden çalıştırılır; aynı sürüm ikinci kez yayınlanamaz.
+# Kimlik: GitHub OIDC (io.github.ysfdurak/* ad alanı bu hesabın deposundan kanıtlanır); gizli anahtar gerekmez.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: mcp-publisher kur (sürüm sabit)
+        run: curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/download/v1.8.5/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+      - name: server.json doğrula
+        run: ./mcp-publisher validate
+      - name: Giriş (GitHub OIDC)
+        run: ./mcp-publisher login github-oidc
+      - name: Yayınla
+        run: ./mcp-publisher publish

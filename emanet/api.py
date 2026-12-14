@@ -56,6 +56,9 @@ GOVDE_SINIRI = 2_200_000                                              # bayt (ge
 DOKUM_GOVDE_SINIRI = 6_600_000                                        # bayt (yalnız döküm analizi: 6 MB CSV, ~60.000 satır)
 MCP_ANAHTARLARI = [a.strip() for a in os.environ.get("EMANET_MCP_ANAHTARLARI", "").split(",") if len(a.strip()) >= 24]
 MCP_ACIK = os.environ.get("EMANET_MCP", "0") == "1"   # varsayılan KAPALI: kurum kurulumu yapay zekâ bağlantısını kendisi açar
+# Herkese açık salt okunur MCP (Claude bağlayıcı dizini için demo sunucusunda açılır; kurumda varsayılan KAPALI).
+# Açıkken anahtarsız /mcp isteği yalnız okuma araçlarını görür; anahtarlı istek bütün araçları görür.
+MCP_HERKESE = MCP_ACIK and os.environ.get("EMANET_MCP_HERKESE", "0") == "1"
 ZIYARETCI_ACIK = os.environ.get("EMANET_ZIYARETCI", "1") == "1"
 GUVENLI_CEREZ = os.environ.get("EMANET_GUVENLI_CEREZ", "1") == "1"   # yalnız yerel http testinde 0
 
@@ -240,12 +243,19 @@ def gunluk_kontrol() -> None:
 
 
 mcp_app = None
-if MCP_ACIK and MCP_ANAHTARLARI:
+acik_mcp_app = None
+if MCP_ACIK and (MCP_ANAHTARLARI or MCP_HERKESE):
     from mcp.server.transport_security import TransportSecuritySettings
-    mcp_app = mcp_sunucu.sunucu.streamable_http_app(
-        streamable_http_path="/mcp", stateless_http=True, json_response=True, max_request_body_size=256 * 1024,
-        # Alan adı denetimini Caddy yapar; ayrıca her istek anahtar ister (aşağıda).
-        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False))
+    _guvenlik = TransportSecuritySettings(enable_dns_rebinding_protection=False)   # alan adı denetimini Caddy yapar
+    if MCP_ANAHTARLARI:
+        mcp_app = mcp_sunucu.sunucu.streamable_http_app(
+            streamable_http_path="/mcp", stateless_http=True, json_response=True, max_request_body_size=256 * 1024,
+            transport_security=_guvenlik)
+    if MCP_HERKESE:
+        # İç yol: dış katman anahtarsız /mcp isteğini buraya çevirir; dışarıdan doğrudan çağrılamaz (aşağıda).
+        acik_mcp_app = mcp_sunucu.acik_sunucu.streamable_http_app(
+            streamable_http_path="/_mcp_acik", stateless_http=True, json_response=True, max_request_body_size=64 * 1024,
+            transport_security=_guvenlik)
 
 
 @contextlib.asynccontextmanager
@@ -257,10 +267,11 @@ async def yasam(_: FastAPI):
             usta.olculer(ana_con)
         except Exception:      # ısıtma başarısızsa ilk istek eskisi gibi kendisi eğitir
             log.exception("Model ısıtılamadı")
-    if mcp_app is not None:
-        async with mcp_sunucu.sunucu.session_manager.run():
-            yield
-    else:
+    async with contextlib.AsyncExitStack() as yigin:
+        if mcp_app is not None:
+            await yigin.enter_async_context(mcp_sunucu.sunucu.session_manager.run())
+        if acik_mcp_app is not None:
+            await yigin.enter_async_context(mcp_sunucu.acik_sunucu.session_manager.run())
         yield
 
 
@@ -268,6 +279,8 @@ async def yasam(_: FastAPI):
 api = FastAPI(title="Emanet + Usta", version=__version__, lifespan=yasam, docs_url=None, redoc_url=None, openapi_url=None)
 if mcp_app is not None:
     api.router.routes.extend(mcp_app.routes)
+if acik_mcp_app is not None:
+    api.router.routes.extend(acik_mcp_app.routes)
 
 
 @api.exception_handler(ValueError)
@@ -385,11 +398,18 @@ async def _app(scope, receive, send):
     if yol == "/mcp" or yol.startswith("/mcp/"):
         if _sinir_asildi("mcp", ip, MCP_SINIRI):
             return await _yanit(send, 429, __('Çok hızlı istek. Bir dakika sonra yeniden deneyin.'), [(b"retry-after", b"60")])
-        if mcp_app is None:
+        if mcp_app is None and acik_mcp_app is None:
             return await _yanit(send, 404, __('MCP bu kurulumda kapalı (EMANET_MCP=1 ve EMANET_MCP_ANAHTARLARI gerekli).'))
-        if not _mcp_yetkili(basliklar, yol):
+        if mcp_app is not None and _mcp_yetkili(basliklar, yol):
+            scope = {**scope, "path": "/mcp", "raw_path": b"/mcp"}
+        elif acik_mcp_app is not None and yol == "/mcp" and not basliklar.get("authorization"):
+            # Anahtarsız istek: salt okunur açık sunucu. Yanlış anahtar (başlıkta ya da yolda) 401 alır;
+            # anahtarını yanlış yazan kullanıcı sessizce kısıtlı bağlantıya düşmez.
+            scope = {**scope, "path": "/_mcp_acik", "raw_path": b"/_mcp_acik"}
+        else:
             return await _yanit(send, 401, __('Geçerli bir MCP erişim anahtarı gerekli.'))
-        scope = {**scope, "path": "/mcp", "raw_path": b"/mcp"}
+    elif yol == "/_mcp_acik" or yol.startswith("/_mcp_acik/"):
+        return await _yanit(send, 404, __('Bulunamadı.'))
     elif yol.startswith("/api/"):
         gunluk_kontrol()
         if not yuk and _sinir_asildi("okuma", ip, OKUMA_SINIRI):

@@ -62,7 +62,7 @@ docker compose -f docker-compose.ortak.yml start emanet
 **Sürüm yükseltme:** `tests/test_surum_gecisi.py` canlıdaki 1.0.0'ın kendi koduyla ürettiği veritabanını açar; satır kaybı ve
 yedek → geri yükleme döngüsü her commit'te denetlenir.
 
-**İzleme:** `/healthz` → `{"ok":true,"surum":"1.1.0","calisma_sn":…}`.
+**İzleme:** `/healthz` → `{"ok":true,"surum":"1.2.0","calisma_sn":…}`.
 
 **Kapasite (yük testi, Aralık 2026)**, tek uvicorn süreci, 768 MB sınır, rol senaryosu `tests/yuk/senaryo.py`
 (çağrı açan 6 : çözen 2 : yönetici 1; çağrı açan her 5-10 saniyede bir çağrı açar):
