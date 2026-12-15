@@ -183,9 +183,18 @@
     return kutu;
   }
 
+  // Odaktaki asıl öğe: gölge DOM'daki düğme odaktayken document.activeElement yalnız dış kutuyu (host) verir; kutu
+  // odak alamadığı için kapanınca odak geri dönmüyordu (14 Aralık 2026, aralıklı kırmızı test). İçe doğru inilir;
+  // odak sayfada değilse (tıklamada odak almayan tarayıcılar, ac() çağrısı) düğmeye dönülür.
+  function derinOdak() {
+    var a = document.activeElement;
+    while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
+    return (!a || a === document.body || a === kok) ? dugme || null : a;
+  }
+
   function ac() {
     kur();
-    sonOdak = document.activeElement;
+    sonOdak = derinOdak();
     var kutu = icerik();
     perde.hidden = false;
     var ilk = kutu.querySelector('a,button');
