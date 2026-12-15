@@ -97,7 +97,7 @@
   var CSS =
     ':host{all:initial}' +
     '*{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}' +
-    '.dugme{position:fixed;bottom:16px;z-index:2147483000;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:10px 16px;background:var(--renk);color:#fff;font-size:14px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)}' +
+    '.dugme{position:fixed;bottom:calc(16px + var(--yukari,0px));z-index:2147483000;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:10px 16px;background:var(--renk);color:#fff;font-size:14px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)}' +
     '.sag{right:16px}.sol{left:16px}.ikon{display:none;width:22px;height:22px}' +
     '@media(max-width:599px){.dugme{width:48px;height:48px;padding:0;justify-content:center}.ikon{display:block}.yazi{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}' +
     '@media print{.dugme,.perde{display:none!important}}' +
@@ -206,8 +206,49 @@
     if (sonOdak && sonOdak.focus) sonOdak.focus();
   }
 
+  // Alt gezinme çubuğu: telefonda ekranın altına sabitlenmiş menü varsa köşe düğmesi onun üstüne çıkar. Yoksa menünün son
+  // sekmesini örtüyordu (İngilizce Atölyesi'nde "Profil" sekmesine basılamıyordu, 15 Aralık 2026). Düğmenin normal yerinin
+  // altında ne olduğuna bakılır; yalnız alt kenara yapışık, düğme ya da bağlantı içeren, ekranın üçte birinden alçak
+  // sabit kutu çubuk sayılır (tam ekran pencere ve düz bildirim sayılmaz).
+  function altCubuk() {
+    var y = dugme.getBoundingClientRect(), en = window.innerWidth, boy = window.innerHeight, ust = boy;
+    if (!y.width || !document.elementsFromPoint) return 0;
+    [y.left + 2, y.left + y.width / 2, y.right - 2].forEach(function (x) {
+      [boy - 4, boy - 16 - y.height / 2, boy - 16 - y.height + 2].forEach(function (d) {
+        document.elementsFromPoint(Math.min(en - 1, Math.max(0, x)), d).forEach(function (e) {
+          for (; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+            if (e === kok) return;
+            var k = getComputedStyle(e).position;
+            if (k !== 'fixed' && k !== 'sticky') continue;
+            var r = e.getBoundingClientRect();
+            if (r.bottom >= boy - 24 && r.height <= boy / 3 && e.querySelector('a,button,[role="tab"]')) ust = Math.min(ust, r.top);
+            return;
+          }
+        });
+      });
+    });
+    return Math.max(0, Math.round(boy - ust));
+  }
+  var yukari = 0, bekleyen = 0;
+  function yerlestir() {
+    bekleyen = 0;
+    if (!dugme || !dugme.isConnected) return;
+    var yeni = altCubuk();
+    if (yeni !== yukari) { yukari = yeni; kok.style.setProperty('--yukari', yeni + 'px'); }
+  }
+  // Menü sonradan çizilebilir ya da ekranla birlikte gizlenebilir: değişiklikler toplanıp en çok 400 ms'de bir bakılır.
+  function yerlesimIste() { if (!bekleyen) bekleyen = setTimeout(yerlestir, 400); }
+
   function baslat() {
     kur();
+    if (dugme) {
+      yerlestir();
+      window.addEventListener('resize', yerlesimIste);
+      window.addEventListener('load', yerlesimIste);
+      try {
+        new MutationObserver(yerlesimIste).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
+      } catch (e) { /* eski tarayıcı: açılışta ve boyut değişince bakılır */ }
+    }
     if (veri('dil') === null) {
       try { new MutationObserver(yazilari).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); }
       catch (e) { /* eski tarayıcı: dil açılışta okunur */ }

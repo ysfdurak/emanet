@@ -1449,6 +1449,12 @@ def geri_bildirim_betigi():
     return FileResponse(WEB / "geri-bildirim.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
 
 
+@api.get("/i18n-yukle.js")
+def ceviri_yukleyici():
+    """İngilizce kataloğu yalnız İngilizce açılışta yükleyen küçük betik."""
+    return FileResponse(WEB / "i18n-yukle.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
+
+
 @api.get("/i18n-en.js")
 def ceviri_sozlugu():
     return FileResponse(WEB / "i18n-en.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
