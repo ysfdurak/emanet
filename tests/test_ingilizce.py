@@ -85,3 +85,33 @@ def test_ingilizce_ekranlarda_cevrilmemis_metin_yok(adres):  # noqa: F811
     if eksik:
         (Path("/tmp") / "emanet-en-eksik.json").write_text(json.dumps(sorted(eksik), ensure_ascii=False, indent=1), encoding="utf-8")
     assert not eksik, f"İngilizce ekranda çevrilmemiş metin: {sorted(eksik)[:20]}"
+
+
+def test_ingilizce_katalog_yalniz_ingilizcede_iner(adres):  # noqa: F811
+    """Katalog sıkıştırılmış ~80 KB ve ilk boyamadan önce çalışır: Türkçe ziyaretçi onu indirmemeli (14 Aralık 2026, LCP)."""
+    with sync_api.sync_playwright() as pw:
+        try:
+            tarayici = pw.chromium.launch()
+        except Exception as e:
+            if os.environ.get("TARAYICI_TESTI_ZORUNLU") == "1":
+                raise
+            pytest.skip(f"Chromium yok: {e}")
+        s = tarayici.new_page()
+        istek, hatalar = [], []
+        s.on("request", lambda r: istek.append(r.url))
+        s.on("pageerror", lambda e: hatalar.append(str(e)))
+
+        def katalog():
+            return [u for u in istek if u.endswith("/i18n-en.js")]
+
+        s.goto(adres)
+        s.wait_for_selector("#nav button[data-alan]")
+        assert not katalog() and s.evaluate("DIL") == "tr"
+        s.click("#dil")  # kullanıcının yolu: düğme sayfayı İngilizce yeniden açar
+        s.wait_for_selector("html[lang=en] #nav button[data-alan]")
+        assert len(katalog()) == 1 and s.inner_text("#dil") == "Türkçe"
+        s.goto(adres)  # seçim hatırlanır (localStorage)
+        s.wait_for_selector("#nav button[data-alan]")
+        assert len(katalog()) == 2 and s.evaluate("Object.keys(I18N_EN).length") > 1000
+        assert not hatalar, hatalar
+        tarayici.close()
