@@ -196,5 +196,92 @@
     }
    ]
   }
- ]
+ ],
+ "duzen": [
+  {
+   "sayfa": "#olcum",
+   "adimlar": [
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  },
+  {
+   "sayfa": "#risk",
+   "adimlar": [
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  },
+  {
+   "sayfa": "#giderse",
+   "adimlar": [
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  },
+  {
+   "sayfa": "#plan",
+   "adimlar": [
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  },
+  {
+   "sayfa": "#izin",
+   "adimlar": [
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  },
+  {
+   "sayfa": "#otomasyon",
+   "adimlar": [
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  },
+  {
+   "sayfa": "#kuyruk",
+   "adimlar": [
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  },
+  {
+   "sayfa": "#ogrenme",
+   "adimlar": [
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  }
+ ],
+ "dosya": [
+  {
+   "ad": "Eğitim takvimi",
+   "sayfa": "#plan",
+   "adimlar": [
+    {
+     "tikla": "#ph"
+    },
+    {
+     "bekle": 2500
+    },
+    {
+     "ac_hepsi": 1
+    }
+   ],
+   "indir": "a[href*='takvim.csv']"
+  }
+ ],
+ "yok": {
+  "bos": "Çağrı aç düğmesi yazı girilmeden ekrana gelmiyor; çözüm notu ve devir formları henüz denetlenmiyor"
+ }
 }

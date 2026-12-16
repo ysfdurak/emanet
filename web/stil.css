@@ -214,3 +214,5 @@ details.devam>summary{cursor:pointer;padding:.5rem 0;font-weight:600;color:var(-
 .dil-dugmesi:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 .gorusme-soru{margin-bottom:14px}.gorusme-ek{gap:10px;margin-top:6px}.gorusme-ek>div{flex:1 1 200px}.gorusme-ek input{width:100%}
+/* Dar ekranda yanındaki düğme yazıyı tek sözcüklük sütuna sıkıştırıyordu: düğme alta iner */
+@media (max-width:640px){.liste>li{flex-wrap:wrap}.liste>li>.govde{flex:1 1 13rem}.akis-satir{grid-template-columns:4.6rem 1fr}}

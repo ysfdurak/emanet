@@ -1342,3 +1342,6 @@ CIZ.nasil = async () => {
 // Gizlilik bağlantısı (Aralık 2026): yalnız canlı demoda (*.ysfdurak.com) görünür; ölçüm de yalnız orada yapılır.
 // Kurum kurulumunda görünmez: kurumun çalışanı ölçülmez, aydınlatmayı kurum kendisi yapar.
 (() => { const g = document.getElementById('gizlilik-baglanti'); if (g && /(^|\.)ysfdurak\.com$/.test(location.hostname)) g.hidden = false; })();
+
+// Sayı alanı odaktayken sayfa kaydırılırsa tarayıcı değeri değiştirir; kullanıcı fark etmeden başka sayı kaydedilirdi.
+document.addEventListener('wheel', (e) => { if (e.target === document.activeElement && e.target.type === 'number') e.target.blur(); }, { passive: true });
