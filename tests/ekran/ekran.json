@@ -1,0 +1,196 @@
+{
+ "diller": {
+  "tr": "?lang=tr",
+  "en": "?lang=en"
+ },
+ "dil_dugmesi": "#dil",
+ "bekle_ms": 1200,
+ "esit": [
+  {
+   "ad": "Kapanan çağrı: genel sayı = kişilerin toplamı",
+   "kaynaklar": [
+    {
+     "ad": "özet",
+     "sayfa": "#olcum",
+     "js": "async () => { const v = await (await fetch('/api/olcumler?gun=30')).json(); return v.ozet.kapanan }"
+    },
+    {
+     "ad": "kişiler",
+     "sayfa": "#olcum",
+     "js": "async () => { const v = await (await fetch('/api/olcumler?gun=30')).json(); return v.kisiler.reduce((t, k) => t + k.kapattigi, 0) }"
+    }
+   ]
+  }
+ ],
+ "dil": [
+  {
+   "sayfa": "#olcum",
+   "adimlar": [
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  },
+  {
+   "sayfa": "#risk",
+   "adimlar": [
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  },
+  {
+   "sayfa": "#giderse"
+  },
+  {
+   "sayfa": "#plan"
+  },
+  {
+   "sayfa": "#izin"
+  },
+  {
+   "sayfa": "#otomasyon"
+  }
+ ],
+ "gecersiz": [
+  {
+   "ad": "Biri yoksa: gün sayısı",
+   "sayfa": "#giderse",
+   "alan": "#gg",
+   "degerler": [
+    "0",
+    "",
+    "-3"
+   ],
+   "gonder": "#gh"
+  },
+  {
+   "ad": "Plan: eğitim bütçesi",
+   "sayfa": "#plan",
+   "alan": "#pb",
+   "degerler": [
+    "0",
+    "-5"
+   ],
+   "gonder": "#ph"
+  },
+  {
+   "ad": "Plan: haftalık sınır",
+   "sayfa": "#plan",
+   "adimlar": [
+    {
+     "ac_hepsi": 1
+    }
+   ],
+   "alan": "#tsin",
+   "degerler": [
+    "0"
+   ]
+  },
+  {
+   "ad": "İzin: geçmiş tarih",
+   "sayfa": "#izin",
+   "adimlar": [
+    {
+     "yaz": [
+      "#ib",
+      "2020-01-01"
+     ]
+    }
+   ],
+   "alan": "#ie",
+   "degerler": [
+    "2020-01-05"
+   ],
+   "gonder": "#ikay",
+   "uyari": "listede görünmez|geçmiş"
+  },
+  {
+   "ad": "Çağrı kapat: süre",
+   "sayfa": "#kuyruk",
+   "adimlar": [
+    {
+     "tikla": "main a[href^='#detay']"
+    },
+    {
+     "bekle": 900
+    }
+   ],
+   "alan": "#ks",
+   "degerler": [
+    "0"
+   ],
+   "gonder": "#kp"
+  }
+ ],
+ "taslak": [
+  {
+   "ad": "Çağrı metni",
+   "sayfa": "#cagri",
+   "alan": "#metin",
+   "deger": "Yazıcı etiketleri boş çıkarıyor",
+   "olaylar": [
+    "yenile",
+    "dil"
+   ]
+  }
+ ],
+ "rastgele": [
+  {
+   "ad": "Çağrı, izin, plan, ayrılık",
+   "tohum": 7,
+   "adet": 25,
+   "eylemler": [
+    {
+     "ad": "çağrı aç",
+     "agirlik": 3,
+     "js": "async () => { const g = async (y, b) => { const r = await fetch(y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw new Error(y + ' ' + r.status); return r.json(); }; const sec = d => d[window.__r(d.length)]; const gun = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10); const m = ['Yazıcı etiketleri boş çıkarıyor', 'El terminali ağa bağlanmıyor', 'Sipariş dalgası açılmıyor, görev düşmedi', 'Parolam kilitlendi giremiyorum']; const t = await g('/api/tanimlar'); await g('/api/cagri', {metin: sec(m), lokasyon_id: 1 + window.__r(3)}); }"
+    },
+    {
+     "ad": "çağrı kapat",
+     "agirlik": 4,
+     "js": "async () => { const g = async (y, b) => { const r = await fetch(y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw new Error(y + ' ' + r.status); return r.json(); }; const sec = d => d[window.__r(d.length)]; const gun = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10); const c = (await g('/api/cagri')).filter(c => ['acik', 'islemde', 'atandi'].includes(c.durum)); const s = sec(c); await g('/api/cagri/' + s.id + '/kapat', {sure_dk: 5 + window.__r(60), cozum_notu: 'Yeniden kuruldu, denendi', karta_donustur: window.__r(2) === 0}); return '#' + s.id; }"
+    },
+    {
+     "ad": "izin kaydet",
+     "agirlik": 2,
+     "js": "async () => { const g = async (y, b) => { const r = await fetch(y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw new Error(y + ' ' + r.status); return r.json(); }; const sec = d => d[window.__r(d.length)]; const gun = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10); const k = sec((await g('/api/tanimlar')).kisiler.filter(k => k.birim_id <= 3)); const b = 3 + window.__r(12); await g('/api/izin/kaydet', {kisi_id: k.id, baslangic: gun(b), bitis: gun(b + 4)}); return k.ad + ' ' + gun(b); }"
+    },
+    {
+     "ad": "planı kaydet",
+     "js": "async () => { const g = async (y, b) => { const r = await fetch(y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw new Error(y + ' ' + r.status); return r.json(); }; const sec = d => d[window.__r(d.length)]; const gun = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10); const p = await g('/api/egitim-plani', {butce_saat: 20 + window.__r(60), kaydet: true}); }"
+    },
+    {
+     "ad": "plan simüle et",
+     "js": "async () => { const g = async (y, b) => { const r = await fetch(y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw new Error(y + ' ' + r.status); return r.json(); }; const sec = d => d[window.__r(d.length)]; const gun = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10); await g('/api/plan/simule', {}); }"
+    },
+    {
+     "ad": "kişi ayrılır",
+     "js": "async () => { const g = async (y, b) => { const r = await fetch(y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw new Error(y + ' ' + r.status); return r.json(); }; const sec = d => d[window.__r(d.length)]; const gun = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10); const k = sec((await g('/api/tanimlar')).kisiler.filter(k => k.birim_id <= 2)); await g('/api/personel/' + k.id + '/ayrildi', {cikis_tarihi: gun(0)}); return k.ad; }"
+    }
+   ],
+   "kurallar": [
+    {
+     "ad": "kapanan çağrı = kişilerin kapattığı + otomatik çözülen",
+     "js": "async () => { const g = async (y, b) => { const r = await fetch(y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw new Error(y + ' ' + r.status); return r.json(); }; const sec = d => d[window.__r(d.length)]; const gun = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10); const v = await g('/api/olcumler?gun=30'); const t = v.kisiler.reduce((a, k) => a + k.kapattigi, 0) + Math.round(v.ozet.otomatik_pay * v.ozet.kapanan); return Math.abs(t - v.ozet.kapanan) <= 1 || `genel ${v.ozet.kapanan}, kişiler ve otomatik ${t}`; }"
+    },
+    {
+     "ad": "açık çağrı = tesislerin toplamı",
+     "js": "async () => { const g = async (y, b) => { const r = await fetch(y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw new Error(y + ' ' + r.status); return r.json(); }; const sec = d => d[window.__r(d.length)]; const gun = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10); const v = await g('/api/olcumler?gun=30'); const t = v.tesisler.reduce((a, k) => a + k.acik, 0); return t === v.ozet.acik || `genel ${v.ozet.acik}, tesisler ${t}`; }"
+    },
+    {
+     "ad": "izinli güne eğitim yazılmaz",
+     "js": "async () => { const g = async (y, b) => { const r = await fetch(y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw new Error(y + ' ' + r.status); return r.json(); }; const sec = d => d[window.__r(d.length)]; const gun = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10); const iz = await g('/api/izinler'); const p = await g('/api/egitim-plani', {butce_saat: 60}); const c = p.takvim.oturumlar.find(o => iz.some(i => [o.ogreten_id, o.ogrenen_id].includes(i.kisi_id) && o.tarih >= i.baslangic && o.tarih <= i.bitis)); return !c || `${c.ogreten} ${c.tarih}`; }"
+    },
+    {
+     "ad": "cümledeki yüzde = gerçek pay",
+     "js": "async () => { const g = async (y, b) => { const r = await fetch(y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw new Error(y + ' ' + r.status); return r.json(); }; const sec = d => d[window.__r(d.length)]; const gun = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10); for (const k of (await g('/api/risk')).konular) { const m = k.nedenler.map(n => n.match(/Çağrıların %(\\d+)'\\S+ .+ çözüyor/)).find(Boolean); if (m && Math.abs(+m[1] - 100 * k.en_cok_cozen.adet / k.toplam_cozum) > 1) return `${k.ad}: yazan %${m[1]}, gerçek ${k.en_cok_cozen.adet}/${k.toplam_cozum}`; } return true; }"
+    },
+    {
+     "ad": "geçmişin risk puanı değişmez",
+     "js": "async () => { const g = async (y, b) => { const r = await fetch(y, b === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); if (!r.ok) throw new Error(y + ' ' + r.status); return r.json(); }; const sec = d => d[window.__r(d.length)]; const gun = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10); const n = (await g('/api/risk/seyri')).noktalar.slice(0, 4).map(x => x.ortalama).join(' '); window.__ilk ??= n; return n === window.__ilk || `${window.__ilk} iken ${n}`; }"
+    }
+   ]
+  }
+ ]
+}
