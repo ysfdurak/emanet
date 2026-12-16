@@ -18,7 +18,10 @@ import random
 import re
 import sys
 
-from playwright.sync_api import Error, sync_playwright
+try:
+    from playwright.sync_api import Error, sync_playwright
+except ImportError:   # sayı okuma testleri Playwright olmadan da koşar
+    Error = sync_playwright = None
 
 UYARI = r"geçersiz|olmalı|olamaz|arası|en az|en çok|en fazla|seç|gir(in|iniz)?\b|yazın\b|artır|invalid|must|between|at least|at most|enter|cannot"
 SAYI = re.compile(r"(?<![\w.,:/-])[-−+]?\d[\d.,]*")
@@ -41,6 +44,7 @@ def sayilar(metin, dil, yoksay=()):
     for d in yoksay:
         metin = re.sub(d, " ", metin)
     metin = SAAT_TARIH.sub(" ", metin)
+    metin = re.sub(r"(?<!\w)([-−+])\s?%\s?(?=\d)", r"\1", metin)   # Türkçe "-%7" ile İngilizce "-7%" aynı sayıdır
     return collections.Counter(s for m in SAYI.finditer(metin) if (s := sayi(m[0], dil)) is not None)
 
 
