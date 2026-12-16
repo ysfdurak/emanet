@@ -2,7 +2,7 @@
  * Kaynak: ysfdurak.com/sablonlar/geri-bildirim
  * Bu dosyayı projede değiştirme: önce şablonda değiştir, sonra kopyala (tara.py → kopya-sapma).
  *
- * Ne yapar: köşeye "Geri bildirim ver" düğmesi koyar; açılan pencere uzmana üç soru sorar ve iki yol verir:
+ * Ne yapar: üst çubuğa (sığmazsa sayfa sonuna) "Geri bildirim ver" düğmesi koyar; açılan pencere uzmana üç soru sorar ve iki yol verir:
  * "E-postayla gönder" (kullanıcının kendi e-posta programı) ve "GitHub'da konu aç". Uygulama hiçbir istek göndermez,
  * kayıt ya da dosya eklemez; yalnız kullanıcının yazdığı mesaj kendi programından gider. "Veri cihazdan çıkmaz"
  * sözü olan projelerde ortak ölçüm düğmesinin (olcum.ysfdurak.com) yerine budur.
@@ -97,9 +97,14 @@
   var CSS =
     ':host{all:initial}' +
     '*{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}' +
-    '.dugme{position:fixed;bottom:calc(16px + var(--yukari,0px));z-index:2147483000;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:10px 16px;background:var(--renk);color:#fff;font-size:14px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)}' +
-    '.sag{right:16px}.sol{left:16px}.ikon{display:none;width:22px;height:22px}' +
-    '@media(max-width:599px){.dugme{width:48px;height:48px;padding:0;justify-content:center}.ikon{display:block}.yazi{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}' +
+    '.dugme{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;border-radius:999px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}' +
+    '.cubuk,.simge{background:transparent;color:inherit;border:1px solid currentColor;padding:4px 13px;min-height:34px}.simge{width:40px;height:40px;padding:0}' +
+    '.baglanti{background:none;color:inherit;border:0;padding:0;min-height:24px;font-weight:400;text-decoration:underline}.baglanti .ikon{display:none}' +
+    '.son{background:transparent;color:inherit;border:1px solid currentColor;padding:8px 16px;margin:12px 16px calc(16px + var(--altbosluk,0px))}' +
+    '.kose{position:fixed;bottom:calc(16px + var(--altbosluk,0px));z-index:2147483000;border:0;background:var(--renk);color:#fff;padding:10px 16px;box-shadow:0 4px 14px rgba(0,0,0,.18)}' +
+    '@media(max-width:599px){.kose{width:48px;height:48px;padding:0}.kose .yazi{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}' +
+    '.sag{right:16px}.sol{left:16px}.ikon{width:20px;height:20px;flex:none}' +
+    '.simge .yazi{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}' +
     '@media print{.dugme,.perde{display:none!important}}' +
     '.perde{position:fixed;inset:0;z-index:2147483001;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px}' +
     '.perde[hidden]{display:none}' +
@@ -111,22 +116,30 @@
     '.dugme:focus-visible,.btn:focus-visible{outline:3px solid #7cc39b;outline-offset:2px}' +
     '@media(prefers-color-scheme:dark){.kutu{background:#1f2933;color:#e4e7eb}.btn{background:#1f2933}.btn.ana{background:var(--renk)}.not{color:#9aa5b1}}';
 
-  var kok, golge, perde, sonOdak, dugme;
+  var kok, golge, perde, sonOdak, dugme, dkok;
+  function stilVer(g, css) {
+    try { var s = new CSSStyleSheet(); s.replaceSync(css); g.adoptedStyleSheets = [s]; }
+    catch (e) { var st = document.createElement('style'); st.textContent = css; g.appendChild(st); }
+  }
   function kur() {
     if (kok) return;
     kok = document.createElement('div');
     kok.setAttribute('data-geri-bildirim', '');
     golge = kok.attachShadow({ mode: 'open' });
-    try { var s = new CSSStyleSheet(); s.replaceSync(CSS); golge.adoptedStyleSheets = [s]; }
-    catch (e) { var st = document.createElement('style'); st.textContent = CSS; golge.appendChild(st); }
+    stilVer(golge, CSS);
     kok.style.setProperty('--renk', RENK);
     if (veri('dugme') !== 'yok') {
+      dkok = document.createElement('span');
+      dkok.setAttribute('data-geri-bildirim-dugme', '');
+      var dgolge = dkok.attachShadow({ mode: 'open' });
+      stilVer(dgolge, CSS.replace(':host{all:initial}', ':host([hidden]){display:none!important}:host{all:initial;display:inline-flex;flex:none;color:inherit;position:relative;margin-inline-start:6px;vertical-align:middle}:host([data-yer=son]){display:flex;justify-content:center;margin:0}'));
+      dkok.style.setProperty('--renk', RENK);
       dugme = document.createElement('button');
       dugme.type = 'button';
-      dugme.className = 'dugme ' + KONUM;
+      dugme.className = 'dugme';
       dugme.innerHTML = '<svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="yazi"></span>';
       dugme.addEventListener('click', ac);
-      golge.appendChild(dugme);
+      dgolge.appendChild(dugme);
     }
     perde = document.createElement('div');
     perde.className = 'perde';
@@ -189,7 +202,7 @@
   function derinOdak() {
     var a = document.activeElement;
     while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
-    return (!a || a === document.body || a === kok) ? dugme || null : a;
+    return (!a || a === document.body || a === kok || a === dkok) ? dugme || null : a;
   }
 
   function ac() {
@@ -206,49 +219,101 @@
     if (sonOdak && sonOdak.focus) sonOdak.focus();
   }
 
-  // Alt gezinme çubuğu: telefonda ekranın altına sabitlenmiş menü varsa köşe düğmesi onun üstüne çıkar. Yoksa menünün son
-  // sekmesini örtüyordu (İngilizce Atölyesi'nde "Profil" sekmesine basılamıyordu, 15 Aralık 2026). Düğmenin normal yerinin
-  // altında ne olduğuna bakılır; yalnız alt kenara yapışık, düğme ya da bağlantı içeren, ekranın üçte birinden alçak
-  // sabit kutu çubuk sayılır (tam ekran pencere ve düz bildirim sayılmaz).
-  function altCubuk() {
-    var y = dugme.getBoundingClientRect(), en = window.innerWidth, boy = window.innerHeight, ust = boy;
-    if (!y.width || !document.elementsFromPoint) return 0;
-    [y.left + 2, y.left + y.width / 2, y.right - 2].forEach(function (x) {
-      [boy - 4, boy - 16 - y.height / 2, boy - 16 - y.height + 2].forEach(function (d) {
-        document.elementsFromPoint(Math.min(en - 1, Math.max(0, x)), d).forEach(function (e) {
-          for (; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
-            if (e === kok) return;
-            var k = getComputedStyle(e).position;
-            if (k !== 'fixed' && k !== 'sticky') continue;
-            var r = e.getBoundingClientRect();
-            if (r.bottom >= boy - 24 && r.height <= boy / 3 && e.querySelector('a,button,[role="tab"]')) ust = Math.min(ust, r.top);
-            return;
-          }
-        });
+  // Yer (Aralık 2026): düğme içeriğin üstünde yüzmez. Önce üst çubukta son düğmenin yanına girer; çubuğu taşırıyor ya da
+  // ikinci satıra itiyorsa yalnız simge olur, yine sığmazsa sayfanın sonuna (altbilgi) iner. Hiçbiri olmazsa (kaydırılmayan tam
+  // ekran uygulama) eski köşe yerine döner. Pencere ayrı kutudadır: çubuğun içinde kalıp kırpılmaz.
+  function yerBul(kutu, dugme) {
+    var bekleyen = 0, oncekiEn = 0, oncekiImza = '';
+    // Çubuktaki düğme sayısı değişince (giriş yapıldı, dil düğmesi sonradan geldi) yer yeniden aranır.
+    function imza() { return cubuklar().map(function (h) { return h.querySelectorAll('a,button,select').length; }).join(); }
+    function gorunur(e) { var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }
+    function bicim(b) { kutu.setAttribute('data-yer', b); dugme.className = 'dugme ' + b + (b === 'kose' ? ' ' + KONUM : ''); }
+    function tasiyor() { return document.documentElement.scrollWidth - window.innerWidth; }
+    function cubuklar() {
+      return Array.prototype.filter.call(document.querySelectorAll('header,[role="banner"],nav'), function (h) {
+        if (!gorunur(h) || (h.tagName === 'NAV' && (h.closest('header') || anaMenude(h.querySelector('a,button') || h))) || h.closest('dialog,[role="dialog"],main article,section')) return false;
+        var r = h.getBoundingClientRect(), ust = getComputedStyle(h).position === 'fixed' || getComputedStyle(h).position === 'sticky' ? r.top : r.top + window.scrollY;
+        return ust < 60 && r.height < 130 && r.width > window.innerWidth * 0.5;
       });
-    });
-    return Math.max(0, Math.round(boy - ust));
+    }
+    // Ana gezinme menüsünün içine girilmez; üç dört bağlantılık köşe grubu (dil, kaynak kod) menü sayılmaz.
+    function anaMenude(e) { var n = e.closest('nav'); return !!n && n.querySelectorAll('a,button').length > 4; }
+    // Yana kayan menüde ekran dışında kalan sekme de ölçü verir; gerçekten görünene bakılır.
+    function ortulu(e, h) {
+      var r = e.getBoundingClientRect(), u = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return r.top >= 0 && r.bottom <= window.innerHeight && h.contains(u) && u !== e && !e.contains(u) && !u.contains(e);
+    }
+    function sagi(e) { var n = e.closest('nav'), s = e.getBoundingClientRect().right; return n ? Math.min(s, n.getBoundingClientRect().right) : s; }
+    function dene(h) {
+      var boy = h.getBoundingClientRect().height, tasma = tasiyor(), hr = h.getBoundingClientRect();
+      var ogeler = Array.prototype.filter.call(h.querySelectorAll('a,button,select'), function (e) { return gorunur(e) && !kutu.contains(e) && !ortulu(e, h); });
+      if (!ogeler.length) return false;
+      // En üst satırdaki en sağ öğe
+      var ilk = Math.min.apply(null, ogeler.map(function (e) { return e.getBoundingClientRect().top; }));
+      var son = ogeler.filter(function (e) { return e.getBoundingClientRect().top < ilk + 24; })
+        .sort(function (a, b) { return sagi(b) - sagi(a); })[0];
+      // Önce son öğenin yanı; orası bölünmez bir grupsa (TR | EN) ya da yer yoksa bir üst kutunun yanı denenir.
+      var menu = son.closest('[role="tablist"],ul') || (anaMenude(son) ? son.closest('nav') : null);
+      if (menu && menu !== h && h.contains(menu)) son = menu;
+      for (var kat = 0, cipa = son; kat < 4 && cipa !== h && cipa.parentElement; kat++, cipa = cipa.parentElement) {
+        if (kutu.parentNode) kutu.parentNode.removeChild(kutu);   // kendi genişliğimiz ölçüye karışmasın
+        var ust = cipa.parentElement, dr = cipa.getBoundingClientRect();
+        if (ust.tagName === 'LABEL' || dr.width > window.innerWidth * 0.8) continue;
+        ust.insertBefore(kutu, cipa.nextSibling);
+        var bicimler = cipa.tagName === 'A' && getComputedStyle(cipa).borderTopWidth === '0px' ? ['baglanti'] : window.innerWidth >= 900 ? ['cubuk', 'simge'] : ['simge'];
+        for (var i = 0; i < bicimler.length; i++) {
+          bicim(bicimler[i]);
+          var r = dugme.getBoundingClientRect(), s = cipa.getBoundingClientRect();
+          if (h.getBoundingClientRect().height <= boy + 8 && tasiyor() <= tasma && r.width > 0 && r.right <= Math.min(window.innerWidth, hr.right) + 1 &&
+            r.left >= s.right - 1 && Math.abs(r.top + r.height / 2 - (s.top + s.height / 2)) < 6 && Math.abs(s.width - dr.width) < 3 && Math.abs(s.height - dr.height) < 3) return true;
+        }
+      }
+      return false;
+    }
+    function yerlestir() {
+      bekleyen = 0;
+      var b = kutu.getAttribute('data-yer');
+      if (kutu.isConnected && b && b !== 'kose' && window.innerWidth === oncekiEn && imza() === oncekiImza && gorunur(dugme) && (b !== 'son' || !cubuklar().some(function (h) { return !h.hasAttribute('data-gb-denendi'); }))) return;
+      if (window.innerWidth !== oncekiEn || imza() !== oncekiImza) Array.prototype.forEach.call(document.querySelectorAll('[data-gb-denendi]'), function (h) { h.removeAttribute('data-gb-denendi'); });
+      oncekiEn = window.innerWidth;
+      oncekiImza = imza();
+      var h = cubuklar();
+      for (var i = 0; i < h.length; i++) {
+        if (dene(h[i])) return;
+        h[i].setAttribute('data-gb-denendi', '');
+      }
+      if (kutu.parentNode) kutu.parentNode.removeChild(kutu);
+      var kayar = document.documentElement.scrollHeight > window.innerHeight + 2;
+      document.body.appendChild(kutu);
+      var alt = Array.prototype.filter.call(document.querySelectorAll('footer'), function (f) { return gorunur(f) && !f.closest('dialog,[role="dialog"],article,aside'); }).pop();
+      var tasma = tasiyor();
+      bicim('son');
+      if (alt) { alt.appendChild(kutu); if (tasiyor() > tasma) document.body.appendChild(kutu); }
+      // Alta sabitlenmiş menü varsa düğme onun altında kalmasın: kutunun altına menü boyu kadar boşluk eklenir.
+      var boy = window.innerHeight, bosluk = 0;
+      document.elementsFromPoint(window.innerWidth / 2, boy - 4).forEach(function (e) {
+        for (; e && e !== document.body && e !== document.documentElement; e = e.parentElement)
+          if (getComputedStyle(e).position === 'fixed') { var r = e.getBoundingClientRect(); if (r.height <= boy / 3) bosluk = Math.max(bosluk, boy - r.top); return; }
+      });
+      kutu.style.setProperty('--altbosluk', Math.round(bosluk) + 'px');
+      var g = getComputedStyle(document.body), k = getComputedStyle(document.documentElement);
+      if (!gorunur(dugme) || ((g.overflowY === 'hidden' || k.overflowY === 'hidden' || !kayar) && dugme.getBoundingClientRect().bottom > boy)) { document.body.appendChild(kutu); bicim('kose'); }
+    }
+    function iste() { if (!bekleyen) bekleyen = setTimeout(yerlestir, 500); }
+    // Sunucuda çizilen sayfalarda çatı (React) sayfayı devralmadan araya öğe girmemeli: açılış bitene kadar beklenir.
+    function basla() {
+      setTimeout(function () {
+        yerlestir();
+        window.addEventListener('resize', iste);
+        try { new MutationObserver(iste).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] }); } catch (e) { /* eski tarayıcı */ }
+      }, 600);
+    }
+    if (document.readyState === 'complete') basla(); else window.addEventListener('load', basla);
   }
-  var yukari = 0, bekleyen = 0;
-  function yerlestir() {
-    bekleyen = 0;
-    if (!dugme || !dugme.isConnected) return;
-    var yeni = altCubuk();
-    if (yeni !== yukari) { yukari = yeni; kok.style.setProperty('--yukari', yeni + 'px'); }
-  }
-  // Menü sonradan çizilebilir ya da ekranla birlikte gizlenebilir: değişiklikler toplanıp en çok 400 ms'de bir bakılır.
-  function yerlesimIste() { if (!bekleyen) bekleyen = setTimeout(yerlestir, 400); }
 
   function baslat() {
     kur();
-    if (dugme) {
-      yerlestir();
-      window.addEventListener('resize', yerlesimIste);
-      window.addEventListener('load', yerlesimIste);
-      try {
-        new MutationObserver(yerlesimIste).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
-      } catch (e) { /* eski tarayıcı: açılışta ve boyut değişince bakılır */ }
-    }
+    if (dugme) yerBul(dkok, dugme);
     if (veri('dil') === null) {
       try { new MutationObserver(yazilari).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); }
       catch (e) { /* eski tarayıcı: dil açılışta okunur */ }
@@ -260,8 +325,9 @@
     if (typeof o.adres === 'string') KURUM = o.adres.trim();
     KAPALI = !!o.kapali;
     if (kok) kok.style.display = KAPALI ? 'none' : '';
+    if (dkok) dkok.hidden = KAPALI;
   }
-  window.geriBildirim = { ac: function () { if (!KAPALI) ac(); }, kapat: kapat, adres: adres, ayarla: ayarla, surum: 2 };
+  window.geriBildirim = { ac: function () { if (!KAPALI) ac(); }, kapat: kapat, adres: adres, ayarla: ayarla, surum: 3 };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', baslat);
   else baslat();
 })();
