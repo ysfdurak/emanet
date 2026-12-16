@@ -29,7 +29,7 @@ try:
 except ImportError:   # sayı okuma testleri Playwright olmadan da koşar
     Error = sync_playwright = None
 
-UYARI = r"^(hata|error)\b|geçersiz|zorunlu|gerekli|boş (bırak|ol)|doldur|required|olmalı|olamaz|arası|en az|en çok|en fazla|seç|gir(in|iniz)?\b|yazın\b|artır|invalid|must|between|at least|at most|enter|cannot"
+UYARI = r"^(hata|error)\b|geçersiz|zorunlu|gerekli|boş (bırak|ol)|doldur|required|olmalı|olamaz|arası|en az|en çok|en fazla|seç|gir(in|iniz)?\b|yaz(ın|ınız)?\b|artır|invalid|must|between|at least|at most|enter|cannot"
 SAYI = re.compile(r"(?<![\w.,:/-])[-−+]?\d[\d.,]*")
 SAAT_TARIH = re.compile(r"\b\d{1,2}:\d{2}(:\d{2})?\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b")
 TURLER = ("esit", "dil", "gecersiz", "taslak", "rastgele", "duzen", "bos", "dosya")
@@ -37,6 +37,9 @@ METIN = "() => document.body.innerText"
 CEK = r"foto\w* çek|video çek|kamera(yı|yla)? (aç|çek)|take (a )?(photo|picture)|open camera"
 SEC = r"(foto|video|görsel|resim|dosya)\w* (seç|yükle)|galeri|(choose|select|upload) (a |from )?(photo|image|picture|file|video|gallery)"
 SIZINTI = re.compile(r"\b(undefined|NaN|null)\b|\[object Object\]|#(REF|NAME|VALUE|DIV/0)[!?]?")
+
+# Ekranda kalmış boş değer ve çalışma notu (Aralık 2026: Kalkan'da çıplak "null", Zimmet'te "[doğrulanacak: …]").
+ARTIK = re.compile(SIZINTI.pattern + r"|\[(doğrulanacak|yapılacak|taslak|to be|tbd)[^\]]*\]|\b(TODO|FIXME|lorem ipsum)\b", re.I)
 
 # Görünen öğelerden yazısı ekranın sağından taşan ya da kendi kutusunda kesilenler. Bilerek yana kayan kutular (overflow auto)
 # ve üç noktayla kısaltılanlar (text-overflow: ellipsis, title ile) sayılmaz.
@@ -132,20 +135,24 @@ def dosya_sorunlari(yol, ad, metin_kalsin=()):
 
 class Kosu:
     def __init__(self, tarayici, adres, ayar, tohum=None, adet=None):
-        self.tohum, self.adet, self.gorulen = tohum, adet, set()
+        self.tohum, self.adet, self.gorulen, self.oturum = tohum, adet, set(), {}
         self.t, self.adres, self.ayar, self.bulgu, self.denenen = tarayici, adres.rstrip("/") + "/", ayar, [], 0
         self.dil_ek = ayar.get("diller", {"tr": "?lang=tr", "en": "?lang=en"})
         self.bekle = ayar.get("bekle_ms", 700)
 
-    def ac(self, sayfa="", dil="tr", gorunum=None):
+    def ac(self, sayfa="", dil="tr", gorunum=None, salt_okuma=False):
         """Her deneme temiz tarayıcı bağlamında başlar."""
         g = gorunum or self.ayar.get("gorunum", [1280, 900])
-        b = self.t.new_context(viewport={"width": g[0], "height": g[1]}, locale="tr-TR" if dil == "tr" else "en-US")
+        ortak = salt_okuma and self.ayar.get("ortak_oturum")   # yalnız bakan denetimler tek deneme alanını paylaşır (saatlik alan sınırı)
+        b = self.t.new_context(storage_state=self.oturum.get(dil) if ortak else None, viewport={"width": g[0], "height": g[1]}, locale="tr-TR" if dil == "tr" else "en-US")
         s = b.new_page()
         s.set_default_timeout(self.ayar.get("sure_asimi_ms", 8000))
         s.goto(self.adres + self.ayar.get("yol", "") + self.dil_ek.get(dil, "") + sayfa)
         s.wait_for_timeout(self.bekle)
-        self.adimlar(s, self.ayar.get("hazirla", []))
+        if not (ortak and dil in self.oturum):
+            self.adimlar(s, self.ayar.get("hazirla", []))
+            if ortak:
+                self.oturum[dil] = b.storage_state()
         return s
 
     def adimlar(self, s, liste):
@@ -162,7 +169,12 @@ class Kosu:
             elif tur == "git":
                 s.evaluate("h => { location.hash = h }", d)
             elif tur == "js":
-                s.evaluate(d)
+                try:
+                    s.evaluate(d)
+                except Error as e:   # sayfayı yenileyen adım kendi bağlamını kapatır: hata değil, yeni sayfa beklenir
+                    if "Execution context was destroyed" not in str(e):
+                        raise
+                    s.wait_for_load_state()
             elif tur == "ac_hepsi":
                 s.evaluate("() => document.querySelectorAll('details').forEach(d => d.open = true)")
             elif tur == "bekle":
@@ -197,7 +209,7 @@ class Kosu:
         k = {"sayfa": k} if isinstance(k, str) else k
         sonuc = {}
         for d in ("tr", "en"):
-            s = self.ac(k.get("sayfa", ""), d)
+            s = self.ac(k.get("sayfa", ""), d, salt_okuma=True)
             self.adimlar(s, k.get("adimlar", []))
             s.wait_for_timeout(k.get("bekle", 0))
             sonuc[d] = sayilar(s.evaluate(METIN), d, self.ayar.get("dil_yoksay", []) + k.get("yoksay", []))
@@ -290,10 +302,11 @@ class Kosu:
         ad, haric = k.get("ad") or k.get("sayfa") or "açılış", k.get("haric", self.ayar.get("duzen_haric", ""))
         for d in k.get("diller", self.ayar.get("duzen_diller", list(self.dil_ek))):
             for en, boy in k.get("gorunumler", [[360, 780], [1366, 900]]):
-                s = self.ac(k.get("sayfa", ""), d, (en, boy))
+                s = self.ac(k.get("sayfa", ""), d, (en, boy), True)
                 s.on("dialog", lambda p: p.accept())
                 self.adimlar(s, k.get("adimlar", []))
                 bulunan = [("taşma", x) for x in s.evaluate(TASMA, haric)] + [("kamera", x) for x in s.evaluate(KAMERA)]
+                bulunan += [("ekranda kalmış artık", x) for x in sorted({m[0] for m in ARTIK.finditer(s.evaluate(METIN))})]
                 bulunan += [("yazısız ölçek değeri", x) for x in s.evaluate(OLCEK, k.get("olcek_haric", self.ayar.get("olcek_haric", "")))]
                 bulunan += [("tekerlekle değişen sayı", x) for x in self.tekerlek(s, haric)]
                 s.evaluate("() => { document.activeElement.blur(); scrollTo(0, document.documentElement.scrollHeight) }")
