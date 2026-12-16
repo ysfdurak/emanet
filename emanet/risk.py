@@ -131,7 +131,11 @@ def _veri(con: sqlite3.Connection, simdi: datetime | None = None) -> dict:
         k["oto_payi"] = paylar.get(k["kod"], 0.0)
         k["oto_uyari"] = uyarilar.get(k["kod"], [])
     kisiler = {r["id"]: dict(r) for r in con.execute(
-        "SELECT p.*, b.ad AS birim FROM kisi p JOIN birim b ON b.id=p.birim_id WHERE p.aktif=1 ORDER BY p.id")}
+        # Geçmiş bir tarih hesaplanıyorsa (risk seyri) o gün hâlâ çalışan, sonradan ayrılmış kişiler de sayılır;
+        # yoksa bir ayrılık grafiğin geçmiş noktalarını da değiştirir.
+        "SELECT p.*, b.ad AS birim FROM kisi p JOIN birim b ON b.id=p.birim_id "
+        "WHERE p.aktif=1 OR (? AND p.cikis>?) ORDER BY p.id",
+        (simdi.date() < date.today(), simdi.date().isoformat()))}
     sayim: dict[int, dict[int, int]] = {k["id"]: {} for k in kategoriler}
     eski: dict[int, dict[int, int]] = {k["id"]: {} for k in kategoriler}
     son_cozum: dict[int, dict[int, str]] = {k["id"]: {} for k in kategoriler}
@@ -175,6 +179,15 @@ def _veri(con: sqlite3.Connection, simdi: datetime | None = None) -> dict:
                 beyan=beyan, simdi=simdi, gecis=gecis)
 
 
+def _kume(haric) -> set[int]:
+    return set() if haric is None else {haric} if isinstance(haric, int) else set(haric)
+
+
+def ayrilacaklar(con: sqlite3.Connection) -> dict[int, str]:
+    """Devri süren kişiler ve son çalışma günleri: o günden sonra yedek, öğretmen ya da devralan sayılmazlar."""
+    return {r[0]: r[1] for r in con.execute("SELECT kisi_id, cikis_tarihi FROM devir WHERE durum='acik'")}
+
+
 def yeni_konu_durumu(v: dict, k: dict) -> dict | None:
     """Konu yeni bir sistemle başladıysa ve hâlâ 'yeni' ise durumu; değilse None."""
     if not k.get("acilis"):
@@ -206,7 +219,7 @@ def etkin_sayim(v: dict, k: dict) -> tuple[dict[int, int], dict | None]:
     return e, y
 
 
-def gecis_adaylari(v: dict, kategori_id: int, haric_kisi: int | None = None) -> list[dict]:
+def gecis_adaylari(v: dict, kategori_id: int, haric_kisi: int | set[int] | None = None) -> list[dict]:
     """Eski sistemde bu işi düzenli yapan ama yeni konuda henüz yetkin olmayan kişiler."""
     g = v["gecis"].get(kategori_id)
     if not g:
@@ -214,17 +227,17 @@ def gecis_adaylari(v: dict, kategori_id: int, haric_kisi: int | None = None) -> 
     s = v["sayim"][kategori_id]
     esik = yetkin_esigi(sum(s.values()))
     return [dict(kisi_id=p, ad=v["kisiler"][p]["ad"], cozum=s.get(p, 0))
-            for p in g["eski_yetkin"] if p != haric_kisi and s.get(p, 0) < esik]
+            for p in g["eski_yetkin"] if p not in _kume(haric_kisi) and s.get(p, 0) < esik]
 
 
-def pratigi_kalmayanlar(v: dict, kategori_id: int, haric_kisi: int | None = None) -> list[dict]:
+def pratigi_kalmayanlar(v: dict, kategori_id: int, haric_kisi: int | set[int] | None = None) -> list[dict]:
     """Eskiden konuyu düzenli çözen (91-365 gün önce en az 3 kez) ama son 90 günde yetkin
     sayılmayacak kadar az çözen ve son çözümünün üzerinden en az 60 gün geçmiş kişiler. Kâğıtta ve hafızada yedek görünürler, pratikleri kalmamıştır."""
     s, e = v["sayim"][kategori_id], v["eski"][kategori_id]
     esik = yetkin_esigi(sum(s.values()))
     sonuc = []
     for p, n in sorted(e.items(), key=lambda x: -x[1]):
-        if p == haric_kisi or n < YETKIN_ESIGI or s.get(p, 0) >= esik:
+        if p in _kume(haric_kisi) or n < YETKIN_ESIGI or s.get(p, 0) >= esik:
             continue
         son = v["son_cozum"][kategori_id].get(p)
         gun = (v["simdi"] - datetime.fromisoformat(son)).days if son else 999
@@ -235,31 +248,34 @@ def pratigi_kalmayanlar(v: dict, kategori_id: int, haric_kisi: int | None = None
     return sonuc
 
 
-def risk_haritasi(con: sqlite3.Connection, simdi: datetime | None = None, haric_kisi: int | None = None,
+def risk_haritasi(con: sqlite3.Connection, simdi: datetime | None = None, haric_kisi: int | set[int] | None = None,
                   ek_yetkin: dict[int, int] | None = None, ek_kart: set[int] | None = None,
                   _v: dict | None = None) -> list[dict]:
     """Konu bazında risk puanı ve nedenleri, puana göre azalan sırada.
 
-    haric_kisi: "ya giderse" için o kişinin çözümleri yok sayılır.
+    haric_kisi: "ya giderse" için o kişinin (ya da kişilerin) çözümleri yok sayılır.
     ek_yetkin / ek_kart: eğitim planı sonrası durumu görmek için.
     """
     v = _v or _veri(con, simdi)
-    ek_yetkin, ek_kart = ek_yetkin or {}, ek_kart or set()
+    ek_yetkin, ek_kart, haric = ek_yetkin or {}, ek_kart or set(), _kume(haric_kisi)
     sonuc = []
     for k in v["kategoriler"]:
         tam, yeni = etkin_sayim(v, k)
-        s = {p: n for p, n in tam.items() if p != haric_kisi}
+        s = {p: n for p, n in tam.items() if p not in haric}
         # Eşik, kişi çıkarılmadan önceki çağrı sayısına göre belirlenir; yoksa biri gidince eşik düşer.
         esik = yetkin_esigi(sum(tam.values()))
-        taban = (max(tam.values()) / sum(tam.values())) if (haric_kisi and tam) else 0.0
+        taban = (max(tam.values()) / sum(tam.values())) if (haric and tam) else 0.0
         h = puan_hesapla(s, k["kritiklik"], bool(k["kart_var"]), ek_yetkin.get(k["id"], 0), k["id"] in ek_kart,
                          esik, taban, k["oto_payi"])
         eskiyen = pratigi_kalmayanlar(v, k["id"], haric_kisi)
         sirali = sorted(s.items(), key=lambda x: -x[1])
         yetkinler = [p for p, n in sirali if n >= esik]
-        beyan = v["beyan"][k["id"]] - ({haric_kisi} if haric_kisi else set())
+        beyan = v["beyan"][k["id"]] - haric
         vardiya = {vd: sum(1 for p in yetkinler if v["kisiler"][p]["vardiya"] == vd) for vd in VARDIYALAR}
         en_cok = sirali[0] if sirali else None
+        # Metinde kişinin gerçek payı yazılır. "yogunlasma" puan içindir: düzenli çözen kimse yoksa 1 sayılır,
+        # cümleye konursa iki kişinin birer çözdüğü konuda "%100'ünü X çözüyor" der.
+        en_pay = en_cok[1] / sum(s.values()) if en_cok else 0.0
         nedenler = []
         seyrek = seyrek_mi(sum(tam.values()), k["kritiklik"], bool(yeni))
         if seyrek:
@@ -271,8 +287,8 @@ def risk_haritasi(con: sqlite3.Connection, simdi: datetime | None = None, haric_
             nedenler.append(__('Yeni sistemde bilgi tek kişide toplanıyor: çağrıların {0} {1} çözüyor (ilk {2} gün)', [yuzde(yeni['en_cok']['pay'], 'ini'), yeni['en_cok']['ad'], yeni['yas_gun']]))
         elif yeni:
             nedenler.append(__('Yeni konu ({0} gündür, {1} çağrı): puan geçici, {2}', [yeni['yas_gun'], yeni['cagri'], (__('kâğıtta bilenler bilen sayıldı') if yeni["beyanli"] else __('kâğıtta bilen de yok'))]))
-        if en_cok and h["yogunlasma"] >= 0.6 and not (yeni and yeni["erken_uyari"]):
-            nedenler.append(__('Çağrıların {0} {1} çözüyor', [yuzde(h['yogunlasma'], 'ini'), v['kisiler'][en_cok[0]]['ad']]))
+        if en_cok and en_pay >= 0.6 and not (yeni and yeni["erken_uyari"]):
+            nedenler.append(__('Çağrıların {0} {1} çözüyor', [yuzde(en_pay, 'ini'), v['kisiler'][en_cok[0]]['ad']]))
         if h["yetkin_sayisi"] <= 1:
             nedenler.append(__('Yedek yok') if h["yetkin_sayisi"] == 1 else __('Konuyu düzenli çözen kimse yok'))
         if h["kartsiz"]:
@@ -298,7 +314,7 @@ def risk_haritasi(con: sqlite3.Connection, simdi: datetime | None = None, haric_
             yogunlasma=h["yogunlasma"], yetkin_sayisi=h["yetkin_sayisi"], yedek_riski=h["yedek_riski"],
             kartsiz=h["kartsiz"], toplam_cozum=h["toplam_cozum"],
             gunluk_cagri=round(h["toplam_cozum"] / PENCERE_GUN, 2),
-            en_cok_cozen=(dict(kisi_id=en_cok[0], ad=v["kisiler"][en_cok[0]]["ad"], adet=en_cok[1]) if en_cok else None),
+            en_cok_cozen=(dict(kisi_id=en_cok[0], ad=v["kisiler"][en_cok[0]]["ad"], adet=en_cok[1], pay=round(en_pay, 3)) if en_cok else None),
             yetkinler=[v["kisiler"][p]["ad"] for p in yetkinler],
             beyan_sayisi=len(beyan), gercek_sayisi=len([p for p in yetkinler]),
             beyanda_var_gercekte_yok=[v["kisiler"][p]["ad"] for p in sorted(beyan) if p in v["kisiler"] and s.get(p, 0) < esik],
@@ -307,7 +323,7 @@ def risk_haritasi(con: sqlite3.Connection, simdi: datetime | None = None, haric_
             yeni_konu=yeni, gecici=bool(yeni and not yeni["erken_uyari"]), gecis_adaylari=adaylar,
             gecis=(dict(tarih=gecis["tarih"], eski_ad=gecis["eski_ad"],
                         anahtar=[v["kisiler"][p]["ad"] for p in gecis["anahtar"]]) if gecis else None),
-            azaltanlar=([__('Çağrıların {0} otomasyonla kapanabiliyor', [yuzde(h['oto_payi'], 'i')])] if h["oto_payi"] else [])
+            azaltanlar=([__('Çağrıların {0} otomasyonla kapanabiliyor', [yuzde(h['oto_payi'], 'si')])] if h["oto_payi"] else [])
             + ([__('Taslak otomatik çözüm var (adım adım rehber)')] if k["recete_turu"] == "taslak" else []),
         ))
     # Eşit puanda çok çağrılı konu önce: aynı 80 puanlı iki konudan 400 çağrılısı 6 çağrılısından önce görülmeli.
@@ -397,8 +413,11 @@ def ya_giderse(con: sqlite3.Connection, kisi_id: int, gun: int = 21, dakika_mali
     if kisi_id not in v["kisiler"]:
         raise ValueError(__('Kişi bulunamadı'))
     gun = max(1, min(int(gun), 365))
+    # Devri süren biri bu dönem bitmeden ayrılıyorsa geride kalan yedek sayılmaz
+    donem_sonu = (v["simdi"].date() + timedelta(days=gun)).isoformat()
+    giden = {p: c for p, c in ayrilacaklar(con).items() if p != kisi_id and p in v["kisiler"] and c < donem_sonu}
     once = {r["kategori_id"]: r for r in risk_haritasi(con, _v=v)}
-    sonra = {r["kategori_id"]: r for r in risk_haritasi(con, haric_kisi=kisi_id, _v=v)}
+    sonra = {r["kategori_id"]: r for r in risk_haritasi(con, haric_kisi={kisi_id, *giden}, _v=v)}
     etkilenen = []
     for k in v["kategoriler"]:
         s = v["sayim"][k["id"]]
@@ -418,6 +437,7 @@ def ya_giderse(con: sqlite3.Connection, kisi_id: int, gun: int = 21, dakika_mali
             yedeksiz=y["yetkin_sayisi"] == 0))
     etkilenen.sort(key=lambda e: (-e["puan_sonra"], -e["ek_dakika"]))
     toplam_dk = sum(e["ek_dakika"] for e in etkilenen)
+    etki_id = {e["kategori_id"] for e in etkilenen}
     p = v["kisiler"][kisi_id]
     yedeksiz = [e["ad"] for e in etkilenen if e["yedeksiz"]]
     kizaran = [e["ad"] for e in etkilenen if e["seviye_sonra"] == "kirmizi" and e["seviye_once"] != "kirmizi"]
@@ -430,7 +450,8 @@ def ya_giderse(con: sqlite3.Connection, kisi_id: int, gun: int = 21, dakika_mali
         beklenen_cagri=round(sum(e["beklenen_cagri"] for e in etkilenen), 1),
         ek_dakika=toplam_dk, ek_saat=round(toplam_dk / 60, 1),
         dakika_maliyeti=dakika_maliyeti, tl_etkisi=round(toplam_dk * dakika_maliyeti),
-        ozet_once=ozet(list(once.values())), ozet_sonra=ozet(list(sonra.values())),
+        ozet_once=ozet(list(once.values())),         ozet_sonra=ozet([sonra[i] if i in etki_id else r for i, r in once.items()]),
+        ayrilacaklar=[dict(ad=v["kisiler"][p]["ad"], cikis_tarihi=c) for p, c in sorted(giden.items(), key=lambda x: x[1])],
         ozet=(__('{0} {1} gün yoksa {2} konu etkilenir, {3} konu yedeksiz kalır; beklenen ek bekleme {4} saat.', [p['ad'], gun, len(etkilenen), len(yedeksiz), str(round(toplam_dk / 60, 1)).replace('.', ',')])),
     )
 
@@ -532,12 +553,26 @@ def egitim_plani(con: sqlite3.Connection, butce_saat: int = 40, yontem: str = "o
         raise ValueError(__('Yöntem \'optimum\' veya \'kural\' olmalı'))
     butce = max(0, min(int(butce_saat), 500))
     v = _veri(con, simdi)
-    eskiyen = {k["id"]: pratigi_kalmayanlar(v, k["id"]) for k in v["kategoriler"]}
-    gecenler = {k["id"]: gecis_adaylari(v, k["id"]) for k in v["kategoriler"]}
+    # Devri süren kişi plana öğretmen ya da öğrenen olarak girmez: bildiğini devir takviminde aktarır (devir.py).
+    giden = ayrilacaklar(con)
+    eskiyen = {k["id"]: pratigi_kalmayanlar(v, k["id"], set(giden)) for k in v["kategoriler"]}
+    gecenler = {k["id"]: gecis_adaylari(v, k["id"], set(giden)) for k in v["kategoriler"]}
     etkin = {k["id"]: etkin_sayim(v, k)[0] for k in v["kategoriler"]}
+
+    def ogreten_sec(k: dict) -> int | None:
+        """Konuyu en çok çözen; o ayrılıyorsa konuyu bilen sıradaki kişi. Kimse kalmıyorsa -1: konu devirde öğretilir."""
+        s = v["sayim"][k["id"]] or etkin[k["id"]]
+        sirali = sorted(s.items(), key=lambda x: -x[1])
+        if not sirali or sirali[0][0] not in giden:
+            return sirali[0][0] if sirali else None
+        esik = yetkin_esigi(sum(s.values()))
+        return next((p for p, n in sirali if p not in giden and n >= esik), -1)
+
+    ogretenler = {k["id"]: ogreten_sec(k) for k in v["kategoriler"]}
     konular = [(k, _secenekler(k, etkin[k["id"]], [TAZELEME_ORANI] * len(eskiyen[k["id"]])
                                + [GECIS_ORANI] * len(gecenler[k["id"]]))) for k in v["kategoriler"]
-               if not seyrek_mi(sum(etkin[k["id"]].values()), k["kritiklik"], bool(etkin_sayim(v, k)[1]))]
+               if not seyrek_mi(sum(etkin[k["id"]].values()), k["kritiklik"], bool(etkin_sayim(v, k)[1]))
+               and ogretenler[k["id"]] != -1]
     secimler = {"kural": _kural_sec(konular, butce), "optimum": _optimum_sec(konular, butce)}
     secim = secimler[yontem]
 
@@ -553,8 +588,7 @@ def egitim_plani(con: sqlite3.Connection, butce_saat: int = 40, yontem: str = "o
     satirlar = []
     for k in sorted((k for k, _ in konular if k["id"] in secim), key=lambda k: -once_s[k["id"]]["puan"]):
         s, sayim = secim[k["id"]], etkin[k["id"]]
-        sirali = sorted(v["sayim"][k["id"]].items(), key=lambda x: -x[1]) or sorted(sayim.items(), key=lambda x: -x[1])
-        ogreten = sirali[0][0] if sirali else None
+        ogreten = ogretenler[k["id"]]
         if s["kart"]:
             satirlar.append(dict(kategori_id=k["id"], kategori=k["ad"], tur="kart", saat=kart_saati(k), sure_tahmini=not k.get("sure_onay"),
                                  ogreten_id=ogreten, ogreten=v["kisiler"][ogreten]["ad"] if ogreten else None,
@@ -562,7 +596,8 @@ def egitim_plani(con: sqlite3.Connection, butce_saat: int = 40, yontem: str = "o
         yetkin = {p for p, n in sayim.items() if n >= yetkin_esigi(sum(sayim.values()))}
         kapsama = {vd: sum(1 for p in yetkin if v["kisiler"][p]["vardiya"] == vd) for vd in VARDIYALAR}
         adaylar = [p for p in v["kisiler"].values()
-                   if p["birim_id"] == k["birim_id"] and p["id"] not in yetkin and p["id"] != ogreten]
+                   if p["birim_id"] == k["birim_id"] and p["id"] not in yetkin and p["id"] != ogreten
+                   and p["id"] not in giden]
         eski_ids = {e["kisi_id"]: e for e in eskiyen[k["id"]]}
         gecen_ids = {e["kisi_id"]: e for e in gecenler[k["id"]]}
         for _ in range(s["ek"]):
@@ -615,6 +650,9 @@ def egitim_plani(con: sqlite3.Connection, butce_saat: int = 40, yontem: str = "o
         karsilastirma={y: dict(amac_puani=amac(secimler[y]), risk_dususu=kazanc(secimler[y]),
                                saat=sum(s["saat"] for s in secimler[y].values())) for y in ("kural", "optimum")},
         kaydedildi=kaydet,
+        devirdekiler=[dict(ad=v["kisiler"][p]["ad"], cikis_tarihi=c,
+                           konular=[k["ad"] for k in v["kategoriler"] if ogretenler[k["id"]] == -1 and v["sayim"][k["id"]].get(p)])
+                      for p, c in giden.items() if p in v["kisiler"]],
     )
 
 

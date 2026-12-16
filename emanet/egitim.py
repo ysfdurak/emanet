@@ -21,6 +21,8 @@ from .i18n import __
 import re
 import sqlite3
 
+from .dil import kisalt
+
 BILEN_ESIK = 3          # tek başına kapatılan çağrı sayısı: "biliyor" sayılmak için
 EN_FAZLA_VAKA = 5
 TAZELEME_VAKA = 2       # tazelemede yalnız en sık iki yol hatırlatılır
@@ -93,7 +95,7 @@ def icerik(con: sqlite3.Connection, satir: dict, kart_planda: bool = False) -> d
         gundem.append(__('Kartı birlikte oku') if kart else __('Kartı birlikte oku (bu planda yazılıyor)'))
     elif tur != "tazeleme":
         gundem.append(__('Konunun genel akışını anlat (yazılı çözüm yok)'))
-    gundem += [__('Vaka #{0}: “{1}” → {2}', [v['cagri_id'], v['belirti'][:70], v['adimlar'][0]]) for v in vakalar]
+    gundem += [__('Vaka #{0}: “{1}” → {2}', [v['cagri_id'], kisalt(v['belirti'], 70), v['adimlar'][0]]) for v in vakalar]
     if not vakalar and satir.get("vakasiz"):
         pass   # vakalar kart taslağında tek tek geçildi; burada tekrar edilmez
     elif not vakalar:
