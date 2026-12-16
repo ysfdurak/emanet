@@ -8,5 +8,9 @@
   var q = /[?&]lang=(en|tr)(?:&|$)/.exec(location.search);
   if (q) dil = q[1];
   else try { dil = localStorage.getItem('dil'); } catch (e) { /* depolama kapalı: Türkçe */ }
+  // index.html'deki hazır açılış metni Türkçe ve "Bugün" ekranınındır; başka dilde ya da ekranda bir an yanlış metin görünmesin
+  if (dil === 'en' || !/^(#genel)?$/.test(location.hash)) {
+    ['nav', 'ana'].forEach(function (k) { document.getElementById(k).textContent = ''; });
+  }
   if (dil === 'en') document.write('<script src="/i18n-en.js"><\/script>');
 })();

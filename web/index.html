@@ -18,10 +18,13 @@
     <div data-i18n class="demo">Demo · Yıldız Ev &amp; Yaşam (kurgusal veri)</div>
     <button type="button" class="dil-dugmesi" id="dil" lang="en" translate="no">English</button>
   </div>
-  <nav data-i18n-attr="aria-label" id="nav" aria-label="Bölümler"></nav>
+  <nav data-i18n-attr="aria-label" id="nav" aria-label="Bölümler"><button type="button" aria-current="page" disabled data-i18n>Bugün</button><button type="button" disabled data-i18n>Çağrılar</button><button type="button" disabled data-i18n>Riskler</button><button type="button" disabled data-i18n>Eğitim</button><button type="button" disabled data-i18n>Daha fazla</button></nav>
 </header>
 <nav data-i18n-attr="aria-label" id="altnav" class="altnav" aria-label="Alt bölümler" hidden></nav>
-<main id="ana" aria-live="polite"></main>
+<!-- Açılış ekranının değişmeyen üst kısmı (menü, başlık, giriş cümlesi) hazır gelir: telefonda app.js ve API yanıtları
+     beklenmeden okunur. Metinler app.js ile aynı olmalı (tests/test_acilis.py). İngilizcede ve başka ekrana bağlantıda
+     i18n-yukle.js burayı boşaltır. -->
+<main id="ana" class="acilis" aria-live="polite"><h2 data-i18n>Bugün</h2><p class="alt" data-i18n>Bilen kişi yokken iş durmasın. Aşağıda bugün dikkat isteyen işler var; her satırdaki düğme doğrudan yapılacak işi açar.</p><p class="kucuk" data-i18n>Yükleniyor…</p></main>
 <footer><span data-i18n>Emanet + Usta · Bütün kişi adları ve rakamlar kurgudur. Yaptığın değişiklikler yalnız sana görünür ve en geç ertesi gün silinir.</span> <a data-i18n id="gizlilik-baglanti" href="https://ysfdurak.com/tr/gizlilik/" rel="noopener" hidden>Gizlilik</a></footer>
 <div id="durum" class="gizli" role="status"></div>
 
