@@ -3,7 +3,7 @@
 Çalıştırma:  python -m emanet   (bkz. __main__.py; vekil başlıklarını uvicorn değil gercek_ip.py yorumlar)
 """
 from __future__ import annotations
-from .i18n import __, dil_ayarla, dil_geri_al, etkin_dil, katalog_yukle
+from .i18n import __, desen_cevir, dil_ayarla, dil_geri_al, etkin_dil, katalog_yukle
 
 import contextlib
 import contextvars
@@ -730,6 +730,7 @@ def cihaz(no: str):
 class EnvanterIstek(BaseModel):
     csv: str = Field(min_length=3, max_length=2_000_000)
     tam: bool = False
+    deneme: bool = False   # yazmadan say: kaç cihaz eklenir, güncellenir, hurdaya ayrılır
 
 
 @api.post("/api/cihazlar/envanter")
@@ -737,7 +738,7 @@ def cihaz_envanter(i: EnvanterIstek):
     """Demirbaş sisteminden alınan cihaz listesini (CSV) içe aktarır."""
     with KILIT:
         try:
-            return cagri_formu.envanter_ice_aktar(con, i.csv, i.tam)
+            return cagri_formu.envanter_ice_aktar(con, i.csv, i.tam, i.deneme)
         except ValueError as e:
             raise HTTPException(400, str(e))
 
@@ -1013,6 +1014,10 @@ _SAYI = re.compile(r"^-?[\d.]+(,\d+)?$")
 
 
 def _csv_hucre(x):
+    return _csv_guvenli(desen_cevir(x) if isinstance(x, str) else x)   # ?lang=en ile indirilen dosya İngilizce
+
+
+def _csv_guvenli(x):
     """Excel formül enjeksiyonu: =, +, -, @, sekme, satır başıyla başlayan metne ' eklenir; sayılar olduğu gibi kalır.
     (Konu ve kişi adları içe aktarılan dökümden gelebilir.)"""
     if isinstance(x, (int, float)) or x is None:
@@ -1037,8 +1042,8 @@ def risk_csv():
     for r in h:
         w.writerow([_csv_hucre(x) for x in [r["ad"], r["birim"], r["kaynak"], r["kritiklik"], r["puan"],
                     {"kirmizi": __('Yüksek'), "sari": __('Orta'), "yesil": __('Düşük'), "seyrek": __('Az veri')}[r["seviye"]] + ((' ' + __('(geçici)')) if r["gecici"] else ""),
-                    r["en_cok_cozen"]["ad"] if r["en_cok_cozen"] else "", str(r["yogunlasma"]).replace(".", ","),
-                    r["yetkin_sayisi"], r["beyan_sayisi"], "yok" if r["kartsiz"] else "var",
+                    r["en_cok_cozen"]["ad"] if r["en_cok_cozen"] else "", str(r["en_cok_cozen"]["pay"] if r["en_cok_cozen"] else "").replace(".", ","),
+                    r["yetkin_sayisi"], r["beyan_sayisi"], __('yok') if r["kartsiz"] else __('var'),
                     str(r["otomasyon_payi"]).replace(".", ","), " · ".join(r["nedenler"])]])
     return PlainTextResponse("\ufeff" + b.getvalue(), media_type="text/csv; charset=utf-8",
                              headers={"Content-Disposition": 'attachment; filename="emanet-risk-haritasi.csv"'})
@@ -1066,6 +1071,12 @@ def izin_kontrol(i: IzinIstek):
 def izin_kaydet(i: IzinIstek):
     with KILIT:
         return takip.izin_kaydet(con, i.kisi_id, i.baslangic, i.bitis)
+
+
+@api.post("/api/izin/{izin_id}/sil")
+def izin_sil(izin_id: int):
+    with KILIT:
+        return takip.izin_sil(con, izin_id)
 
 
 @api.get("/api/izinler")
@@ -1114,9 +1125,10 @@ def _plan_ve_takvim(i: PlanIstek) -> dict:
     takvim.ayar_dogrula(i.haftalik_sinir, i.oturum_saat, i.gunluk_oturum, i.calisma_gunu)
     with KILIT:
         p = egitim.plani_zenginlestir(con, risk.egitim_plani(con, i.butce_saat, i.yontem, i.kaydet))
+        izin = olcum.izin_gunleri(con)
     p["takvim"] = takvim.takvim_olustur(
         p["satirlar"], i.baslangic or takvim.sonraki_pazartesi(date.today()), i.haftalik_sinir,
-        i.oturum_saat, i.gunluk_oturum, i.calisma_gunu, i.hafta_sinir, set(i.kisi_yok))
+        i.oturum_saat, i.gunluk_oturum, i.calisma_gunu, i.hafta_sinir, set(i.kisi_yok), izin_gunleri=izin)
     return p
 
 
@@ -1284,9 +1296,9 @@ def egitim_takvimi_csv(butce_saat: int = 60, yontem: str = "optimum", haftalik_s
     w.writerow([__('Hafta'), __('Tarih'), __('Gün'), __('Konu'), __('Ne yapılacak'), __('Veren'), __('Alan'), __('Süre (saat)'), __('Oturum'), __('Oturumun gündemi')])
     for o in t["oturumlar"]:
         g = date.fromisoformat(o["tarih"])
-        w.writerow([_csv_hucre(x) for x in [o["hafta"], g.strftime("%d.%m.%Y"), o["gun"], o["kategori"], o["tur_adi"],
-                    o["ogreten"] or "", o["ogrenen"] or "", f"{o['saat']:g}".replace(".", ","),
-                    f"{o['parca']}/{o['parca_sayisi']}", " | ".join(o.get("gundem") or [])]])
+        w.writerow([_csv_hucre(x) for x in [o["hafta"], g.isoformat() if etkin_dil() == "en" else g.strftime("%d.%m.%Y"), o["gun"], o["kategori"], o["tur_adi"],
+                    o["ogreten"] or "", o["ogrenen"] or "", f"{o['saat']:g}" if etkin_dil() == "en" else f"{o['saat']:g}".replace(".", ","),
+                    __('{0}. oturum (toplam {1})', [o['parca'], o['parca_sayisi']]), " | ".join(o.get("gundem") or [])]])
     return PlainTextResponse("\ufeff" + b.getvalue(), media_type="text/csv; charset=utf-8",
                              headers={"Content-Disposition": 'attachment; filename="emanet-egitim-takvimi.csv"'})
 

@@ -69,6 +69,8 @@ def oku(metin: str) -> tuple[list[dict], list[str], dict]:
             if bos:
                 raise ValueError(__('{0} boş', [", ".join(bos)]))
             s["tarih"] = tarih_oku(r.get("tarih") or "")
+            if s["tarih"] > datetime.now() + timedelta(days=1):   # 1 gün pay: saat dilimi farkı
+                raise ValueError(__('tarih gelecekte'))
             if not bos_mu(r.get("sure_dk")):
                 dk = float(str(r["sure_dk"]).replace(",", "."))
             elif not bos_mu(r.get("kapanis")):
@@ -76,7 +78,7 @@ def oku(metin: str) -> tuple[list[dict], list[str], dict]:
             else:
                 raise ValueError(__('süre boş'))
             if dk < 0:
-                raise ValueError(__('kapanış açılıştan önce'))
+                raise ValueError(__('kapanış açılıştan önce') if bos_mu(r.get("sure_dk")) else __('süre eksi'))
             s["sure_dk"] = max(1, round(dk))     # aynı dakikada çözülen (ör. otomatik kapanan) çağrı 1 dk sayılır
             v = (r.get("vardiya") or "").strip().lower().replace("ü", "u").replace("ş", "s")
             s["vardiya"] = v if v in ("gunduz", "aksam", "gece") else None
