@@ -186,7 +186,7 @@ window.I18N_EN = {
  "Ayrıldı": "Left",
  "Ayrıldı olarak kaydet": "Record as left",
  "Ayrılık tek akıştır: {0}Biri yoksa → Devri başlat{1} ile son güne kadar her konu bir devralana geçer; devir tamamlanınca kişi ayrıldı olarak kaydedilir (pasif olur, risk haritası onsuz hesaplanır, açık çağrıları yeniden yönlendirilir, eğitim planındaki görevleri düşer).": "Leaving is a single flow: {0}If someone is away → Start the handover{1} hands each topic to a successor by the last day; when the handover completes, the person is recorded as left (deactivated, risk map calculated without them, open calls rerouted, training plan tasks dropped).",
- "Ayrılık ya da uzun süre yok": "No departure or long absence",
+ "Ayrılık ya da uzun süre yok": "Leaving or long absence",
  "Ayrılıyorsa: devri başlat": "If they are leaving: start the handover",
  "Ayrıntı": "Details",
  "Ayırma, kayıt, iade/imha kararı": "Separation, recording, return/disposal decision",
@@ -2420,5 +2420,12 @@ window.I18N_EN = {
  "“{0}” otomatik çözümünün bakımı devredildi (yeni sahibi {1})": "Maintenance of the automated solution \"{0}\" was handed over (new owner {1})",
  "← Biri yoksa": "← If someone is away",
  "← Kuyruk": "← Queue",
- "{0} {1} günü ayrılıyor: plana öğretmen ya da öğrenen olarak girmez.": "{0} is leaving ({1}): not included in the plan as a trainer or learner."
+ "{0} {1} günü ayrılıyor: plana öğretmen ya da öğrenen olarak girmez.": "{0} is leaving ({1}): not included in the plan as a trainer or learner.",
+ "Ayrıca {0} çağrı kişi atanmadan otomatik çözüldü.": "In addition, {0, plural, one {# call was} other {# calls were}} resolved automatically without a person.",
+ "ayrılan kişilerin son 90 günde çözdüğü {0} çağrının benzerleri kalanlara dağıtıldı": "calls like the {0} resolved by people who have left in the last 90 days are shared among those who remain",
+ "Son {0} günün {1} çözümünü ayrılan kişiler yapmıştı": "{1} of the resolutions in the last {0} days were by people who have left",
+ "60 günden uzun yokluk için “Ayrılık ya da uzun süre yok” bölümünü kullanın": "For an absence longer than 60 days, use the “Leaving or long absence” section",
+ "{0} tesisinde vardiyada {1} var ama bu konuda çözdüğü çağrı yok; konuyu bilen kişiye uzaktan yönlendirildi.": "{1} is on shift at {0} but has not resolved calls on this topic; it was routed remotely to someone who knows it.",
+ "Konuyu çözmeye en yakın kişi o; benzer çağrıları daha önce çözmemiş, yol gösterici aşağıda.": "They are the closest match for this topic; they have not resolved similar calls before, a guide is below.",
+ "Modelin en uygun bulduğu kişi o.": "They are the person the model found best suited."
 };

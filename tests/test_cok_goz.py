@@ -1,5 +1,6 @@
 """Çok gözlü taramada (17 Aralık 2026) doğrulanan hatalar: sayılar ekranlar arasında tutmalı, kayıtlı izin ve süren
 devir plana yansımalı, geçersiz ya da geri alınması zor iş sessizce yapılmamalı. Test adındaki M numarası tarama kaydıdır."""
+import json
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -271,3 +272,39 @@ def test_m43_m44_sinirlar(con):
     with pytest.raises(ValueError, match="uzun olamaz"):
         olcum.hedef_kaydet(con, 3, 600, 6)
     assert olcum.hedef_kaydet(con, 3, 30, 240)
+
+
+# --- Yeniden denetim (düzeltmeyi yapmamış ajan) ---
+
+def test_n1_ayrilan_kisinin_cagrilari_talepten_silinmez(con):
+    once = {r["kod"]: r for r in risk.risk_haritasi(con)}
+    degisim.kisi_ayrildi(con, kid(con, "Elif Kaya"))
+    sonra = {r["kod"]: r for r in risk.risk_haritasi(con)}
+    for kod, r in sonra.items():
+        assert r["toplam_cozum"] == once[kod]["toplam_cozum"], kod
+    d = max((r for r in sonra.values() if r["en_cok_cozen"]), key=lambda r: once[r["kod"]]["toplam_cozum"] - r["en_cok_cozen"]["adet"])
+    assert d["en_cok_cozen"]["pay"] == pytest.approx(d["en_cok_cozen"]["adet"] / d["toplam_cozum"], abs=0.001)
+    y = [e for e in risk.ya_giderse(con, kid(con, "Murat Özkan"), 21)["etkilenen"] if e["ayrilan_cozum"]]
+    assert y and all(e["beklenen_cagri"] > 0.5 for e in y)
+
+
+def test_n3_vardiyada_olan_kisiye_yerinde_yok_denmez(con):
+    selin = con.execute("SELECT * FROM kisi WHERE ad='Selin Koç'").fetchone()
+    con.execute("DELETE FROM musaitlik")
+    gorulen = 0
+    for (kat, ad) in con.execute("SELECT id, ad FROM kategori WHERE kaynak='usta'").fetchall():
+        for alan in ("donanim", "ag"):
+            s = json.dumps(usta.yonlendir(con, kat, vardiya="aksam", alan=alan, metin=ad, lokasyon_id=selin["lokasyon_id"]), ensure_ascii=False)
+            assert "Selin Koç akşam" not in s, (ad, alan)
+            gorulen += "vardiyada Selin Koç var" in s
+    assert gorulen   # durum örnek veride gerçekten oluşuyor; yoksa test bir şey denetlemez
+
+
+def test_n6_ingilizce_cihaz_turu_ayni_modele_girer(con):
+    cagri_formu.envanter_ice_aktar(con, "no;tür;model;tesis\nYZ-13;printer;Zebra ZT410;Gebze")
+    assert con.execute("SELECT tur FROM cihaz WHERE no='YZ-13'").fetchone()[0] == "yazici"
+
+
+def test_n7_denetlenemeyen_uzun_izin_kaydedilmez(con):
+    with pytest.raises(ValueError, match="60 gün"):
+        takip.izin_kaydet(con, kid(con, "Murat Özkan"), gun(5), gun(100))

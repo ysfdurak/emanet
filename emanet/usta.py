@@ -267,7 +267,8 @@ def yonlendir(con: sqlite3.Connection, kategori_id: int, simdi: datetime | None 
             adaylar = tesiste
         else:
             baska = [u for u in musait if u.get("lokasyon_id") == lokasyon_id]
-            yerinde_notu = (__('{0} tesisinde şu an yerinde bakabilecek kimse yok{1}; uzaktan yönlendirildi. Cihaz başında biri gerekirse tesis sorumlusuna haber verin.', [lok_ad, (' ' + __('({0} vardiyasında)', [', '.join(u['ad'] + ' ' + VARDIYA_AD.get(u['vardiya'], u['vardiya']) for u in baska)])
+            burada = [u["ad"] for u in baska if u["vardiya"] == vardiya]
+            yerinde_notu = __('{0} tesisinde vardiyada {1} var ama bu konuda çözdüğü çağrı yok; konuyu bilen kişiye uzaktan yönlendirildi.', [lok_ad, ", ".join(burada)]) if burada else (__('{0} tesisinde şu an yerinde bakabilecek kimse yok{1}; uzaktan yönlendirildi. Cihaz başında biri gerekirse tesis sorumlusuna haber verin.', [lok_ad, (' ' + __('({0} vardiyasında)', [', '.join(u['ad'] + ' ' + VARDIYA_AD.get(u['vardiya'], u['vardiya']) for u in baska)])
                                if baska else "")]))
     if not adaylar:
         return dict(kisi_id=None, ad=None, birim=birim_ad, vardiya=vardiya, olasilik=0,
@@ -318,7 +319,10 @@ def yonlendir(con: sqlite3.Connection, kategori_id: int, simdi: datetime | None 
         neden = __('Vardiyadakiler arasında modelin en uygun bulduğu kişi; benzer çağrıları daha önce çözmemiş, yol gösterici aşağıda.')
     else:
         neden = __('Vardiyadakiler arasında modelin en uygun bulduğu kişi.')
-    if adaylar is musait and musait[0]["vardiya"] != vardiya:
+    if secilen["vardiya"] != vardiya:
+        if not (komsu and n):
+            neden = (__('Konuyu çözmeye en yakın kişi o; benzer çağrıları daha önce çözmemiş, yol gösterici aşağıda.') if komsu else
+                     __('Modelin en uygun bulduğu kişi o.'))
         neden = (__('Bu vardiyada {0} kimse yok (izinde, raporlu ya da başka vardiyada); müsait olan en uygun kişiye atandı. {1}', ['ekipten' if ekip else 'birimden', neden]))
     if pay_karar:
         neden = pay_karar["neden"] + " " + neden

@@ -139,12 +139,16 @@ def _veri(con: sqlite3.Connection, simdi: datetime | None = None) -> dict:
     sayim: dict[int, dict[int, int]] = {k["id"]: {} for k in kategoriler}
     eski: dict[int, dict[int, int]] = {k["id"]: {} for k in kategoriler}
     son_cozum: dict[int, dict[int, str]] = {k["id"]: {} for k in kategoriler}
+    ayrilan = dict.fromkeys(sayim, 0)   # ayrılmış kişilerin bu pencerede çözdüğü: pay ve bilen sayılmaz ama talep onunla birliktedir
     for r in con.execute(
             "SELECT kategori_id, cozen_kisi_id, SUM(kapanis>=?) yeni, SUM(kapanis<? AND kapanis>=?) eski, "
             "MAX(kapanis) son FROM cagri WHERE durum='kapali' AND kapanis<=? AND kapanis>=? "
             "AND cozen_kisi_id IS NOT NULL GROUP BY 1,2", (esik, esik, eski_esik, son, eski_esik)):
-        if r["cozen_kisi_id"] not in kisiler or r["kategori_id"] not in sayim:
-            continue   # ayrılmış kişi ya da o tarihte geçerli olmayan (kapanmış / henüz açılmamış) konu
+        if r["kategori_id"] not in sayim:
+            continue   # o tarihte geçerli olmayan (kapanmış / henüz açılmamış) konu
+        if r["cozen_kisi_id"] not in kisiler:
+            ayrilan[r["kategori_id"]] += r["yeni"]
+            continue
         if r["yeni"]:
             sayim[r["kategori_id"]][r["cozen_kisi_id"]] = r["yeni"]
         if r["eski"]:
@@ -176,7 +180,7 @@ def _veri(con: sqlite3.Connection, simdi: datetime | None = None) -> dict:
             anahtar=[p for p in json.loads(g["anahtar_kisiler"]) if p in kisiler],
             eski_yetkin=eski_yetkin, eski_kart=eski_kart)
     return dict(kategoriler=kategoriler, kisiler=kisiler, sayim=sayim, eski=eski, son_cozum=son_cozum,
-                beyan=beyan, simdi=simdi, gecis=gecis)
+                beyan=beyan, simdi=simdi, gecis=gecis, ayrilan=ayrilan)
 
 
 def _kume(haric) -> set[int]:
@@ -275,7 +279,8 @@ def risk_haritasi(con: sqlite3.Connection, simdi: datetime | None = None, haric_
         en_cok = sirali[0] if sirali else None
         # Metinde kişinin gerçek payı yazılır. "yogunlasma" puan içindir: düzenli çözen kimse yoksa 1 sayılır,
         # cümleye konursa iki kişinin birer çözdüğü konuda "%100'ünü X çözüyor" der.
-        en_pay = en_cok[1] / sum(s.values()) if en_cok else 0.0
+        en_pay = en_cok[1] / (sum(s.values()) + v["ayrilan"][k["id"]]) if en_cok else 0.0
+        toplam_cozum = h["toplam_cozum"] + v["ayrilan"][k["id"]]
         nedenler = []
         seyrek = seyrek_mi(sum(tam.values()), k["kritiklik"], bool(yeni))
         if seyrek:
@@ -291,6 +296,8 @@ def risk_haritasi(con: sqlite3.Connection, simdi: datetime | None = None, haric_
             nedenler.append(__('Çağrıların {0} {1} çözüyor', [yuzde(en_pay, 'ini'), v['kisiler'][en_cok[0]]['ad']]))
         if h["yetkin_sayisi"] <= 1:
             nedenler.append(__('Yedek yok') if h["yetkin_sayisi"] == 1 else __('Konuyu düzenli çözen kimse yok'))
+        if v["ayrilan"][k["id"]]:
+            nedenler.append(__('Son {0} günün {1} çözümünü ayrılan kişiler yapmıştı', [PENCERE_GUN, v["ayrilan"][k["id"]]]))
         if h["kartsiz"]:
             nedenler.append(__('Yazılı çözüm yok'))
             if k["kaynak"] == "usta" and k["not_orani"] is not None and k["not_orani"] < 0.4:
@@ -312,8 +319,8 @@ def risk_haritasi(con: sqlite3.Connection, simdi: datetime | None = None, haric_
             kaynak=("Usta" if k["kaynak"] == "usta" else k["kaynak"]),
             kritiklik=k["kritiklik"], puan=h["puan"], ham=round(h["ham"], 2), seviye=h["seviye"],
             yogunlasma=h["yogunlasma"], yetkin_sayisi=h["yetkin_sayisi"], yedek_riski=h["yedek_riski"],
-            kartsiz=h["kartsiz"], toplam_cozum=h["toplam_cozum"],
-            gunluk_cagri=round(h["toplam_cozum"] / PENCERE_GUN, 2),
+            kartsiz=h["kartsiz"], toplam_cozum=toplam_cozum,
+            gunluk_cagri=round(toplam_cozum / PENCERE_GUN, 2),
             en_cok_cozen=(dict(kisi_id=en_cok[0], ad=v["kisiler"][en_cok[0]]["ad"], adet=en_cok[1], pay=round(en_pay, 3)) if en_cok else None),
             yetkinler=[v["kisiler"][p]["ad"] for p in yetkinler],
             beyan_sayisi=len(beyan), gercek_sayisi=len([p for p in yetkinler]),
@@ -405,7 +412,8 @@ def ya_giderse(con: sqlite3.Connection, kisi_id: int, gun: int = 21, dakika_mali
                simdi: datetime | None = None) -> dict:
     """Bir kişi 'gun' gün yoksa ne olur?
 
-    Beklenen çağrı = konunun günlük çağrı sayısı × gün × kişinin o konudaki payı
+    Beklenen çağrı = konunun günlük çağrı sayısı × gün × kişinin o konudaki payı (pay bugün çalışanlar arasındadır; ayrılmış
+                     kişilerin çözdüğü çağrılar da gelmeye devam eder, kalanlara paylarına göre dağılır)
     Süre çarpanı   = geride yetkin biri varsa 1,1 · yoksa ama kart varsa 1,5 · ikisi de yoksa 2,5
     Ek bekleme     = beklenen çağrı × konunun temel çözüm süresi × (çarpan − 1)
     """
@@ -426,7 +434,7 @@ def ya_giderse(con: sqlite3.Connection, kisi_id: int, gun: int = 21, dakika_mali
             continue
         toplam = sum(s.values())
         o, y = once[k["id"]], sonra[k["id"]]
-        beklenen = toplam / PENCERE_GUN * gun * benim / toplam
+        beklenen = (toplam + v["ayrilan"][k["id"]]) / PENCERE_GUN * gun * benim / toplam
         carpan = 1.1 if y["yetkin_sayisi"] >= 1 else (1.5 if k["kart_var"] else 2.5)
         ek_dk = beklenen * k["temel_sure_dk"] * (carpan - 1)
         etkilenen.append(dict(
@@ -434,7 +442,7 @@ def ya_giderse(con: sqlite3.Connection, kisi_id: int, gun: int = 21, dakika_mali
             puan_once=o["puan"], puan_sonra=y["puan"], seviye_once=o["seviye"], seviye_sonra=y["seviye"],
             kalan_yetkin=y["yetkin_sayisi"], kalan_yetkinler=y["yetkinler"], kart_var=bool(k["kart_var"]),
             beklenen_cagri=round(beklenen, 1), sure_carpani=carpan, ek_dakika=round(ek_dk),
-            yedeksiz=y["yetkin_sayisi"] == 0))
+            ayrilan_cozum=v["ayrilan"][k["id"]], yedeksiz=y["yetkin_sayisi"] == 0))
     etkilenen.sort(key=lambda e: (-e["puan_sonra"], -e["ek_dakika"]))
     toplam_dk = sum(e["ek_dakika"] for e in etkilenen)
     etki_id = {e["kategori_id"] for e in etkilenen}
@@ -450,7 +458,7 @@ def ya_giderse(con: sqlite3.Connection, kisi_id: int, gun: int = 21, dakika_mali
         beklenen_cagri=round(sum(e["beklenen_cagri"] for e in etkilenen), 1),
         ek_dakika=toplam_dk, ek_saat=round(toplam_dk / 60, 1),
         dakika_maliyeti=dakika_maliyeti, tl_etkisi=round(toplam_dk * dakika_maliyeti),
-        ozet_once=ozet(list(once.values())),         ozet_sonra=ozet([sonra[i] if i in etki_id else r for i, r in once.items()]),
+        ozet_once=ozet(list(once.values())), ozet_sonra=ozet([sonra[i] if i in etki_id else r for i, r in once.items()]),
         ayrilacaklar=[dict(ad=v["kisiler"][p]["ad"], cikis_tarihi=c) for p, c in sorted(giden.items(), key=lambda x: x[1])],
         ozet=(__('{0} {1} gün yoksa {2} konu etkilenir, {3} konu yedeksiz kalır; beklenen ek bekleme {4} saat.', [p['ad'], gun, len(etkilenen), len(yedeksiz), str(round(toplam_dk / 60, 1)).replace('.', ',')])),
     )

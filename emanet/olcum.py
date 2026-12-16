@@ -220,6 +220,7 @@ def cagri_olculeri(con: sqlite3.Connection, gun: int = 30, simdi: datetime | Non
                 hizmet_p90_dk=round(_yuzdelik(hizmet, 0.9)) if hizmet else None,
                 tepki_ortanca_dk=round(median(tepki)) if tepki else None, tepki_olculen=len(tepki),
                 toplam_saat=toplam,
+                otomatik=sum(1 for c in kapanan if c["otomatik"]),
                 otomatik_pay=round(sum(c["otomatik"] for c in kapanan) / len(kapanan), 2) if kapanan else 0,
                 yeniden_acilan=len(yeniden),
                 ilk_seferde=round(1 - len(yeniden) / len(kapanan), 2) if kapanan else None,

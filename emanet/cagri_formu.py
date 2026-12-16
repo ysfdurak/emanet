@@ -413,7 +413,8 @@ _ENVANTER_AD = {"no": "no", "numara": "no", "cihaz": "no", "cihaz no": "no", "et
                 "konum": "yer", "lokasyon": "yer", "seri no": "seri_no", "seri": "seri_no", "seri_no": "seri_no",
                 "durum": "durum", "tesis": "lokasyon", "lokasyon": "lokasyon", "depo": "lokasyon", "şube": "lokasyon"}
 _TUR = {"yazici": "yazici", "yazıcı": "yazici", "etiket yazıcısı": "yazici", "terminal": "terminal",
-        "el terminali": "terminal", "rf terminal": "terminal"}
+        "el terminali": "terminal", "rf terminal": "terminal", "printer": "yazici", "label printer": "yazici",
+        "handheld": "terminal", "handheld terminal": "terminal"}
 
 
 def _baslik(a: str | None) -> str:

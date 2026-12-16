@@ -76,6 +76,10 @@ def test_m29_sure_sifir_kabul_edilmez(sayfa):  # noqa: F811
     sayfa.click("#kp")
     sayfa.wait_for_function("() => /1 ile/.test(document.querySelector('#durum').textContent)")
     assert not istek and sayfa.get_attribute("#ks", "aria-invalid") == "true"
+    sayfa.fill("#ks", "")   # boş bırakınca açılıştan beri geçen süre uyarısız yazılıyordu (yeniden denetim N2)
+    sayfa.click("#kp")
+    sayfa.wait_for_timeout(300)
+    assert not istek
     sayfa.fill("#ks", "7")
     with sayfa.expect_response(re.compile("/kapat$")) as y:
         sayfa.click("#kp")

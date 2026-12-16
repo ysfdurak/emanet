@@ -130,6 +130,8 @@ def izin_kaydet(con: sqlite3.Connection, kisi_id: int, baslangic, bitis, tur: st
     bas, bit = _tarih(baslangic), _tarih(bitis)
     if bit < bas:
         raise ValueError(__('Bitiş, başlangıçtan önce olamaz'))
+    if (bit - bas).days > 60:   # kontrol() ile aynı sınır: denetlenemeyen izin sessizce kaydedilmez
+        raise ValueError(__('60 günden uzun yokluk için “Ayrılık ya da uzun süre yok” bölümünü kullanın'))
     if not con.execute("SELECT 1 FROM kisi WHERE id=?", (kisi_id,)).fetchone():
         raise ValueError(__('Kişi bulunamadı'))
     if con.execute("SELECT 1 FROM musaitlik WHERE kisi_id=? AND baslangic<=? AND bitis>=?",
