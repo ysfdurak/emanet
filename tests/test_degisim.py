@@ -214,3 +214,15 @@ def test_yersiz_cagri_farkli_yerlerdeki_cagrilarla_birlesmez(con):
         usta.cagri_ac(con, f"{yer} yazıcısında ribon bitti, soluk basıyor", "Depolama", 2, kategori_id=kat, acan_kisi=k)
     c = usta.cagri_ac(con, "Yazıcıda ribon bitti galiba, soluk basıyor", "Depolama", 2, kategori_id=kat, acan_kisi=kisiler[3])
     assert not c["toplu"]
+
+
+def test_gelecekteki_cagri_toplu_arizaya_sayilmaz(con):
+    """Örnek veride bugünün ilerleyen saatinde açılmış çağrılar var; gece yarısından sonra yeni çağrı onlarla birleşiyor,
+    otomatik çözüm hiç başlamıyordu (testler 00.00–06.30 arasında kırmızı oluyordu)."""
+    kat = kid(con, "ETIKET_YAZICI")
+    simdi = datetime.now().replace(microsecond=0)
+    con.execute("UPDATE cagri SET durum='kapali' WHERE durum='acik'")
+    idler = [con.execute("INSERT INTO cagri(metin,acan_birim,aciliyet,kategori_id,durum,acilis,vardiya,kaynak,acan_kisi) "
+                         "VALUES('Yazıcı basmıyor','Depo',2,?,'acik',?,'gunduz','usta',?)",
+                         (kat, (simdi + timedelta(hours=s)).isoformat(timespec="minutes"), f"Kişi {s}")).lastrowid for s in (0, 2, 4)]
+    assert A.toplu_kontrol(con, idler[0], simdi) is None

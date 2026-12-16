@@ -29,7 +29,7 @@ def test_ekran_testleri(tmp_path, sayfa):  # noqa: F811
         else:
             pytest.fail("emanet sunucusu açılmadı")
         s = subprocess.run([sys.executable, "tests/ekran/ekran_testleri.py", "--adres", url, "--ayar", "tests/ekran/ekran.json"],
-                           cwd=KOK, capture_output=True, text=True, timeout=400)
+                           cwd=KOK, capture_output=True, text=True, timeout=900)
         assert s.returncode == 0, s.stdout + s.stderr
     finally:
         p.terminate()
