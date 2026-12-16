@@ -142,13 +142,15 @@ async function git(sayfa, veri) {
   // Telefonda geri tuşu uygulamadan çıkmasın: her sayfa geçmişe eklenir (aynı sayfanın yenilenmesi eklenmez)
   if (!_geri && !ayni) history.pushState({sayfa, veri}, "", "#" + sayfa); else if (!_geri) history.replaceState({sayfa, veri}, "", "#" + sayfa);
   const ana = $("#ana"); ana.onclick = ana.onchange = ana.oninput = null;
-  ana.innerHTML = ('<p class="kucuk">' + __('Yükleniyor…') + '</p>');
+  // İlk açılışta index.html'deki hazır üst kısım veri gelene kadar kalır (silinip yeniden çizilmesin)
+  if (!(sayfa === "genel" && ana.classList.contains("acilis") && ana.firstElementChild)) ana.innerHTML = ('<p class="kucuk">' + __('Yükleniyor…') + '</p>');
   const no = gezinti;
   try { await CIZ[sayfa](veri); if (no === gezinti && (sayfa === "giderse" || sayfa === "izin")) surenDevirler(); } catch (e) {
     if (e instanceof Eskidi || no !== gezinti) return;   // kullanıcı başka ekrana geçti: yeni ekrana dokunma
     ana.innerHTML = ('<div class="kart">' + __('Bu bölüm yüklenemedi: {0}', [kac(e.message)]) + '</div>');
   }
   if (no !== gezinti) return;
+  ana.classList.remove("acilis");
   window.scrollTo(0, 0);
   const b = $(`#altnav [aria-current=page]`); if (b) b.scrollIntoView({inline: "nearest", block: "nearest"});
 }
@@ -1215,7 +1217,9 @@ CIZ.nasil = async () => {
 };
 
 (async () => {
-  T = await api("tanimlar");
+  try { T = await api("tanimlar"); } catch (e) {   // hazır "Yükleniyor…" sonsuza dek kalmasın
+    $("#ana").innerHTML = ('<div class="kart">' + __('Bu bölüm yüklenemedi: {0}', [kac(e.message)]) + '</div>'); return;
+  }
   if (T.mod === "yerel") $(".demo").textContent = __('Yerel veri · bu makinede');
   const s = location.hash.slice(1);
   git(CIZ[s] && s !== "detay" ? s : "genel");
