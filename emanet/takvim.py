@@ -65,7 +65,8 @@ def takvim_olustur(satirlar: list[dict], baslangic: date, haftalik_sinir: float 
                    oturum_saat: float = 1.0, gunluk_oturum: int = 1, calisma_gunu: int = 5,
                    hafta_sinir: dict[int, float] | None = None,
                    kisi_yok: set[tuple[int, int]] | None = None, ilk_gun: date | None = None,
-                   kisi_sinir: dict[int, float] | None = None) -> dict:
+                   kisi_sinir: dict[int, float] | None = None,
+                   izin_gunleri: dict[int, set[date]] | None = None) -> dict:
     """Plan satırlarını haftalara ve günlere yerleştirir.
 
     satirlar: risk.egitim_plani()["satirlar"] (sırası korunur: en riskli konu önce).
@@ -74,6 +75,7 @@ def takvim_olustur(satirlar: list[dict], baslangic: date, haftalik_sinir: float 
       hafta_sinir: {hafta: saat} o hafta için kişi başı sınır; 0 = o hafta eğitim yok (ötelendi).
       kisi_yok: {(kişi, hafta)} o kişi o hafta eğitime giremez (izin, yoğunluk).
       kisi_sinir: {kişi: saat} bu kişinin haftalık sınırı genel sınırdan farklıysa (devirde devralanlar).
+      izin_gunleri: {kişi: günler} kayıtlı izin ve raporlar (olcum.izin_gunleri); o güne oturum konmaz.
     Hafta numarası takvim kayınca değişmez: "3. hafta" hep başlangıçtan sonraki üçüncü haftadır.
     """
     ayar_dogrula(haftalik_sinir, oturum_saat, gunluk_oturum, calisma_gunu)
@@ -88,6 +90,7 @@ def takvim_olustur(satirlar: list[dict], baslangic: date, haftalik_sinir: float 
     bas_sira = ((ilk - baslangic).days // 7) * calisma_gunu + min(ilk.weekday(), calisma_gunu) if ilk >= baslangic else 0
 
     kisi_sinir = kisi_sinir or {}
+    izin_gunleri = izin_gunleri or {}
 
     def sinir(hafta0: int, kisi: int | None = None) -> float:
         h = hafta_sinir.get(hafta0 + 1)
@@ -115,7 +118,8 @@ def takvim_olustur(satirlar: list[dict], baslangic: date, haftalik_sinir: float 
                 hafta, gun_ici = divmod(gun_sira, calisma_gunu)
                 if hafta >= EN_FAZLA_HAFTA:
                     raise ValueError(__('Bu ayarlarla takvim iki yıldan uzun sürüyor; haftalık sınırı artırın'))
-                if all(haftalik[(k, hafta)] + sure <= sinir(hafta, k) + 1e-9 and gunluk[(k, gun_sira)] < gunluk_oturum
+                gun = baslangic + timedelta(weeks=hafta, days=gun_ici)
+                if all(gun not in izin_gunleri.get(k, ()) and haftalik[(k, hafta)] + sure <= sinir(hafta, k) + 1e-9 and gunluk[(k, gun_sira)] < gunluk_oturum
                        and (k, hafta + 1) not in kisi_yok for k in kisiler):
                     break
                 gun_sira += 1

@@ -17,7 +17,7 @@ Görüşme soruları sistemin tek başına çıkaramayacağı bilgiyi (dış ile
 dönemsel işler) yakalar. Çıktı, ayrılan, devralanlar ve yöneticinin onaylayacağı devir tutanağıdır.
 """
 from __future__ import annotations
-from .i18n import __, veri
+from .i18n import __, desen_cevir, veri
 
 import json
 import math
@@ -25,7 +25,7 @@ import random
 import sqlite3
 from datetime import date, datetime, timedelta
 
-from . import egitim, risk, takip, takvim
+from . import egitim, olcum, risk, takip, takvim
 from .egitim import BILEN_ESIK
 
 GORUSME_SORULARI = [
@@ -60,7 +60,7 @@ def _cevap(deger) -> dict:
 
 def tarih_tr(iso: str) -> str:
     g = date.fromisoformat(iso[:10])
-    return f"{g.day} {AYLAR[g.month - 1]}"
+    return f"{g.day} {veri(AYLAR[g.month - 1])}"
 
 
 def _simdi(simdi: datetime | None) -> datetime:
@@ -126,6 +126,14 @@ def _konu_durumu(con, d: dict, k: dict, v: dict) -> dict:
     tam = 0 if zaten else (math.ceil(ogr / 3 * 2) / 2 if dv in eski else ogr)
     kalan_saat = round(tam * (3 - asama) / 3 * 2) / 2
     ayrilan_pay = round(sayim.get(d["kisi_id"], 0) / toplam, 2) if toplam else 0.0
+    if d["kisi_id"] not in v["kisiler"]:
+        # Devir kapanınca kişi pasif olur ve sayımdan çıkar; payı çıkış günündeki pencereden okunur ki ona bağlı
+        # kontrol maddeleri (yazılmamış kart) listeden sessizce düşmesin.
+        son = min(v["simdi"].isoformat(timespec="minutes"), d["cikis_tarihi"] + "T23:59")
+        ilk = (datetime.fromisoformat(son) - timedelta(days=risk.PENCERE_GUN)).isoformat(timespec="minutes")
+        n, hepsi = con.execute("SELECT COALESCE(SUM(cozen_kisi_id=?),0), COUNT(*) FROM cagri WHERE kategori_id=? AND durum='kapali' "
+                               "AND cozen_kisi_id IS NOT NULL AND kapanis BETWEEN ? AND ?", (d["kisi_id"], kid, ilk, son)).fetchone()
+        ayrilan_pay = round(n / hepsi, 2) if hepsi else 0.0
     return dict(kategori_id=kid, ad=k["ad"], kritiklik=k["kritiklik"], devralan_id=dv, devralan=k["devralan"], ayrilan_pay=ayrilan_pay,
                 devralan_vardiya=k["devralan_vardiya"], izledi=bool(k["izledi"]), asama=asama, aciklama=adim,
                 devirden_once=once, devirden_sonra=sonra, zaten_biliyor=zaten,
@@ -162,6 +170,11 @@ def durum(con: sqlite3.Connection, devir_id: int, simdi: datetime | None = None)
                          "WHERE m.devir_id=? AND m.yapildi=1", (devir_id,)):
         maddeler.append(dict(kod=x["kod"], metin=__('“{0}” otomatik çözümünün bakımı devredildi (yeni sahibi {1})', [x['ad'], x['sahip']]),
                              yapildi=True, otomatik=True))
+    # Kişi ayrılırken sahipsiz kalanlar (degisim.kisi_ayrildi yazar): yeni sahibi bulununca yapıldı sayılır
+    for x in con.execute("SELECT m.kod, r.kod AS rkod, r.ad, r.sahip FROM devir_madde m JOIN recete r ON 'sahip:' || r.kod = m.kod "
+                         "WHERE m.devir_id=? AND m.yapildi=0", (devir_id,)):
+        maddeler.append(dict(kod=x["kod"], metin=__('“{0}” otomatik çözümünün bakımı başka birine verilsin', [x['ad']]),
+                             yapildi=bool(x["sahip"]), otomatik=True))
     # Kart: yazılı çözümü olmayan konular ve devir sırasında kartı yazılanlar
     yazilan = {r[0] for r in con.execute("SELECT DISTINCT kategori_id FROM cozum_karti WHERE olusturma>=?", (d["baslangic"],))}
     # Kartı ayrılan kişi yazar, ama yalnız asıl ustası olduğu (çözümlerin en az %40'ı onda) konularda
@@ -214,10 +227,12 @@ def durum(con: sqlite3.Connection, devir_id: int, simdi: datetime | None = None)
         s.update(egitim.icerik(con, s, kart_planda=s["kategori_id"] in kartli))
     devralan_idleri = {k["devralan_id"] for k in konular if k["devralan_id"]}
 
+    izinler = olcum.izin_gunleri(con)
+
     def tk_kur(ayrilan_saat: float, devralan_saat: float) -> dict:
         # Ayrılan ve devralanın sınırı ayrı: devralanın da günlük işi var, ama devraldığı iş onun gelecekteki işi
         return takvim.takvim_olustur(satirlar, simdi.date(), ayrilan_saat, 1.0, 1, 5, ilk_gun=simdi.date(),
-                                     kisi_sinir={i: devralan_saat for i in devralan_idleri})
+                                     kisi_sinir={i: devralan_saat for i in devralan_idleri}, izin_gunleri=izinler)
     a0, v0 = d["haftalik_sinir"], d["devralan_sinir"]
     t = tk_kur(a0, v0) if satirlar else None
     def gec_kalanlar(tk) -> list[dict]:
@@ -262,6 +277,10 @@ def durum(con: sqlite3.Connection, devir_id: int, simdi: datetime | None = None)
         else:
             cozum = __('Haftada 20 saat bile yetmiyor: konuyu birden çok devralana bölün ya da çıkışı erteleyin')
         uyarilar.append(dict(seviye="kirmizi", metin=__('{0} konu çıkış gününe yetişmiyor: {1}. {2}; ya da konuyu başka biriyle paylaştırın.', [len(yetismeyen), ", ".join(__('{0} (devir {1} biter)', [y['ad'], tarih_tr(y['bitis'])]) for y in yetismeyen), cozum])))
+    izinli = [(ad, sum(simdi.date() <= g <= date.fromisoformat(d["cikis_tarihi"]) for g in izinler.get(i, ())))
+              for i, ad in {d["kisi_id"]: d["ad"], **{k["devralan_id"]: k["devralan"] for k in konular if k["devralan_id"]}}.items()]
+    if satirlar and any(n for _, n in izinli):
+        uyarilar.append(dict(seviye="sari", metin=__('Son güne kadar izinli olanlar: {0}. O günlere oturum konmadı.', [", ".join(__('{0} ({1} gün)', [ad, n]) for ad, n in izinli if n)])))
     if farkli_vardiya:
         uyarilar.append(dict(seviye="sari", metin=__('Devralan farklı vardiyada: {0}. Yanında öğrenme için usta ile devralanın vardiyalarını birkaç gün çakıştırın.', [", ".join(farkli_vardiya)])))
     if not [k for k in konular if k["devralan_id"]]:
@@ -399,14 +418,14 @@ ASAMA_ADI = ["Başlamadı", "İzledi", "Birlikte çözüyor", "Tek başına"]
 def tutanak(con: sqlite3.Connection, devir_id: int, simdi: datetime | None = None) -> str:
     """Onaylanacak devir tutanağı (Markdown)."""
     d = durum(con, devir_id, simdi)
-    s = [f"# Devir tutanağı: {d['kisi']['ad']}", "",
-         __('- Birim: {0}', [d['kisi']['birim']]) + '  ', __('- Devir başlangıcı: {0}', [d['baslangic']]) + '  ',
+    s = [__('# Devir tutanağı: {0}', [d['kisi']['ad']]), "",
+         __('- Birim: {0}', [veri(d['kisi']['birim'])]) + '  ', __('- Devir başlangıcı: {0}', [d['baslangic']]) + '  ',
          __('- Son çalışma günü: {0} ({1} gün kaldı)', [d['cikis_tarihi'], d['gun_kaldi']]) + '  ',
-         __('- Durum: {0}/{1} konu devredildi ({2} konuda devralan işi zaten biliyordu), {3}/{4} madde tamam', [d['ozet']['tamam'] - d['ozet']['zaten'], d['ozet']['konu'] - d['ozet']['zaten'], d['ozet']['zaten'], d['ozet']['madde_tamam'], d['ozet']['madde']]), "", "## Konular", "",
+         __('- Durum: {0}/{1} konu devredildi ({2} konuda devralan işi zaten biliyordu), {3}/{4} madde tamam', [d['ozet']['tamam'] - d['ozet']['zaten'], d['ozet']['konu'] - d['ozet']['zaten'], d['ozet']['zaten'], d['ozet']['madde_tamam'], d['ozet']['madde']]), "", __('## Konular'), "",
          __('| Konu | Devralan | Aşama | Kanıt |'), "| --- | --- | --- | --- |"]
     for k in d["konular"]:
-        s.append(f"| {k['ad']} | {k['devralan'] or '—'} | {ASAMA_ADI[k['asama']]} | {k['aciklama']} |")
-    s += ["", "## Kontrol listesi", ""] + [f"- [{'x' if m['yapildi'] else ' '}] {m['metin']}" for m in d["maddeler"]]
+        s.append(f"| {veri(k['ad'])} | {k['devralan'] or '—'} | {veri(ASAMA_ADI[k['asama']])} | {desen_cevir(k['aciklama'])} |")
+    s += ["", __('## Kontrol listesi'), ""] + [f"- [{'x' if m['yapildi'] else ' '}] {desen_cevir(m['metin'])}" for m in d["maddeler"]]
     s += ["", __('## Bilgi aktarım görüşmesi'), ""]
     for g in d["gorusme"]:
         s += [f"**{g['soru']}**", "", __('_Bilgi türü: {0}_', [g['tur']]), "", (g["cevap"] or __('_(cevaplanmadı)_')), ""]
@@ -421,9 +440,9 @@ def tutanak(con: sqlite3.Connection, devir_id: int, simdi: datetime | None = Non
         s += [__('- {0}: {1}, devralanın kapattığı çağrı {2}/{3}', [veri(e['ad']), e['devralan'] or __('devralan yok'), e['tek_basina'], e['gerekli']]) for e in d["kapanis"]["eksik"]]
         s += [""]
     if d["uyarilar"]:
-        s += ["## Açık riskler", ""] + [f"- {u['metin']}" for u in d["uyarilar"]] + [""]
-    s += ["## Onay", "", __('| Rol | Ad | İmza / tarih |'), "| --- | --- | --- |", __('| Ayrılan | {0} | |', [d['kisi']['ad']])]
-    s += [f"| Devralan | {ad} | |" for ad in dict.fromkeys(k["devralan"] for k in d["konular"] if k["devralan"])]
+        s += [__('## Açık riskler'), ""] + [f"- {desen_cevir(u['metin'])}" for u in d["uyarilar"]] + [""]
+    s += [__('## Onay'), "", __('| Rol | Ad | İmza / tarih |'), "| --- | --- | --- |", __('| Ayrılan | {0} | |', [d['kisi']['ad']])]
+    s += [__('| Devralan | {0} | |', [ad]) for ad in dict.fromkeys(k["devralan"] for k in d["konular"] if k["devralan"])]
     s += [__('| Yönetici | | |'), ""]
     return "\n".join(s)
 
@@ -439,7 +458,7 @@ def ilerlet_demo(con: sqlite3.Connection, devir_id: int, gun: int = 14, tohum: i
     con.execute("UPDATE devir SET baslangic=? WHERE id=?", (bas.isoformat(timespec="minutes"), devir_id))
     saat = {"gunduz": (8, 16), "aksam": (16, 24), "gece": (0, 8)}
     uretilen = 0
-    for k in con.execute("SELECT dk.kategori_id, dk.devralan_id, p.vardiya, c.temel_sure_dk, c.kaynak, c.ad "
+    for k in con.execute("SELECT dk.kategori_id, dk.devralan_id, p.vardiya, p.lokasyon_id, c.temel_sure_dk, c.kaynak, c.ad "
                          "FROM devir_konu dk JOIN kategori c ON c.id=dk.kategori_id JOIN kisi p ON p.id=dk.devralan_id "
                          "WHERE dk.devir_id=?", (devir_id,)).fetchall():
         r = rnd.random()
@@ -453,10 +472,11 @@ def ilerlet_demo(con: sqlite3.Connection, devir_id: int, gun: int = 14, tohum: i
             sure = max(5, round(k["temel_sure_dk"] * rnd.uniform(1.1, 1.5)))
             con.execute(
                 "INSERT INTO cagri(metin,acan_birim,aciliyet,kategori_id,onerilen_kategori_id,durum,atanan_kisi_id,"
-                "cozen_kisi_id,acilis,kapanis,sure_dk,vardiya,kaynak) VALUES(?,?,?,?,?,'kapali',?,?,?,?,?,?,?)",
+                "cozen_kisi_id,acilis,kapanis,sure_dk,vardiya,kaynak,lokasyon_id) VALUES(?,?,?,?,?,'kapali',?,?,?,?,?,?,?,?)",
                 (__('{0} (devir sürecinde)', [k['ad']]), 'Depolama', 2, k["kategori_id"], k["kategori_id"], k["devralan_id"],
                  k["devralan_id"], acilis.isoformat(timespec="minutes"),
-                 (acilis + timedelta(minutes=sure)).isoformat(timespec="minutes"), sure, k["vardiya"], k["kaynak"]))
+                 (acilis + timedelta(minutes=sure)).isoformat(timespec="minutes"), sure, k["vardiya"], k["kaynak"],
+                 k["lokasyon_id"] if k["kaynak"] == "usta" else None))
             uretilen += 1
     con.commit()
     return dict(uretilen_cagri=uretilen, gun=gun)

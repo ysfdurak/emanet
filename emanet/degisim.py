@@ -300,6 +300,9 @@ def kisi_ayrildi(con: sqlite3.Connection, kisi_id: int, tarih=None) -> dict:
     once = risk.ozet(risk.risk_haritasi(con))
     con.execute("UPDATE kisi SET aktif=0, cikis=? WHERE id=?", (tarih, kisi_id))
     # Ayrılık tek kayıttır: açık devri varsa o da kapanır (devir ekranı ile değişimler ekranı aynı sonucu verir)
+    # Sahipsiz kalacak otomatik çözümler devrin kontrol listesinde açık madde olarak kalır (devir.durum okur)
+    con.execute("INSERT OR IGNORE INTO devir_madde(devir_id,kod,yapildi) SELECT d.id, 'sahip:' || r.kod, 0 FROM devir d "
+                "JOIN recete r ON r.sahip=? AND r.tur!='taslak' WHERE d.kisi_id=? AND d.durum='acik'", (p["ad"], kisi_id))
     devir_kapandi = con.execute("UPDATE devir SET durum='tamam' WHERE kisi_id=? AND durum='acik'", (kisi_id,)).rowcount
     con.execute("DELETE FROM egitim_plani WHERE durum='planlandi' AND (ogrenen_id=? OR ogreten_id=?)", (kisi_id, kisi_id))
     sahipsiz = [r[0] for r in con.execute("SELECT ad FROM recete WHERE sahip=?", (p["ad"],))]

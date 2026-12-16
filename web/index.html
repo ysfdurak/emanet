@@ -14,7 +14,7 @@
 <body>
 <header class="ust">
   <div class="ic">
-    <div class="marka">Emanet<small data-i18n>Bilgi kişide kalmasın</small></div>
+    <h1 class="marka">Emanet<small data-i18n>Bilgi kişide kalmasın</small></h1>
     <div data-i18n class="demo">Demo · Yıldız Ev &amp; Yaşam (kurgusal veri)</div>
     <button type="button" class="dil-dugmesi" id="dil" lang="en" translate="no">English</button>
   </div>
@@ -24,9 +24,10 @@
 <!-- Açılış ekranının değişmeyen üst kısmı (menü, başlık, giriş cümlesi) hazır gelir: telefonda app.js ve API yanıtları
      beklenmeden okunur. Metinler app.js ile aynı olmalı (tests/test_acilis.py). İngilizcede ve başka ekrana bağlantıda
      i18n-yukle.js burayı boşaltır. -->
-<main id="ana" class="acilis" aria-live="polite"><h2 data-i18n>Bugün</h2><p class="alt" data-i18n>Bilen kişi yokken iş durmasın. Aşağıda bugün dikkat isteyen işler var; her satırdaki düğme doğrudan yapılacak işi açar.</p><p class="kucuk" data-i18n>Yükleniyor…</p></main>
+<main id="ana" class="acilis"><h2 data-i18n>Bugün</h2><p class="alt" data-i18n>Bilen kişi yokken iş durmasın. Aşağıda bugün dikkat isteyen işler var; her satırdaki düğme doğrudan yapılacak işi açar.</p><p class="kucuk" data-i18n>Yükleniyor…</p></main>
 <footer><span data-i18n>Emanet + Usta · Bütün kişi adları ve rakamlar kurgudur. Yaptığın değişiklikler yalnız sana görünür ve en geç ertesi gün silinir.</span> <a data-i18n id="gizlilik-baglanti" href="https://ysfdurak.com/tr/gizlilik/" rel="noopener" hidden>Gizlilik</a></footer>
 <div id="durum" class="gizli" role="status"></div>
+<div id="duyuru" class="gizli-etiket" role="status"></div>
 
 <script src="/i18n-yukle.js"></script>
 <script src="/i18n.js"></script>

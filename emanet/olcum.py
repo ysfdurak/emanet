@@ -79,6 +79,8 @@ def hedef_kaydet(con: sqlite3.Connection, aciliyet: int, tepki_dk: int | None, c
     for x in (tepki_dk, cozum_dk):
         if x is not None and not 5 <= x <= 60 * 24 * 14:
             raise ValueError(__('Hedef 5 dakika ile 14 gün arasında olmalı'))
+    if tepki_dk and cozum_dk and tepki_dk > cozum_dk:
+        raise ValueError(__('İlk tepki hedefi çözüm hedefinden uzun olamaz'))
     h = hedefler(con)
     if tepki_dk is None and cozum_dk is None:
         h.pop(aciliyet, None)
@@ -99,6 +101,7 @@ def _yuzdelik(degerler: list[float], p: float) -> float | None:
 
 def _gecisler(con: sqlite3.Connection, ids: list[int]) -> tuple[dict[int, list], dict[int, datetime]]:
     """Çağrı başına bilgi bekleme aralıkları ve ilk işleme alınma anı (durum geçişlerinden)."""
+    from .usta import ASAMA_AD
     araliklar: dict[int, list] = defaultdict(list)
     ilk_islem: dict[int, datetime] = {}
     if not ids:
@@ -111,7 +114,8 @@ def _gecisler(con: sqlite3.Connection, ids: list[int]) -> tuple[dict[int, list],
         for r in satir:
             z = datetime.fromisoformat(r["zaman"][:16])
             a = r["aciklama"] or ""
-            if "→ İşlemde" in a and r["cagri_id"] not in ilk_islem and a.startswith((__('Atandı'), __('Açık'))):
+            # Geçmiş veritabanında Türkçedir: __() ile aranırsa İngilizce istekte hiçbir satır tutmaz
+            if "→ İşlemde" in a and r["cagri_id"] not in ilk_islem and a.startswith((ASAMA_AD["atandi"], ASAMA_AD["acik"])):
                 ilk_islem[r["cagri_id"]] = z
             if "→ Bilgi bekleniyor" in a:
                 acik[r["cagri_id"]] = z
@@ -126,7 +130,7 @@ def _bekleme_dk(con: sqlite3.Connection, ids: list[int]) -> dict[int, float]:
     return {k: sum((b - a).total_seconds() / 60 for a, b in v) for k, v in ar.items()}
 
 
-def _izinler(con: sqlite3.Connection) -> dict[int, set[date]]:
+def izin_gunleri(con: sqlite3.Connection) -> dict[int, set[date]]:
     out: dict[int, set[date]] = defaultdict(set)
     for r in con.execute("SELECT kisi_id, baslangic, bitis FROM musaitlik"):
         g, s = date.fromisoformat(r["baslangic"]), date.fromisoformat(r["bitis"])
@@ -143,7 +147,7 @@ def cagri_olculeri(con: sqlite3.Connection, gun: int = 30, simdi: datetime | Non
     bas = (simdi - timedelta(days=gun)).isoformat(timespec="minutes")
     usta_birim = tuple(K.USTA_BIRIMLERI)
     vardiya = {r["id"]: r["vardiya"] for r in con.execute("SELECT id, vardiya FROM kisi")}
-    izin = _izinler(con)
+    izin = izin_gunleri(con)
     hd = hedefler(con)
     kapanan = [dict(r) for r in con.execute(
         "SELECT c.id, c.kategori_id, k.ad AS konu, c.cozen_kisi_id, c.sure_dk, c.otomatik, c.teyit, c.acilis, c.kapanis, "
@@ -216,6 +220,7 @@ def cagri_olculeri(con: sqlite3.Connection, gun: int = 30, simdi: datetime | Non
                 hizmet_p90_dk=round(_yuzdelik(hizmet, 0.9)) if hizmet else None,
                 tepki_ortanca_dk=round(median(tepki)) if tepki else None, tepki_olculen=len(tepki),
                 toplam_saat=toplam,
+                otomatik=sum(1 for c in kapanan if c["otomatik"]),
                 otomatik_pay=round(sum(c["otomatik"] for c in kapanan) / len(kapanan), 2) if kapanan else 0,
                 yeniden_acilan=len(yeniden),
                 ilk_seferde=round(1 - len(yeniden) / len(kapanan), 2) if kapanan else None,
@@ -243,8 +248,9 @@ def cagri_olculeri(con: sqlite3.Connection, gun: int = 30, simdi: datetime | Non
 
     # Kişi: üzerindeki açık iş, kapattığı, konuya göre hızı (yalnız kendi vardiyasındaki süre), ilk tepki
     kisiler = []
-    for p in con.execute("SELECT k.id, k.ad, k.vardiya, b.ad AS birim FROM kisi k JOIN birim b ON b.id=k.birim_id "
-                         f"WHERE b.ad IN ({','.join('?' * len(usta_birim))}) AND k.cikis IS NULL ORDER BY k.ad", usta_birim):
+    # Ayrılan kişi de listededir (dönemde kapattığı varsa): yoksa kişi toplamı üstteki "kapanan" sayısını tutmaz
+    for p in con.execute("SELECT k.id, k.ad, k.vardiya, k.aktif, b.ad AS birim FROM kisi k JOIN birim b ON b.id=k.birim_id "
+                         f"WHERE b.ad IN ({','.join('?' * len(usta_birim))}) ORDER BY k.ad", usta_birim):
         uzerinde = [a for a in acik if a["atanan_kisi_id"] == p["id"]]
         kendi = [c for c in kapanan if c["cozen_kisi_id"] == p["id"]]
         oran = [c["net"] / konu_ortanca[c["kategori_id"]] for c in kendi if konu_ortanca.get(c["kategori_id"])]
@@ -253,7 +259,7 @@ def cagri_olculeri(con: sqlite3.Connection, gun: int = 30, simdi: datetime | Non
         if not uzerinde and not kendi:
             continue
         kisiler.append(dict(
-            kisi_id=p["id"], ad=p["ad"], birim=p["birim"], vardiya=p["vardiya"],
+            kisi_id=p["id"], ad=p["ad"], birim=p["birim"], vardiya=p["vardiya"], ayrildi=not p["aktif"],
             uzerinde=len(uzerinde), islemde=sum(1 for a in uzerinde if a["asama"] == "islemde"),
             bekliyor=sum(1 for a in uzerinde if a["asama"] == "bilgi_bekleniyor"),
             yuksek=sum(1 for a in uzerinde if a["aciliyet"] == 3),
@@ -262,7 +268,8 @@ def cagri_olculeri(con: sqlite3.Connection, gun: int = 30, simdi: datetime | Non
             konuya_gore=round(median(oran), 2) if oran else None,
             tepki_ortanca_dk=round(median(tp)) if tp else None,
             konu_sayisi=len({c["kategori_id"] for c in kendi}), yeniden_acilan=yn))
-    ort_yuk = (sum(k["uzerinde"] for k in kisiler) / len(kisiler)) if kisiler else 0
+    calisan = [k for k in kisiler if not k["ayrildi"]]
+    ort_yuk = (sum(k["uzerinde"] for k in calisan) / len(calisan)) if calisan else 0
     for k in kisiler:   # iş yükü ortalamanın iki katı ve en az 3: dengelemek gerekir
         k["yuk_fazla"] = k["uzerinde"] >= 3 and k["uzerinde"] >= 2 * ort_yuk
 
@@ -287,6 +294,11 @@ def cagri_olculeri(con: sqlite3.Connection, gun: int = 30, simdi: datetime | Non
                              ortanca_hizmet_dk=round(median([c["hizmet"] for c in kc])) if kc else None,
                              acik=sum(1 for a in acik if a["lokasyon_id"] == l["id"]),
                              yerinde_kisi=[dict(ad=k["ad"], vardiya=k["vardiya"]) for k in yerinde]))
+    tesissiz = [c for c in kapanan if not c["lokasyon_id"]], [a for a in acik if not a["lokasyon_id"]]
+    if any(tesissiz) and not lokasyon_id:   # tesis toplamları genel sayıyı tutsun
+        tesisler.append(dict(lokasyon_id=None, ad=__('Tesisi yazılmamış'), kapanan=len(tesissiz[0]),
+                             ortanca_hizmet_dk=round(median([c["hizmet"] for c in tesissiz[0]])) if tesissiz[0] else None,
+                             acik=len(tesissiz[1]), yerinde_kisi=[]))
     from .yonlendirme import kural_onerileri, yonlendirme_olculeri
     yon = yonlendirme_olculeri(con, bas, lokasyon_id)
     yon["kural_onerileri"] = kural_onerileri(con, simdi)

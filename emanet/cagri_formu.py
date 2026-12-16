@@ -398,6 +398,8 @@ def tekrarlayan_cihazlar(con: sqlite3.Connection, simdi: datetime | None = None)
     for r in con.execute("SELECT cihaz, COUNT(*) n, MAX(acilis) son FROM cagri WHERE cihaz IS NOT NULL AND acilis>=? "
                          "GROUP BY cihaz HAVING COUNT(*)>=? ORDER BY n DESC, cihaz", (esik, TEKRAR_ESIK)):
         kayit = cihaz_kaydi(con, r["cihaz"])
+        if kayit and kayit["durum"] != "aktif":   # hurdadaki cihaz için "değişim konuşulmalı" denmez
+            continue
         out.append(dict(no=r["cihaz"], cagri=r["n"], son=r["son"], model=kayit["model"] if kayit else None,
                         yer=kayit["yer"] if kayit else None))
     return out
@@ -411,7 +413,8 @@ _ENVANTER_AD = {"no": "no", "numara": "no", "cihaz": "no", "cihaz no": "no", "et
                 "konum": "yer", "lokasyon": "yer", "seri no": "seri_no", "seri": "seri_no", "seri_no": "seri_no",
                 "durum": "durum", "tesis": "lokasyon", "lokasyon": "lokasyon", "depo": "lokasyon", "şube": "lokasyon"}
 _TUR = {"yazici": "yazici", "yazıcı": "yazici", "etiket yazıcısı": "yazici", "terminal": "terminal",
-        "el terminali": "terminal", "rf terminal": "terminal"}
+        "el terminali": "terminal", "rf terminal": "terminal", "printer": "yazici", "label printer": "yazici",
+        "handheld": "terminal", "handheld terminal": "terminal"}
 
 
 def _baslik(a: str | None) -> str:
@@ -421,10 +424,11 @@ def _baslik(a: str | None) -> str:
     return (a or "").strip().replace("İ", "i").lower().replace("\u0307", "")
 
 
-def envanter_ice_aktar(con: sqlite3.Connection, metin: str, tam: bool = False) -> dict:
+def envanter_ice_aktar(con: sqlite3.Connection, metin: str, tam: bool = False, deneme: bool = False) -> dict:
     """Demirbaş sisteminden alınan CSV'yi cihaz tablosuna yazar (varsa günceller).
     Sütunlar: no (gerekli), tür, model, yer, seri no, durum. tam=True: listede olmayan aktif cihazlar hurdaya ayrılır
-    (tam döküm geldiğinde; kısmi dökümde kullanılmaz)."""
+    (tam döküm geldiğinde; kısmi dökümde kullanılmaz). deneme=True: hiçbir şey yazmadan ne olacağını sayar (ekran hurdaya
+    ayırmadan önce kaç cihaz olduğunu sorar)."""
     import csv
     import io
     metin = (metin or "").lstrip("﻿").strip()
@@ -452,6 +456,8 @@ def envanter_ice_aktar(con: sqlite3.Connection, metin: str, tam: bool = False) -
         if (r.get("lokasyon") or "").strip():   # tesis adı yoksa eklenir (envanter tesisin kaynağıdır)
             ad = r["lokasyon"].strip()[:60]
             row = next((x for x in con.execute("SELECT id, ad FROM lokasyon") if kucult(x["ad"]) == kucult(ad)), None)
+            if not row:
+                hatalar.append(__('{0}. satır: “{1}” tesisi yoktu, yeni tesis olarak eklendi', [i, ad]))
             lok = row["id"] if row else con.execute("INSERT INTO lokasyon(ad) VALUES(?)", (ad,)).lastrowid
         vals = [tur, (r.get("model") or "").strip()[:60] or None, (r.get("yer") or "").strip()[:60] or None,
                 (r.get("seri_no") or "").strip()[:60] or None, durum, simdi, lok]
@@ -470,9 +476,10 @@ def envanter_ice_aktar(con: sqlite3.Connection, metin: str, tam: bool = False) -
             if n not in gorulen:
                 con.execute("UPDATE cihaz SET durum='hurda', guncelleme=? WHERE no=?", (simdi, n))
                 hurdaya += 1
-    con.commit()
+    toplam = con.execute("SELECT COUNT(*) FROM cihaz WHERE durum='aktif'").fetchone()[0]
+    con.rollback() if deneme else con.commit()
     return dict(eklenen=eklenen, guncellenen=guncellenen, hurdaya=hurdaya, hatalar=hatalar[:20],
-                toplam=con.execute("SELECT COUNT(*) FROM cihaz WHERE durum='aktif'").fetchone()[0])
+                toplam=toplam, deneme=deneme)
 
 
 def envanter_ozeti(con: sqlite3.Connection, simdi: datetime | None = None) -> dict:
@@ -482,7 +489,7 @@ def envanter_ozeti(con: sqlite3.Connection, simdi: datetime | None = None) -> di
     esik = (simdi - timedelta(days=90)).isoformat(timespec="minutes")
     modeller = [dict(r) for r in con.execute(
         "SELECT d.tur, d.model, COUNT(DISTINCT d.no) cihaz, "
-        "(SELECT COUNT(*) FROM cagri c JOIN cihaz e ON e.no=c.cihaz WHERE e.model IS d.model AND e.tur=d.tur AND c.acilis>=?) cagri "
+        "(SELECT COUNT(*) FROM cagri c JOIN cihaz e ON e.no=c.cihaz WHERE e.model IS d.model AND e.tur=d.tur AND e.durum='aktif' AND c.acilis>=?) cagri "
         "FROM cihaz d WHERE d.durum='aktif' GROUP BY d.tur, d.model ORDER BY d.tur, d.model", (esik,))]
     for m in modeller:
         m["cihaz_basi"] = round(m["cagri"] / m["cihaz"], 1) if m["cihaz"] else 0

@@ -519,7 +519,7 @@ def kapanis_sonrasi(con: sqlite3.Connection, cagri_id: int, notu: str | None, co
     if c["acan_kisi"]:
         ozet = (notu or __('çözüm notu yazılmadı')).split("\n")[0]
         _mesaj(con, None, cagri_id, c["acan_kisi"], "talep_eden", "teyit",
-               __('#{0} numaralı çağrınız kapandı ({1}). Sorununuz çözüldü mü?', [cagri_id, ozet]),
+               __('#{0} numaralı çağrınız çözüldü olarak işaretlendi ({1}). Sorununuz çözüldü mü?', [cagri_id, ozet]),
                ['Evet, çözüldü', __('Hayır, devam ediyor')])
     if c["olay_id"] and not kardes:
         for k in con.execute("SELECT id FROM cagri WHERE olay_id=? AND durum='acik' AND id!=?",
@@ -619,16 +619,19 @@ def recete_adaylari(con: sqlite3.Connection, esik: int = ADAY_ESIK) -> list[dict
     cevrilen = {r[0] for r in con.execute("SELECT kaynak_not FROM recete WHERE kaynak_not IS NOT NULL")}
     satirlar = con.execute(
         "SELECT c.kategori_id, k.ad AS kategori, k.kod AS kategori_kod, k.temel_sure_dk, c.cozum_notu, COUNT(*) n, "
-        "AVG(c.sure_dk) ort, MIN(c.kapanis) ilk, MAX(c.kapanis) son, GROUP_CONCAT(DISTINCT p.ad) kisiler "
+        "AVG(c.sure_dk) ort, GROUP_CONCAT(DISTINCT p.ad) kisiler "
         "FROM cagri c JOIN kategori k ON k.id=c.kategori_id LEFT JOIN kisi p ON p.id=c.cozen_kisi_id "
         "WHERE c.kaynak='usta' AND c.durum='kapali' AND c.cozum_notu IS NOT NULL AND c.otomatik=0 "
         "AND COALESCE(c.teyit,1)=1 GROUP BY c.kategori_id, c.cozum_notu HAVING COUNT(*)>=? ORDER BY n DESC", (esik,))
     var = {r[0] for r in con.execute("SELECT kategori_kod FROM recete WHERE tur IN ('talep','onarim')")}
+    # Aylık sıklık bütün adaylarda aynı döneme bölünür; her not kendi ilk-son tarihine bölünürse 24 kez yazılan
+    # "ayda 4,1", 23 kez yazılan "ayda 4,2" çıkıyordu.
+    ilk, son = con.execute("SELECT MIN(kapanis), MAX(kapanis) FROM cagri WHERE kaynak='usta' AND durum='kapali'").fetchone()
+    gun = max(30, (datetime.fromisoformat(son) - datetime.fromisoformat(ilk)).days) if ilk else 30
     sonuc = []
     for r in satirlar:
         if r["cozum_notu"] in cevrilen:
             continue
-        gun = max(30, (datetime.fromisoformat(r["son"]) - datetime.fromisoformat(r["ilk"])).days)
         ayda = r["n"] / gun * 30
         sonuc.append(dict(kategori_id=r["kategori_id"], kategori=r["kategori"], adimlar=r["cozum_notu"].split("\n"),
                           not_metni=r["cozum_notu"], tekrar=r["n"], ayda=round(ayda, 1),
@@ -742,7 +745,7 @@ def isten_cikis(con: sqlite3.Connection, ad: str) -> dict:
     _hesap_yaz(con, h)
     _mesaj(con, o, None, K.BIRIM_YONETICI.get(h["birim"], "Birim yöneticisi"), "yonetici", "bilgi",
            __('{0} için hesaplar kapatıldı, lisanslar geri alındı.{1}', [ad, (' ' + __('{0} cihazının teslim alınması gerekiyor.', [h['cihaz']]) if h["cihaz"] else "")]))
-    o["durum"], o["bitis"] = "basarili", _simdi()
+    o["durum"], o["bitis"] = ("kismi" if h["cihaz"] else "basarili"), _simdi()   # cihaz teslimi insanda: tamamı bitmedi
     con.execute("UPDATE recete SET deneme=deneme+1, basari=basari+1 WHERE kod='ISTEN_CIKIS'")
     _kaydet(con, o)
     con.commit()
@@ -958,12 +961,21 @@ def ozet(con: sqlite3.Connection) -> dict:
 
 # ---------------------------------------------------------------- demo senaryoları
 
+def _hesap_tesisi(con: sqlite3.Connection, h: dict) -> int | None:
+    """Çağrıyı açan demo çalışanının tesisi: bilgisayarı envanterdeyse oradaki, değilse merkez (ilk tesis). Formdan açılan
+    çağrıda tesis hep vardır; senaryonunki boş kalırsa tesis toplamları ve kuyruk süzgeci bu çağrıyı göremez."""
+    r = con.execute("SELECT lokasyon_id FROM cihaz WHERE no=? AND lokasyon_id IS NOT NULL", (h["cihaz"],)).fetchone() \
+        or con.execute("SELECT id FROM lokasyon ORDER BY id LIMIT 1").fetchone()
+    return r[0] if r else None
+
+
 def senaryo(con: sqlite3.Connection, ad: str) -> dict:
     """Demo için hazır çağrılar. Talep eden, gerçek bir hesabı olan kurgusal bir kişidir."""
     from . import usta
     hesaplar = [dict(r) for r in con.execute("SELECT * FROM hesap WHERE durum='aktif' ORDER BY ad")]
     rnd = random.Random()
     h = rnd.choice(hesaplar)
+    tesis = lambda k: _hesap_tesisi(con, k)
     ozel = {
         "kurulum_eksik": (__('Bilgisayarıma BarTender kurulabilir mi? Etiket şablonu hazırlayacağım.'), 2),
         "kurulum_hizli": (__('Power BI kurulumu gerekiyor, bilgisayarım {0}.', [h['cihaz']]), 1),
@@ -977,17 +989,18 @@ def senaryo(con: sqlite3.Connection, ad: str) -> dict:
     }
     if ad == "toplu":
         sonuc = []
+        ayni = tesis(h)   # aynı koridor = aynı tesis; farklı tesisler tek olayda birleşmez
         for i, kisi in enumerate(rnd.sample(hesaplar, 3)):
             metin = [__('B koridoru bölgesinde kablosuz ağ sürekli kopuyor.'), __('Wi-Fi çekmiyor, tüm cihazlar düştü, B koridoru.'),
                      __('B koridoru tarafında kablosuz ağ hiç görünmüyor.')][i]
-            sonuc.append(usta.cagri_ac(con, metin, kisi["birim"], 3, acan_kisi=kisi["ad"]))
+            sonuc.append(usta.cagri_ac(con, metin, kisi["birim"], 3, acan_kisi=kisi["ad"], lokasyon_id=ayni))
         return dict(senaryo=ad, cagrilar=[dict(id=c["id"], olay=c.get("toplu")) for c in sonuc], cagri_id=sonuc[-1]["id"])
     if ad == "bozulma":
         return _bozulma(con, hesaplar, rnd)
     if ad not in ozel:
         raise ValueError(__('Bilinmeyen senaryo'))
     metin, acil = ozel[ad]
-    c = usta.cagri_ac(con, metin, h["birim"], acil, acan_kisi=h["ad"])
+    c = usta.cagri_ac(con, metin, h["birim"], acil, acan_kisi=h["ad"], lokasyon_id=tesis(h))
     return dict(senaryo=ad, cagri_id=c["id"], oto=c.get("otomasyon"))
 
 
@@ -1007,6 +1020,6 @@ def _bozulma(con, hesaplar: list[dict], rnd: random.Random) -> dict:
     sonuc = []
     for m, yer in zip(metinler, rnd.sample(K.YERLER, len(metinler))):   # farklı yerler: toplu arıza değil
         h = rnd.choice(hesaplar)
-        c = usta.cagri_ac(con, m.format(y=yer), h["birim"], 2, kategori_id=kat, acan_kisi=h["ad"])
+        c = usta.cagri_ac(con, m.format(y=yer), h["birim"], 2, kategori_id=kat, acan_kisi=h["ad"], lokasyon_id=_hesap_tesisi(con, h))
         sonuc.append(c["id"])
     return dict(senaryo="bozulma", cagrilar=sonuc, cagri_id=sonuc[-1], saglik=saglik(con, "YAZICI"))

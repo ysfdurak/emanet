@@ -151,5 +151,6 @@ def test_ise_giris_ve_cikis(con):
     once = con.execute("SELECT kullanilan FROM lisans WHERE yazilim='BarTender Designer'").fetchone()[0]
     con.execute("UPDATE hesap SET yazilimlar='[\"BarTender Designer\"]' WHERE ad='Ece Yalın'")
     o = A.isten_cikis(con, "Ece Yalın")
-    assert o["durum"] == "basarili" and A._hesap(con, "Ece Yalın")["durum"] == "kapali"
+    # Hesap kapandı ama bilgisayarın teslimi insana kaldı: "otomatik çözüldü" değil "kısmen tamamlandı"
+    assert o["durum"] == "kismi" and A._hesap(con, "Ece Yalın")["durum"] == "kapali"
     assert con.execute("SELECT kullanilan FROM lisans WHERE yazilim='BarTender Designer'").fetchone()[0] == once - 1

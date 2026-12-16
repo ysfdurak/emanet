@@ -437,11 +437,12 @@ def egitim_plani_oner(butce_saat: int = 40, yontem: str = "optimum", haftalik_si
     with KILIT:
         c = baglanti()
         p = egitim.plani_zenginlestir(c, risk.egitim_plani(c, butce_saat, yontem))
+        izin = olcum.izin_gunleri(c)
     p.pop("harita_sonra", None)
     for s in p["satirlar"]:
         s.pop("vakalar", None)   # gündemde vaka numaraları var; ayrıntı için egitim_icerigi aracı
     t = takvim.takvim_olustur(p["satirlar"], takvim.sonraki_pazartesi(date.today()), haftalik_sinir,
-                              oturum_saat, gunluk_oturum, calisma_gunu)
+                              oturum_saat, gunluk_oturum, calisma_gunu, izin_gunleri=izin)
     # Sohbette okunur kalsın: oturumlar haftaya göre kısa satırlar
     t["haftalar"] = {}
     for o in t.pop("oturumlar"):

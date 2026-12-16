@@ -26,7 +26,7 @@ def _son_sozcuk(n: int) -> str:
 
 
 def ek(n: int, tur: str) -> str:
-    """tur: 'i' (8'i), 'in' (%45'in), 'ini' (%67'sini), 'ine' (%40'ına), 'inde' (3'ünde), 'inden' (%60'ından), 'de' (5'te), 'e' (6'ya)."""
+    """tur: 'i' (8'i), 'si' (%42'si), 'in' (%45'in), 'ini' (%67'sini), 'ine' (%40'ına), 'inde' (3'ünde), 'inden' (%60'ından), 'de' (5'te), 'e' (6'ya)."""
     s = _son_sozcuk(n)
     unlu = next(c for c in reversed(s) if c in "aeıioöuü")
     dort = {"a": "ı", "ı": "ı", "o": "u", "u": "u", "e": "i", "i": "i", "ö": "ü", "ü": "ü"}[unlu]
@@ -34,6 +34,8 @@ def ek(n: int, tur: str) -> str:
     unluyle = s[-1] in "aeıioöuü"
     if tur == "i":
         return ("y" if unluyle else "") + dort
+    if tur == "si":
+        return ("s" if unluyle else "") + dort
     if tur == "in":
         return ("n" if unluyle else "") + dort + "n"
     if tur == "ini":
@@ -49,6 +51,15 @@ def ek(n: int, tur: str) -> str:
     if tur == "e":
         return ("y" if unluyle else "") + iki
     raise ValueError(tur)
+
+
+def kisalt(metin: str, n: int) -> str:
+    """En çok n karakter; sözcük ortasından kesmez, kesildiyse "…" ekler."""
+    metin = (metin or "").strip()
+    if len(metin) <= n:
+        return metin
+    bas = metin[:n].rsplit(" ", 1)[0] if " " in metin[:n] else metin[:n]
+    return bas.rstrip(" ,;:.") + "…"
 
 
 def sayi(n: int, tur: str) -> str:

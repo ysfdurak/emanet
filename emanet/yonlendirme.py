@@ -76,7 +76,8 @@ def aktar(con: sqlite3.Connection, cagri_id: int, neden: str, alan: str | None =
     if mudur_neden and k:
         kisi_id, atama_notu = k["id"], __('{0} {1} karar verecek: {2}', [k['rol'], k['ad'], mudur_neden])
     else:
-        a = usta.yonlendir(con, yeni_kat, simdi, c["vardiya"], c["metin"], c["acan_birim"], c["aciliyet"],
+        # Aktarma şimdi yapılır: adaylar çağrının açıldığı vardiyadan değil şu anki vardiyadan seçilir
+        a = usta.yonlendir(con, yeni_kat, simdi, None, c["metin"], c["acan_birim"], c["aciliyet"],
                            c["lokasyon_id"], yeni_alan, haric={gonderen_id} if gonderen_id else None)
         kisi_id, atama_notu = a["kisi_id"], a["neden"]
     ad = lambda x: K.ALANLAR.get(x, (x or "-",))[0]

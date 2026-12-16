@@ -11,7 +11,7 @@
   dikkat            Genel bakışın "bugün neye bakmalıyım" listesi: her uyarı ilgili ekrana götürür.
 """
 from __future__ import annotations
-from .i18n import __
+from .i18n import __, desen_cevir, veri
 
 import random
 import sqlite3
@@ -40,6 +40,9 @@ def _izinliler(con, bas: date, bit: date, haric: int | None = None) -> dict[int,
 def _izin_etkisi(con, v: dict, kisi_id: int, bas: date, bit: date) -> list[dict]:
     """Kişinin yetkin olduğu her konu için, o tarihlerde geride kimin kalacağı."""
     diger_izin = _izinliler(con, bas, bit, haric=kisi_id)
+    for p, cikis in risk.ayrilacaklar(con).items():   # izin bitmeden ayrılan biri yedek değildir
+        if p != kisi_id and cikis < bit.isoformat():
+            diger_izin.setdefault(p, {})
     kisi = v["kisiler"][kisi_id]
     sonuc = []
     for k in v["kategoriler"]:
@@ -127,12 +130,25 @@ def izin_kaydet(con: sqlite3.Connection, kisi_id: int, baslangic, bitis, tur: st
     bas, bit = _tarih(baslangic), _tarih(bitis)
     if bit < bas:
         raise ValueError(__('Bitiş, başlangıçtan önce olamaz'))
+    if (bit - bas).days > 60:   # kontrol() ile aynı sınır: denetlenemeyen izin sessizce kaydedilmez
+        raise ValueError(__('60 günden uzun yokluk için “Ayrılık ya da uzun süre yok” bölümünü kullanın'))
     if not con.execute("SELECT 1 FROM kisi WHERE id=?", (kisi_id,)).fetchone():
         raise ValueError(__('Kişi bulunamadı'))
+    if con.execute("SELECT 1 FROM musaitlik WHERE kisi_id=? AND baslangic<=? AND bitis>=?",
+                   (kisi_id, bas.isoformat(), bit.isoformat())).fetchone():
+        raise ValueError(__('Bu kişinin o tarihleri kapsayan bir izni zaten kayıtlı'))
     con.execute("INSERT INTO musaitlik(kisi_id,baslangic,bitis,tur) VALUES(?,?,?,?)",
                 (kisi_id, bas.isoformat(), bit.isoformat(), tur))
     con.commit()
     return dict(kaydedildi=True, kisi_id=kisi_id, baslangic=bas.isoformat(), bitis=bit.isoformat())
+
+
+def izin_sil(con: sqlite3.Connection, izin_id: int) -> dict:
+    """Yanlış ya da iptal edilen izin kaydını siler. Düzeltmek = silip doğrusunu kaydetmek."""
+    if not con.execute("DELETE FROM musaitlik WHERE id=?", (izin_id,)).rowcount:
+        raise ValueError(__('İzin kaydı bulunamadı'))
+    con.commit()
+    return dict(silindi=True, id=izin_id)
 
 
 # ---------------------------------------------------------------- 3. eğitim planı takibi
@@ -209,6 +225,7 @@ def plan_simule_et(con: sqlite3.Connection, gun: int = 30, tohum: int = 7) -> di
     plan_an = simdi - timedelta(days=gun + 2)
     con.execute("UPDATE egitim_plani SET olusturma=?", (plan_an.isoformat(timespec="minutes"),))
     kisi_vardiya = {r["id"]: r["vardiya"] for r in con.execute("SELECT id, vardiya FROM kisi")}
+    kisi_tesis = {r["id"]: r["lokasyon_id"] for r in con.execute("SELECT id, lokasyon_id FROM kisi")}
     saat = {"gunduz": (8, 16), "aksam": (16, 24), "gece": (0, 8)}
     uretilen, yazilan = 0, 0
     for s in satirlar:
@@ -223,22 +240,22 @@ def plan_simule_et(con: sqlite3.Connection, gun: int = 30, tohum: int = 7) -> di
                 metin = _usta_metni(s["kod"], rnd) if s["kaynak"] == "usta" else s["kategori"]
                 con.execute(
                     "INSERT INTO cagri(metin,acan_birim,aciliyet,kategori_id,onerilen_kategori_id,durum,atanan_kisi_id,"
-                    "cozen_kisi_id,acilis,kapanis,sure_dk,vardiya,kaynak) VALUES(?,?,?,?,?,'kapali',?,?,?,?,?,?,?)",
+                    "cozen_kisi_id,acilis,kapanis,sure_dk,vardiya,kaynak,lokasyon_id) VALUES(?,?,?,?,?,'kapali',?,?,?,?,?,?,?,?)",
                     (metin, __('Döküm') if s["kaynak"] != "usta" else rnd.choice(K.ACAN_BIRIMLER), 2, s["kategori_id"],
                      s["kategori_id"], s["ogrenen_id"], s["ogrenen_id"], acilis.isoformat(timespec="minutes"),
-                     (acilis + timedelta(minutes=sure)).isoformat(timespec="minutes"), sure, vd, s["kaynak"]))
+                     (acilis + timedelta(minutes=sure)).isoformat(timespec="minutes"), sure, vd, s["kaynak"],
+                     kisi_tesis.get(s["ogrenen_id"]) if s["kaynak"] == "usta" else None))
                 uretilen += 1
         elif rnd.random() < 0.85:
             an = (plan_an + timedelta(days=rnd.randint(2, gun))).isoformat(timespec="minutes")
-            if s["kaynak"] == "usta":
-                notu = con.execute("SELECT cozum_notu FROM cagri WHERE kategori_id=? AND cozum_notu IS NOT NULL "
-                                   "GROUP BY cozum_notu ORDER BY COUNT(*) DESC LIMIT 1", (s["kategori_id"],)).fetchone()
-                con.execute("INSERT INTO cozum_karti(kategori_id,baslik,adimlar,kok_neden,yazan_kisi_id,olusturma) "
-                            "VALUES(?,?,?,?,?,?)", (s["kategori_id"], __('{0}: eğitim planıyla yazıldı', [s['kategori']]),
-                                                    notu[0] if notu else __('Adımlar uzmanla birlikte yazıldı'),
-                                                    None, s["ogreten_id"], an))
-            else:
-                con.execute("UPDATE kategori SET talimat_var=1 WHERE id=?", (s["kategori_id"],))
+            # Kart tarihiyle yazılır (dökümden gelen konuda da): tarihsiz "talimat var" işareti risk seyrinin geçmiş
+            # noktalarını da düşürür, grafik o gün yazılı çözüm varmış gibi görünürdü.
+            notu = con.execute("SELECT cozum_notu FROM cagri WHERE kategori_id=? AND cozum_notu IS NOT NULL "
+                               "GROUP BY cozum_notu ORDER BY COUNT(*) DESC LIMIT 1", (s["kategori_id"],)).fetchone()
+            con.execute("INSERT INTO cozum_karti(kategori_id,baslik,adimlar,kok_neden,yazan_kisi_id,olusturma) "
+                        "VALUES(?,?,?,?,?,?)", (s["kategori_id"], __('{0}: eğitim planıyla yazıldı', [s['kategori']]),
+                                                notu[0] if notu else __('Adımlar uzmanla birlikte yazıldı'),
+                                                None, s["ogreten_id"], an))
             yazilan += 1
     con.execute("INSERT OR REPLACE INTO meta(anahtar,deger) VALUES('plan_simule',?)", (simdi.isoformat(timespec="minutes"),))
     con.commit()
@@ -254,6 +271,7 @@ def devir_dosyasi(con: sqlite3.Connection, kisi_id: int, simdi: datetime | None 
         raise ValueError(__('Kişi bulunamadı'))
     p = v["kisiler"][kisi_id]
     yg = risk.ya_giderse(con, kisi_id, 30, simdi=simdi)
+    haric = {kisi_id, *risk.ayrilacaklar(con)}   # kendisi de ayrılan biri devralan önerilmez
     etkilenen = {e["kategori_id"]: e for e in yg["etkilenen"]}
     konular = []
     for k in v["kategoriler"]:
@@ -272,10 +290,10 @@ def devir_dosyasi(con: sqlite3.Connection, kisi_id: int, simdi: datetime | None 
         # Devralan önerisi, sırayla: konuda yetkin başka biri → pratiği kalmamış eski yedek →
         # kâğıtta yetkin görünen biri → konuyu birkaç kez çözmüş biri → birimden biri (sıfırdan eğitim)
         esik = risk.yetkin_esigi(toplam)
-        digerleri = sorted(((q, m) for q, m in s.items() if q != kisi_id), key=lambda x: -x[1])
+        digerleri = sorted(((q, m) for q, m in s.items() if q not in haric), key=lambda x: -x[1])
         yetkin_diger = [(q, m) for q, m in digerleri if m >= esik]
-        eski = risk.pratigi_kalmayanlar(v, k["id"], haric_kisi=kisi_id)
-        beyanli = sorted((q for q in v["beyan"][k["id"]] if q != kisi_id and q in v["kisiler"]),
+        eski = risk.pratigi_kalmayanlar(v, k["id"], haric_kisi=haric)
+        beyanli = sorted((q for q in v["beyan"][k["id"]] if q not in haric and q in v["kisiler"]),
                          key=lambda q: -s.get(q, 0))
         if yetkin_diger:
             devralan, dneden = v["kisiler"][yetkin_diger[0][0]]["ad"], __('son 90 günde {0} çağrı çözdü', [yetkin_diger[0][1]])
@@ -287,7 +305,7 @@ def devir_dosyasi(con: sqlite3.Connection, kisi_id: int, simdi: datetime | None 
         elif digerleri:
             devralan, dneden = v["kisiler"][digerleri[0][0]]["ad"], __('yalnızca {0} çağrı çözdü', [digerleri[0][1]])
         else:
-            aday = next((q for q in v["kisiler"].values() if q["birim_id"] == k["birim_id"] and q["id"] != kisi_id), None)
+            aday = next((q for q in v["kisiler"].values() if q["birim_id"] == k["birim_id"] and q["id"] not in haric), None)
             devralan, dneden = (aday["ad"] if aday else None), __('konuyu bilen başka kimse yok; sıfırdan eğitim gerekir')
         kritik = e["yedeksiz"] or (n / toplam >= 0.6)
         adimlar = []
@@ -323,25 +341,25 @@ def devir_dosyasi(con: sqlite3.Connection, kisi_id: int, simdi: datetime | None 
 
 def _devir_md(d: dict) -> str:
     k, o = d["kisi"], d["ozet"]
-    satir = [f"# Devir dosyası: {k['ad']}", "",
-             __('{0} · {1} · {2} vardiyası · hazırlanma: {3}', [k['birim'], k['rol'], VARDIYA_ADI[k['vardiya']], d['tarih']]), "",
+    satir = [__('# Devir dosyası: {0}', [k['ad']]), "",
+             __('{0} · {1} · {2} vardiyası · hazırlanma: {3}', [veri(k['birim']), veri(k['rol']), veri(VARDIYA_ADI[k['vardiya']]), d['tarih']]), "",
              __('**Özet:** {0} konu, {1} tanesi kritik devir. Açık iş: {2}. Kritik devirlerin tahmini süresi: {3} saat.', [o['konu'], o['kritik'], o['acik_is'], o['tahmini_devir_saati']]), ""]
     if o["yedeksiz"]:
-        satir += [__('**Yedeksiz kalacak konular:** {0}', [', '.join(o['yedeksiz'])]), ""]
-    satir += ["## Konular", ""]
+        satir += [__('**Yedeksiz kalacak konular:** {0}', [', '.join(veri(x) for x in o['yedeksiz'])]), ""]
+    satir += [__('## Konular'), ""]
     for x in d["konular"]:
-        satir += [f"### {x['ad']}{' (kritik)' if x['kritik'] else ''}",
+        satir += [f"### {veri(x['ad'])}{' ' + __('(kritik)') if x['kritik'] else ''}",
                   __('- Son 90 günde çağrıların {0} çözdü ({1} çağrı)', [yuzde(x['pay'], 'ini'), x['son_90_gun']]),
-                  __('- Geride bilen: {0}', [', '.join(x['kalan_yetkinler']) or 'kimse']),
+                  __('- Geride bilen: {0}', [', '.join(x['kalan_yetkinler']) or __('kimse')]),
                   __('- Yazılı çözüm: {0} · çözümlerinin {1} not düşmüş', [__('var') if x['kart_var'] else __('yok'), yuzde(x['not_orani'], 'ine')]),
-                  __('- Önerilen devralan: {0} ({1})', [x['devralan'] or '-', x['devralan_neden']])]
+                  __('- Önerilen devralan: {0} ({1})', [x['devralan'] or '-', desen_cevir(x['devralan_neden'])])]
         for a in x["adimlar"]:
-            satir.append(f"- [ ] {a}")
+            satir.append(f"- [ ] {desen_cevir(a)}")
         for y in x["cozum_yollari"]:
             satir.append(__('- Çözüm yolu ({0} kez): {1}', [y['kez'], " → ".join(y["adimlar"])]))
         satir.append("")
-    satir += ["## Açık işler", ""] + ([f"- #{a['id']} {a['metin']} ({a['kategori']})" for a in d["acik_isler"]] or [__('- Yok')])
-    satir += ["", __('## Yazdığı çözüm kartları'), ""] + ([f"- {c['baslik']} ({c['kategori']})" for c in d["kartlar"]] or [__('- Yok')])
+    satir += [__('## Açık işler'), ""] + ([f"- #{a['id']} {a['metin']} ({veri(a['kategori'])})" for a in d["acik_isler"]] or [__('- Yok')])
+    satir += ["", __('## Yazdığı çözüm kartları'), ""] + ([f"- {c['baslik']} ({veri(c['kategori'])})" for c in d["kartlar"]] or [__('- Yok')])
     satir += ["", __('## Bakımını yaptığı otomasyonlar'), ""] + (
         [__('- [ ] {0}: betikleri, servis hesabını ve doğrulama adımlarını yeni sahibine devret', [o['ad']]) for o in d["otomasyonlar"]]
         or [__('- Yok')])
@@ -451,8 +469,8 @@ def dikkat(con: sqlite3.Connection, simdi: datetime | None = None) -> list[dict]
     if riskli_suresiz:
         liste.append(dict(seviye="mavi", metin=__('{0} riskli konunun eğitim süresi girilmedi ({1}{2}); plan bu konularda tahmini süre kullanıyor.', [len(riskli_suresiz), ', '.join(riskli_suresiz[:3]), '…' if len(riskli_suresiz) > 3 else '']), sayfa="plan", veri="sureler"))
     for r in [r for r in harita if r["seviye"] == "kirmizi" and r["yetkin_sayisi"] <= 1
-              and r["en_cok_cozen"] and not r["yeni_konu"]][:2]:
-        liste.append(dict(seviye="kirmizi", metin=__('{0}: çağrıların {1} {2} çözüyor, yedeği yok.', [r['ad'], yuzde(r['yogunlasma'], 'ini'), r['en_cok_cozen']['ad']]),
+              and r["en_cok_cozen"] and r["en_cok_cozen"]["pay"] >= 0.6 and not r["yeni_konu"]][:2]:
+        liste.append(dict(seviye="kirmizi", metin=__('{0}: çağrıların {1} {2} çözüyor, yedeği yok.', [r['ad'], yuzde(r['en_cok_cozen']['pay'], 'ini'), r['en_cok_cozen']['ad']]),
                           sayfa="giderse", veri=r["en_cok_cozen"]["ad"]))
     from .cagri_formu import tekrarlayan_cihazlar
     tekrar = tekrarlayan_cihazlar(con, simdi)
@@ -484,9 +502,9 @@ def dikkat(con: sqlite3.Connection, simdi: datetime | None = None) -> list[dict]
     yedeksiz = [k for k in tk["konular"] if k["durum"] == "yedeksiz"]
     tek = [k for k in tk["konular"] if k["durum"] == "tek kişi" and k["kritiklik"] == 3]
     if yedeksiz:
-        liste.append(dict(seviye="kirmizi", metin=__('Bu hafta izinler yüzünden yedeksiz: {0}{1}', [", ".join(k["ad"] for k in yedeksiz[:3]), ("…" if len(yedeksiz) > 3 else "")]), sayfa="izin"))
+        liste.append(dict(seviye="kirmizi", metin=__('Önümüzdeki 7 günde izinler yüzünden yedeksiz: {0}{1}', [", ".join(k["ad"] for k in yedeksiz[:3]), ("…" if len(yedeksiz) > 3 else "")]), sayfa="izin"))
     if tek:
-        liste.append(dict(seviye="sari", metin=__('Bu hafta izinler yüzünden tek kişiye kalan kritik konu: {0}', [", ".join(__('{0} ({1})', [k['ad'], ', '.join(k['kalan_yetkinler'])]) for k in tek[:3])]), sayfa="izin"))
+        liste.append(dict(seviye="sari", metin=__('Önümüzdeki 7 günde izinler yüzünden tek kişiye kalan kritik konu: {0}', [", ".join(__('{0} ({1})', [k['ad'], ', '.join(k['kalan_yetkinler'])]) for k in tek[:3])]), sayfa="izin"))
     for t in risk.veri_tazeligi(con, simdi):
         if t["eski"]:
             liste.append(dict(seviye="sari", metin=__('{0} {1} gündür güncellenmedi; bu kaynağın konuları eksik veriyle hesaplanıyor, risk yapay olarak yüksek görünebilir.', [t['kaynak'], t['gun']]), sayfa="risk"))
@@ -513,4 +531,5 @@ def dikkat(con: sqlite3.Connection, simdi: datetime | None = None) -> list[dict]
             liste.append(dict(seviye="sari", metin=__('{0} devri sürüyor: {1} gün kaldı, {2} konu ve {3} madde açık.', [d['kisi']['ad'], d['gun_kaldi'], acik_konu, d['ozet']['madde'] - d['ozet']['madde_tamam']]),
                               sayfa="devir", veri=str(d["id"])))
     sira = {"kirmizi": 0, "sari": 1, "mavi": 2}
-    return sorted(liste, key=lambda x: sira[x["seviye"]])
+    # Bugünün işi ("Acil") yapısal riskten ("Yüksek risk": giderse/risk sayfası) önce gelir; ekrandaki rozetle aynı ayrım
+    return sorted(liste, key=lambda x: (sira[x["seviye"]], x["seviye"] == "kirmizi" and x["sayfa"] in ("giderse", "risk")))
