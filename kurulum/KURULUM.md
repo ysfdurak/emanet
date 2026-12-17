@@ -44,6 +44,8 @@ curl -s http://127.0.0.1:8000/healthz
 | `EMANET_GUVENLI_CEREZ` | `1` (HTTPS arkasında) |
 | `EMANET_MCP` | `0` (Claude bağlantısı kapalı) |
 
+**Giriş ekranı yoktur:** adrese ulaşan herkes kişi adlarını ve bağımlılık riskini görür, çağrı ve kayıt değiştirir. Erişimi ters vekilde sınırlayın (4. bölüm): yalnız süreç/BT yöneticisi ya da kurum hesabıyla giriş (ör. oauth2-proxy). Sınırlamadan kurum ağına açmayın.
+
 **Veri:** kendi çağrı ve bakım dökümünüzü içe aktarın: depodaki `deploy/KURULUM.md` → "Kendi verinle kurulum".
 
 ## 4. HTTPS (ters vekil)
@@ -51,6 +53,10 @@ curl -s http://127.0.0.1:8000/healthz
 ```caddy
 # Caddyfile örneği
 emanet.kurum.local {
+    # Emanet'in kendi girişi yok: parola zorunlu. Özet: docker run --rm caddy caddy hash-password --plaintext 'uzun-bir-parola'
+    basic_auth {
+        yonetici $2a$14$BURAYA-OZET
+    }
     reverse_proxy 127.0.0.1:8000
 }
 ```
@@ -69,7 +75,7 @@ satırları yeter. `APP_URL` bu adresle aynı olmalı (çerezler buna göre `Sec
 | Güncelleme | `.env`'de `SURUM`'u yeni sürüme yazın → `docker compose pull && docker compose up -d` (internetsiz: yeni imaj arşivini `docker load`). Veri birimi korunur. |
 | Claude bağlantısı (MCP) | Varsayılan **kapalı** (`MCP_ENABLED=false`). Açılırsa erişim anahtarla; ayrıntı depodaki `docs/MCP.md`. |
 
-Ayrıntılı sunucu notları ve kurum hesabıyla giriş (OIDC): depodaki [deploy/KURULUM.md](https://github.com/ysfdurak/emanet/blob/main/deploy/KURULUM.md).
+Ayrıntılı sunucu notları: depodaki [deploy/KURULUM.md](https://github.com/ysfdurak/emanet/blob/main/deploy/KURULUM.md).
 
 ## 6. Kullanıyorsanız haber verin (isteğe bağlı)
 
@@ -88,6 +94,8 @@ izne bağlıdır (`LICENSE.md`).
 Emanet runs on your own server with Docker; data stays in the `/veri` volume on your network. Download the install kit
 from [Releases](https://github.com/ysfdurak/emanet/releases), copy `.env.ornek` to `.env` and fill in the required
 settings, then `docker compose up -d` and put an HTTPS reverse proxy in front (the app listens on `127.0.0.1:8000`).
+**Emanet has no login screen:** anyone who can reach the address sees names and risk data and can change records, so
+require a password or single sign-on at the reverse proxy (see the Caddy example in section 4).
 No internet needed: load the image archive with `docker load`. Each release is smoke-tested in CI in a container with
 no network, a read-only root and no Linux capabilities. MCP (Claude connection) is off by default. Nothing is sent out
 unless you configure it. Licence: PolyForm Shield 1.0.0 (free for personal, school and internal use).
