@@ -43,8 +43,19 @@ curl -s http://127.0.0.1:8000/healthz
 | `EMANET_DB` | `/veri/kurum.db` (kendi verinizle) |
 | `EMANET_GUVENLI_CEREZ` | `1` (HTTPS arkasında) |
 | `EMANET_MCP` | `0` (Claude bağlantısı kapalı) |
+| `EMANET_ILK_SIFRE` | İlk yöneticinin (`admin`) şifresi, en az 10 karakter. Yönetici hiç yoksa açılışta bu şifreyle kurulur; girdikten sonra Daha fazla → Kullanıcılar'dan kişileri ekleyin. |
+| `EMANET_OTURUM_ANAHTARI` | İsteğe bağlı, uzun rastgele bir değer (`openssl rand -hex 32`). Verilmezse veritabanında üretilir. |
 
-**Giriş ekranı yoktur:** adrese ulaşan herkes kişi adlarını ve bağımlılık riskini görür, çağrı ve kayıt değiştirir. Erişimi ters vekilde sınırlayın (4. bölüm): yalnız süreç/BT yöneticisi ya da kurum hesabıyla giriş (ör. oauth2-proxy). Sınırlamadan kurum ağına açmayın.
+**Giriş ve yetki (18 Aralık 2026):** Herkes kullanıcı adı ve şifreyle girer. Kural sunucuda uygulanır; adresle ya da istekle aşılamaz.
+
+| Rol | Görür | Yapar |
+|---|---|---|
+| Çağrı açan (BT dışındaki herkes, bölüm şefi dahil) | Yalnız kendi açtığı çağrılar: durumu, kimde olduğu, ona gelen sorular | Çağrı açar; kendisine sorulan soruya ve "çözüldü mü?" teyidine cevap verir. Başkası adına açamaz: ad ve bölüm hesabından gelir. |
+| Destek uzmanı | Ekibinin kuyruğu, çözüm notları, kendi eğitim ilerlemesi | Yalnız kendine atanan çağrıyı işleme alır, sorar, aktarır, kapatır |
+| Ekip lideri | Kendi ekibinin çağrıları, risk haritası, ölçüleri, devir ve eğitim satırları | Ekibinde yeniden atama ve aktarım kararı, izin ve devir kaydı |
+| Sistem yöneticisi | Her şey | Kullanıcılar, otomatik çözümler, sistem geçişi, eğitim planının kaydı |
+
+Kişiyi değerlendiren ekranlar (risk haritası, kişi bazlı ölçüler) yalnız ekip liderine (kendi ekibi) ve yöneticiye açıktır. Ters vekilde ek bir parola zorunlu değildir; kurum isterse yine konabilir (4. bölüm).
 
 **Veri:** kendi çağrı ve bakım dökümünüzü içe aktarın: depodaki `deploy/KURULUM.md` → "Kendi verinle kurulum".
 
@@ -53,10 +64,8 @@ curl -s http://127.0.0.1:8000/healthz
 ```caddy
 # Caddyfile örneği
 emanet.kurum.local {
-    # Emanet'in kendi girişi yok: parola zorunlu. Özet: docker run --rm caddy caddy hash-password --plaintext 'uzun-bir-parola'
-    basic_auth {
-        yonetici $2a$14$BURAYA-OZET
-    }
+    # Emanet kendi girişini yapar (kullanıcı adı ve şifre). İsterseniz ağ düzeyinde ek bir katman ekleyin:
+    # basic_auth { yonetici $2a$14$BURAYA-OZET }   (özet: docker run --rm caddy caddy hash-password --plaintext '...')
     reverse_proxy 127.0.0.1:8000
 }
 ```

@@ -132,9 +132,19 @@ def test_yerel_modda_demo_uretilmez_ve_sifirlama_kapali(c):
     from emanet.db import meta_yaz
     meta_yaz(api.con, "mod", "yerel")
     try:
+        # Kendi verisiyle kurulumda demo rolü yok: oturumsuz istek reddedilir, şifreyle girilir
+        assert c.get("/api/tanimlar").status_code == 401
+        assert c.post("/api/oturum", json={"islem": "demo", "rol": "yonetici"}).status_code == 400
+        from emanet import yetki
+        api.con.execute("INSERT INTO kullanici(kullanici_adi, ad, rol, sifre) VALUES('yerel.admin','Y','yonetici',?)",
+                        (yetki.sifre_ozeti("uzun-bir-sifre-1"),))
+        assert c.post("/api/oturum", json={"islem": "giris", "kullanici_adi": "yerel.admin", "sifre": "yanlis-sifre-9"}).status_code == 401
+        assert c.post("/api/oturum", json={"islem": "giris", "kullanici_adi": "yerel.admin", "sifre": "uzun-bir-sifre-1"}).status_code == 200
         assert c.get("/api/tanimlar").json()["mod"] == "yerel"
         assert c.post("/api/sifirla").status_code == 400
     finally:
+        c.cookies.clear()
+        api.con.execute("DELETE FROM kullanici WHERE kullanici_adi='yerel.admin'")
         api.con.execute("DELETE FROM meta WHERE anahtar='mod'")
         api.con.commit()
     assert c.get("/api/dokum/usta-ornek.csv").text.startswith("﻿Açılış tarihi;Açıklama")

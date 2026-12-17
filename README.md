@@ -78,6 +78,12 @@ ysfdurak.com sunucusunda: [deploy/KURULUM.md](deploy/KURULUM.md).
 
 Portföyün ortak güvenlik temeline göre kuruldu (ysfdurak.com → `docs/GUVENLIK_TEMELI.md`, Python: 3b).
 
+- **Giriş ve yetki (18 Aralık 2026):** Dört rol: çağrı açan (BT dışındaki herkes, bölüm şefi dahil)
+  yalnız kendi çağrılarını görür; destek uzmanı ekibinin kuyruğunu görür, yalnız kendine atananı çözer;
+  ekip lideri kendi ekibinin çağrılarını, risk haritasını ve ölçülerini; yönetici her şeyi. Kural
+  sunucuda (`emanet/yetki.py`); kuralı yazılmamış yeni bir uç yalnız yöneticiye açılır. Demoda rol
+  seçilerek şifresiz girilir; kurumda kullanıcı adı ve şifre (scrypt), imzalı `HttpOnly` oturum çerezi,
+  şifre değişince eski oturumlar düşer. Testler: `tests/test_yetki.py`.
 - **Ziyaretçi demosu:** Her ziyaretçi ilk değişikliğinde ortak demonun kendine ait bir kopyasını alır
   (`HttpOnly`, `Secure`, `SameSite=Lax` çerezle). Ziyaretçiler birbirinin çağrılarını ve notlarını
   görmez. Kopya 24 saat yaşar, gece sıfırlamasında silinir; en çok 300 kopya, IP başına günde 20.

@@ -16,6 +16,22 @@ from pathlib import Path
 DB_YOLU = Path(os.environ.get("EMANET_DB", Path(__file__).resolve().parent.parent / "veri" / "emanet.db"))
 
 SEMA = """
+-- Uygulamaya giren kullanıcılar ve rolleri (yetki.py). Demo sıfırlamasında silinmez (TABLOLAR'da yok):
+-- kurumda içe aktarma yenilense de hesaplar kalır. demo=1 olanlar demo verisiyle yeniden kurulur.
+CREATE TABLE IF NOT EXISTS kullanici (
+    id             INTEGER PRIMARY KEY,
+    kullanici_adi  TEXT NOT NULL UNIQUE,
+    ad             TEXT NOT NULL,
+    rol            TEXT NOT NULL CHECK (rol IN ('talep','uzman','lider','yonetici')),
+    kisi_id        INTEGER,          -- destek uzmanı / lider ise kisi kaydı (çağrı ataması bu kişiye)
+    birim_id       INTEGER,          -- ekip (uzman, lider); boşsa kişi kaydının birimi
+    acan_birim     TEXT,             -- çağrı açan çalışanın bölümü (Sevkiyat, Depolama…)
+    sifre          TEXT,             -- scrypt özeti; demo kullanıcısında boş
+    aktif          INTEGER NOT NULL DEFAULT 1,
+    demo           INTEGER NOT NULL DEFAULT 0,
+    oturum_surumu  INTEGER NOT NULL DEFAULT 1   -- şifre değişince artar, eski oturumlar düşer
+);
+
 CREATE TABLE IF NOT EXISTS meta (
     anahtar TEXT PRIMARY KEY,
     deger   TEXT NOT NULL
@@ -311,7 +327,8 @@ GOCLER = {
     "kisi": [("ise_giris", "TEXT"), ("cikis", "TEXT"), ("lokasyon_id", "INTEGER"),
              ("koordinator", "INTEGER NOT NULL DEFAULT 0")],   # BT müdürü: çağrı atanmaz, aktarımlarda karar verir
     "cagri": [("yer", "TEXT"), ("ek_bilgi", "TEXT"), ("cihaz", "TEXT"),
-              ("asama", "TEXT"), ("lokasyon_id", "INTEGER"), ("alan", "TEXT")],   # alan: işe bakan ekip   # çağrı durumu: acik | atandi | islemde | bilgi_bekleniyor | cozuldu | kapali   # cihaz: etiket no, tekrarlayan arıza izlenir
+              ("asama", "TEXT"), ("lokasyon_id", "INTEGER"), ("alan", "TEXT"),
+              ("acan_kullanici_id", "INTEGER")],   # çağrıyı açan kullanıcı hesabı (yetki: yalnız kendi çağrıları)   # alan: işe bakan ekip   # çağrı durumu: acik | atandi | islemde | bilgi_bekleniyor | cozuldu | kapali   # cihaz: etiket no, tekrarlayan arıza izlenir
     "devir": [("devralan_sinir", "REAL NOT NULL DEFAULT 4")],
     "cihaz": [("lokasyon_id", "INTEGER")],   # devralanların haftalık devir saati (ayrılanınkinden ayrı)   # iki aşamalı form: yer ve konuya özel cevaplar (JSON)
     "recete": [("askida", "INTEGER NOT NULL DEFAULT 0"), ("askida_neden", "TEXT"), ("askida_zaman", "TEXT"),

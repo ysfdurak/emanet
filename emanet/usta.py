@@ -547,10 +547,13 @@ def onaysizlari_kapat(con: sqlite3.Connection, simdi: datetime | None = None) ->
 
 def cagrilari_listele(con: sqlite3.Connection, durum: str | None = "acik", birim_id: int | None = None,
                       kisi_id: int | None = None, kategori_id: int | None = None, limit: int = 50,
-                      lokasyon_id: int | None = None) -> list[dict]:
-    """durum: acik | kapali | hepsi ya da ince durumlardan biri (bilgi_bekleniyor, cozuldu…)."""
+                      lokasyon_id: int | None = None, yetki_kosulu: tuple[str, list] | None = None) -> list[dict]:
+    """durum: acik | kapali | hepsi ya da ince durumlardan biri (bilgi_bekleniyor, cozuldu…).
+    yetki_kosulu: kullanıcının görebileceği çağrılar (yetki.cagri_kosulu); süzgeç LIMIT'ten önce uygulanır."""
     onaysizlari_kapat(con)
     kosul, arg = ["c.kaynak='usta'"], []
+    if yetki_kosulu:
+        kosul.append(yetki_kosulu[0]); arg += yetki_kosulu[1]
     if durum in ("acik", "kapali"):
         kosul.append("c.durum=?"); arg.append(durum)
     elif durum in ASAMA_AD:

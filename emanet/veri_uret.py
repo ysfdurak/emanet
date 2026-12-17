@@ -36,7 +36,7 @@ from .db import bosalt, meta_yaz
 # Demo verisinin biçimi değişince artırılır: sunucu yeniden başlarken gece beklemeden yeniden üretir
 # (2: cihaz numaraları, 3: cihaz tablosu ve çağrı durumları, 4: kapanış onayı ve yeniden açılma geçmişi,
 #  5: pazar kapalı, ilk tepki kayıtları, 6: tesisler, 7: çağrı alanları ve ekipleri, 8: aktarım ve BT müdürü)
-VERI_SURUMU = 9
+VERI_SURUMU = 10   # 10: demo kullanıcıları (dört rol)
 VARDIYA_SAAT = {"gunduz": (8, 16), "aksam": (16, 24), "gece": (0, 8)}
 TEK_KISI_ESIGI = 0.6
 BAKIM_KAYNAGI = "Bakım sistemi dökümü"
@@ -455,6 +455,8 @@ def uret(con: sqlite3.Connection, bugun: date | None = None, tohum: int = 42,
     meta_yaz(con, "uretim_tarihi", bugun.isoformat())
     meta_yaz(con, "veri_surumu", str(VERI_SURUMU))
     meta_yaz(con, "tohum", str(tohum))
+    from .yetki import demo_kullanicilari
+    demo_kullanicilari(con)
     return {"usta_cagri": adet + 12, "dokum_kaydi": dokum["satir"], "kisi": len(K.KISILER),
             "kategori": len(K.KATEGORILER), "birim": len(K.BIRIMLER), "tarih": bugun.isoformat(), "sorter_id": sorter}
 
