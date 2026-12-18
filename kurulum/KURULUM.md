@@ -50,12 +50,22 @@ curl -s http://127.0.0.1:8000/healthz
 
 | Rol | Görür | Yapar |
 |---|---|---|
-| Çağrı açan (BT dışındaki herkes, bölüm şefi dahil) | Yalnız kendi açtığı çağrılar: durumu, kimde olduğu, ona gelen sorular | Çağrı açar; kendisine sorulan soruya ve "çözüldü mü?" teyidine cevap verir. Başkası adına açamaz: ad ve bölüm hesabından gelir. |
-| Destek uzmanı | Ekibinin kuyruğu, çözüm notları, kendi eğitim ilerlemesi | Yalnız kendine atanan çağrıyı işleme alır, sorar, aktarır, kapatır |
-| Ekip lideri | Kendi ekibinin çağrıları, risk haritası, ölçüleri, devir ve eğitim satırları | Ekibinde yeniden atama ve aktarım kararı, izin ve devir kaydı |
+| Çağrı açan (BT dışındaki herkes) | Yalnız kendi açtığı çağrılar: durumu, kimde olduğu, ona gelen sorular | Çağrı açar; kendisine sorulan soruya ve "çözüldü mü?" teyidine cevap verir. Başkası adına açamaz: ad ve bölüm hesabından gelir. |
+| Bölüm şefi (çağrı açan hesabında "Bölüm şefi" işareti) | Çağrı açan gibi kendi çağrıları; ayrıca "Çağrılarım"da bölümünün onay bekleyen yazılım ve yetki talepleri | Bölümünün çalışanlarının lisanslı yazılım ve yetki taleplerini onaylar ya da reddeder (birim yöneticisi onayı). Kendi talebini onaylayamaz. |
+| Destek uzmanı | Ekibinin kuyruğu, çözüm notları, cihaz geçmişi, kendi eğitim ilerlemesi. Başka ekiplerin eski çağrılarında (eğitim içeriği, cihaz geçmişi, nasıl çözüldü) çağrı metni ve çözen yerine yalnız çözüm adımları | Yalnız kendine atanan çağrıyı işleme alır, sorar, aktarır, kapatır |
+| Ekip lideri | Kendi ekibinin çağrıları, risk haritası, ölçüleri, devir ve eğitim satırları | Ekibinde yeniden atama ve aktarım kararı, izin ve devir kaydı, yalnız kendi ekibinin konularında eğitim süresi |
 | Sistem yöneticisi | Her şey | Kullanıcılar, otomatik çözümler, sistem geçişi, eğitim planının kaydı |
 
 Kişiyi değerlendiren ekranlar (risk haritası, kişi bazlı ölçüler) yalnız ekip liderine (kendi ekibi) ve yöneticiye açıktır.
+
+- **Birim yöneticisi onayı (18 Aralık 2026):** Lisanslı yazılım kurulumu ve rol/yetki talebi, çağrıyı açanın bölümünün
+  şefine gider. Her bölüm için şefin hesabını açın: Daha fazla → Kullanıcılar → rol "Çağrı açan", bölümü seçin,
+  "Bölüm şefi" kutusunu işaretleyin. BT lideri ve sistem yöneticisi başkası adına onay vermez. Bölümün şef hesabı yoksa
+  talep onay bekler ve Teams kartında "bölüm şefinin hesabı yok" yazar; hesap açılınca bekleyen onay ona düşer.
+  **Geçiş notu:** bu sürümden önce onayı yönetici ya da lider veriyordu; güncelledikten sonra bekleyen onaylar için
+  önce bölüm şeflerinin hesaplarını açın.
+- **İzinli kişiye elle atama:** Lider ya da yönetici bugün izinli/raporlu birine çağrı verirse engel yoktur; gerekçe
+  istenir ve çağrının geçmişine yazılır.
 
 - **Birden çok depo:** Daha fazla → Kullanıcılar'da uzman ve lidere depo seçilirse yalnız o deponun çağrılarını ve kişilerini görür. Seçilmezse bütün depoları görür.
 - **İşten ayrılan:** Biri ayrıldı diye kaydedilince ona bağlı hesap kapanır ve açık oturumu düşer. Açtığı çağrılar ve kayıtları kalır.

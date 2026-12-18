@@ -12,7 +12,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20   # rol başına ekran testi (18 Aralık 2026) ~2 dk ekler; main ~14,5 dk sürüyordu
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

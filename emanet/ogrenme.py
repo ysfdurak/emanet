@@ -523,7 +523,8 @@ def nasil_cozuldu(con: sqlite3.Connection, metin: str, kategori_id: int | None =
         if not s["cozum_notu"]:
             continue
         g = gruplar.setdefault(s["cozum_notu"], dict(adimlar=s["cozum_notu"].split("\n"), kac_kez=0, sureler=[],
-                                                      kisiler=Counter(), benzerlik=0.0, ornek=s["metin"]))
+                                                      kisiler=Counter(), benzerlik=0.0, ornek=s["metin"],
+                                                      ornek_id=s["id"]))
         g["kac_kez"] += 1
         g["sureler"].append(s["sure_dk"])
         g["kisiler"][s["cozen"]] += 1

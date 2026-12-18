@@ -44,7 +44,7 @@ def test_oturumsuz_istek_reddedilir(gir):
     assert c.get("/api/cagri").status_code == 401
     assert c.get("/api/risk").status_code == 401
     b = c.get("/api/oturum").json()
-    assert b["kim"] is None and b["kip"] == "demo" and [r["rol"] for r in b["roller"]] == ["talep", "uzman", "lider", "yonetici"]
+    assert b["kim"] is None and b["kip"] == "demo" and [r["rol"] for r in b["roller"]] == ["talep", "sef", "uzman", "lider", "yonetici"]
 
 
 def test_cagri_acan_yalniz_kendi_cagrilarini_gorur(gir):
@@ -149,7 +149,8 @@ def test_kurali_yazilmamis_uc_yalniz_yoneticiye_acik():
     assert talep == sorted([
         "GET /api/tanimlar", "POST /api/cagri/oneri", "POST /api/cagri/onizle", "POST /api/cagri/oncelik",
         "POST /api/cagri/kendin-cozdu/{kategori_id}", "GET /api/cagri/form/{kategori_id}", "POST /api/cagri",
-        "GET /api/cagri", "GET /api/cagri/{cagri_id}", "POST /api/mesaj/{mesaj_id}/cevap"]), talep
+        "GET /api/cagri", "GET /api/cagri/{cagri_id}", "POST /api/mesaj/{mesaj_id}/cevap",
+        "GET /api/onaylarim"]), talep   # onaylarım: yalnız bölüm şefine dolu (18 Aralık 2026)
 
 
 MCP_BETIK = r'''

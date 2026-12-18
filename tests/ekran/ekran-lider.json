@@ -1,0 +1,89 @@
+{
+ "_not": "Rol başına ekran testi (kullanıcının kararı, 18 Aralık 2026): Ekip lideri: kendi ekibinin bütün ekranları (kullanıcı yönetimi ve ekibim hariç). Yönetici ekranları tests/ekran/ekran.json'da (varsayılan rol). Giriş hazirla adımıyla yapılır ve rol doğrulanır; giriş dakikada 20 ile sınırlı olduğu için ortak_oturum açık. CI süresi için yalnız bu rolde farklı gelen ekranlar (süzülmüş veri, rolün kendi ekranı) gezilir; aynı bileşenin yönetici hâli ekran.json'da.",
+ "diller": {
+  "tr": "?lang=tr",
+  "en": "?lang=en"
+ },
+ "dil_dugmesi": "#dil",
+ "bekle_ms": 1200,
+ "ortak_oturum": true,
+ "hazirla": [
+  {
+   "js": "async () => { const r = await fetch('/api/oturum', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({islem: 'demo', rol: 'lider'})}); if (!r.ok) throw new Error('rol girişi: ' + r.status); location.reload(); }"
+  },
+  {
+   "bekle": 1500
+  },
+  {
+   "js": "async () => { const k = (await (await fetch('/api/oturum')).json()).kim; if (!k || k.rol !== 'lider') throw new Error('rol girişi olmadı: ' + (k && k.rol)); if (!document.querySelector('#nav button[data-alan]')) throw new Error('menü çizilmedi'); }"
+  }
+ ],
+ "duzen": [
+  {
+   "sayfa": "#genel",
+   "adimlar": [
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  },
+  {
+   "sayfa": "#olcum",
+   "adimlar": [
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  },
+  {
+   "sayfa": "#risk",
+   "adimlar": [
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  },
+  {
+   "sayfa": "#kartlar",
+   "adimlar": [
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  },
+  {
+   "sayfa": "#degisim",
+   "adimlar": [
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  }
+ ],
+ "dil": [
+  {
+   "sayfa": "#genel",
+   "adimlar": [
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  },
+  {
+   "sayfa": "#olcum",
+   "adimlar": [
+    {
+     "ac_hepsi": 1
+    }
+   ]
+  }
+ ],
+ "yok": {
+  "esit": "Ölçüler ekranı lidere süzülmüş gelir; aynı sayı karşılaştırması yönetici ayarında (ekran.json)",
+  "gecersiz": "Sayı alanlı formlar yönetici ayarında denetleniyor; rolün formu aynı bileşen",
+  "taslak": "Çağrı metni taslağı yönetici ayarında denetleniyor (aynı ekran)",
+  "rastgele": "Rastgele kullanım yönetici ayarında; yetki kuralları tests/test_yetki.py ve tests/test_kararlar.py'de istekle",
+  "dosya": "Dosya indirme yönetici ayarında (eğitim takvimi)",
+  "bos": "Boş gönderim yönetici ayarındaki gibi"
+ }
+}

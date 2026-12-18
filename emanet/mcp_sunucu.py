@@ -251,6 +251,8 @@ def cagri_ac(metin: str, acan_birim: str = "Depolama", aciliyet: int = 2, vardiy
         elif cihaz:
             lok = (cagri_formu.cihaz_kaydi(con, cihaz) or {}).get("lokasyon_id")
         alan = cagri_formu.alan_bul(k["kod"], cevap, kurallar=yonlendirme.belirti_kurallari(con))["alan"]   # belirtiye göre ekip
+        # "Zaten bildirildi" (web formuyla aynı fonksiyon): başkasının metni değil, numara, yer ve kaç dakika önce
+        zaten = [b["ozet"] for b in cagri_formu.benzer_acik(con, kid_son, yer, lokasyon_id=lok)]
         kim = yetki.kim()
         if kim and kim["rol"] == yetki.T:   # çağrı açan başkası adına açamaz
             acan_birim, acan_kisi = kim.get("acan_birim") or acan_birim, kim["ad"]
@@ -269,7 +271,7 @@ def cagri_ac(metin: str, acan_birim: str = "Depolama", aciliyet: int = 2, vardiy
                                 bekleyen_mesajlar=[dict(id=m["id"], kime=m["kime"], metin=m["metin"], secenekler=m["secenekler"])
                                                    for m in o["mesajlar"] if m["cevap"] is None and m["tur"] in ("soru", "onay")])
                            if o else None),
-                toplu_ariza=c.get("toplu"), cagri=_sade_cagri(c),
+                toplu_ariza=c.get("toplu"), cagri=_sade_cagri(c), zaten_bildirildi=zaten,
                 oncelik=onc["gerekce"] if onc else __('Kişinin seçtiği aciliyet'), sorulmayanlar=sorulmayan, konu_guveni=c["oneri"]["guven"], belirleyici_sozcukler=c["oneri"]["belirleyici"],
                 atama=dict(kisi=c["atama"]["ad"], neden=c["atama"]["neden"], uzman_notu=c["atama"]["uzman_notu"],
                            model_siralamasi=c["atama"]["siralama"]),
@@ -302,9 +304,12 @@ def nasil_cozuldu(sorun: str) -> dict:
         con = baglanti()
         o = usta.kategori_oner(con, sorun)
         kid = None if o["soru_gerekli"] else o["oneriler"][0]["kategori_id"]
-        y = usta.yol_goster(con, sorun, kid)
+        # Uzman başka ekiplerin eski çağrılarında metin ve çözen yerine çözüm adımlarını görür (web ile aynı fonksiyon)
+        y = yetki.yolu_suz(con, yetki.kim(), usta.yol_goster(con, sorun, kid))
     return dict(tahmini_konu=o["oneriler"][0]["ad"], konu_guveni=o["guven"], **_yol_sade(y),
-                benzer_cagrilar=[dict(metin=c["metin"], cozen=c["cozen"], sure_dk=c["sure_dk"], benzerlik=c["benzerlik"])
+                benzer_cagrilar=[{a: v for a, v in dict(metin=c.get("metin"), cozen=c.get("cozen"), sure_dk=c["sure_dk"],
+                                                        benzerlik=c["benzerlik"], cozum_adimlari=c.get("cozum_notu"),
+                                                        baska_ekip=c.get("baska_ekip")).items() if v is not None}
                                  for c in y["cagrilar"]])
 
 
@@ -557,7 +562,10 @@ def konu_suresi_ayarla(konu: str, kart_saat: float, ogretme_saat: float) -> dict
     Kullanıcı söylemeden süre uydurma; kullanıcının verdiği sayıyı gir."""
     with KILIT:
         c = baglanti()
-        return egitim.sure_kaydet(c, _konu_bul(c, konu), kart_saat, ogretme_saat)
+        kid = _konu_bul(c, konu)
+        if yetki.kim():   # lider yalnız kendi ekibinin konusunda (web ile aynı denetim)
+            yetki.konu_denetle(c, yetki.kim(), kid)
+        return egitim.sure_kaydet(c, kid, kart_saat, ogretme_saat)
 
 
 @arac
@@ -568,7 +576,8 @@ def cihaz_gecmisi(no: str | None = None) -> dict:
         con = baglanti()
         if not no:
             return dict(tekrarlayan=cagri_formu.tekrarlayan_cihazlar(con))
-        return cagri_formu.cihaz_gecmisi(con, no)
+        g = cagri_formu.cihaz_gecmisi(con, no)
+        return dict(g, cagrilar=yetki.eski_cagrilari_suz(con, yetki.kim(), g["cagrilar"]))
 
 
 @arac
@@ -577,7 +586,7 @@ def egitim_icerigi(konu: str) -> dict:
     üzerinden geçeceği vakalar (belirti, çözüm adımları, kaç çağrıda kullanıldı)."""
     with KILIT:
         c = baglanti()
-        return dict(yollar=egitim.cozum_yollari(c, _konu_bul(c, konu)))
+        return dict(yollar=yetki.eski_cagrilari_suz(c, yetki.kim(), egitim.cozum_yollari(c, _konu_bul(c, konu)), "cagri_id"))
 
 
 @arac

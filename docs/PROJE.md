@@ -34,6 +34,9 @@ bu bağımlılığı göstermez.
 | Kişi modeli "kime verilirdi"yi değil **"kim iyi çözer"i** öğrensin | Aksi hâlde Usta, Emanet'in azaltmaya çalıştığı bağımlılığı besliyordu |
 | Ziyaretçi **kendi çağrı verisini siteye yüklemesin**; gerçek veri yerelde denensin | Şirket verisi dışarı çıkmaz ilkesi |
 | Usta ve Emanet **tek proje**, Emanet çatı adı | İki taraf aynı veriyi kullanıyor |
+| **Birim yöneticisi onayı bölüm şefinde** (18 Aralık 2026): yazılım ve yetki talebini çağrıyı açanın bölüm şefi onaylar; BT lideri ve yönetici başkası adına onay vermez; şef hesabı yoksa talep bekler ve bu yazılır | Onayı veren, onayın sahibi olmalı; "yönetici her şeyi yapar" başkası adına onaya uzanmaz |
+| **İzinli kişiye elle atama engellenmez, gerekçe ister** (18 Aralık 2026) | Bazen o işi yalnız o bilir; karar kayda geçsin |
+| **Uzman başka ekiplerin eski çağrılarında yalnız çözüm adımlarını görür**; "zaten bildirildi" başkasının metnini değil numara, yer, dakikayı gösterir; lider yalnız kendi ekibinin konu süresini değiştirir (18 Aralık 2026) | Bilgi (çözüm yolu) paylaşılsın, kişisel içerik (açanın yazdığı, çözen kişi) paylaşılmasın |
 
 ## 3. Mimari ve veri akışı
 
