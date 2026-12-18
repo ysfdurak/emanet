@@ -8,6 +8,10 @@ Dört rol:
            eğitim planlarını görür ve yönetir.
   yonetici Sistem yöneticisi. Her şeyi görür; kullanıcıları, otomatik çözümleri ve kurulumu değiştirir.
 
+Depo ayrımı: uzman ve liderin hesabına bir depo (lokasyon) verilirse yalnız o deponun çağrılarını ve kişilerini görür;
+depo verilmezse bütün depoları. Deposu belirtilmemiş çağrılar (tek depolu kurulum, eski kayıt) herkese görünür.
+Herkes açtığı çağrıyı rolü değişse de görmeye devam eder. Ayrılan kişinin hesabı kapanır (degisim.kisi_ayrildi).
+
 Kural sunucuda uygulanır (menüden gizlemek yetmez: adres ya da istekle yine açılırdı). Listede olmayan /api ucu
 yalnız yöneticiye açıktır: yeni bir uç kuralı yazılmadan eklenirse herkese açılmaz, yalnız yöneticiye açılır.
 """
@@ -130,8 +134,8 @@ def jeton_coz(ana: sqlite3.Connection, con: sqlite3.Connection, jeton: str) -> d
 
 def kullanici(con: sqlite3.Connection, uid: int) -> dict | None:
     r = con.execute(
-        "SELECT u.*, p.birim_id AS kisi_birim_id, p.ad AS kisi_ad FROM kullanici u "
-        "LEFT JOIN kisi p ON p.id=u.kisi_id WHERE u.id=?", (uid,)).fetchone()
+        "SELECT u.*, p.birim_id AS kisi_birim_id, p.ad AS kisi_ad, l.ad AS lokasyon FROM kullanici u "
+        "LEFT JOIN kisi p ON p.id=u.kisi_id LEFT JOIN lokasyon l ON l.id=u.lokasyon_id WHERE u.id=?", (uid,)).fetchone()
     if not r:
         return None
     k = dict(r)
@@ -144,7 +148,8 @@ def kullanici(con: sqlite3.Connection, uid: int) -> dict | None:
 def disariya(k: dict) -> dict:
     """Tarayıcıya giden kullanıcı bilgisi."""
     return dict(id=k["id"], ad=k["ad"], rol=k["rol"], rol_ad=ROLLER[k["rol"]], kullanici_adi=k["kullanici_adi"],
-                kisi_id=k.get("kisi_id"), ekip=k.get("ekip"), acan_birim=k.get("acan_birim"))
+                kisi_id=k.get("kisi_id"), ekip=k.get("ekip"), acan_birim=k.get("acan_birim"),
+                lokasyon_id=k.get("lokasyon_id"), lokasyon=k.get("lokasyon"))
 
 
 # ------------------------------------------------------------------ satır denetimleri
@@ -163,19 +168,22 @@ def cagri_kosulu(k: dict) -> tuple[str, list]:
                 (" AND c.acan_birim=?" if k.get("acan_birim") else "") + "))",
                 [k["id"], k["ad"]] + ([k["acan_birim"]] if k.get("acan_birim") else []))
     if k["rol"] in (U, L):
-        return "(k.birim_id=? OR c.atanan_kisi_id=?)", [k.get("ekip") or -1, k.get("kisi_id") or -1]
+        depo = " AND (c.lokasyon_id IS NULL OR c.lokasyon_id=?)" if k.get("lokasyon_id") else ""
+        return (f"((k.birim_id=?{depo}) OR c.atanan_kisi_id=? OR c.acan_kullanici_id=?)",
+                [k.get("ekip") or -1] + ([k["lokasyon_id"]] if depo else []) + [k.get("kisi_id") or -1, k["id"]])
     return "1=1", []
 
 
 def cagri_denetle(con: sqlite3.Connection, k: dict, cagri_id: int, islem: str | None = None) -> None:
     """Görme (islem=None) ya da işlem yetkisi yoksa PermissionError. Çağrı yoksa sessiz geçer (uç 404 verir)."""
-    c = con.execute("SELECT c.acan_kullanici_id, c.acan_kisi, c.acan_birim, c.atanan_kisi_id, k.birim_id "
+    c = con.execute("SELECT c.acan_kullanici_id, c.acan_kisi, c.acan_birim, c.atanan_kisi_id, c.lokasyon_id, k.birim_id "
                     "FROM cagri c JOIN kategori k ON k.id=c.kategori_id WHERE c.id=?", (cagri_id,)).fetchone()
     if not c or k["rol"] == Y:
         return
-    ekipte = c["birim_id"] == k.get("ekip") or (k.get("kisi_id") and c["atanan_kisi_id"] == k["kisi_id"])
+    depoda = not k.get("lokasyon_id") or c["lokasyon_id"] in (None, k["lokasyon_id"])
+    ekipte = (c["birim_id"] == k.get("ekip") and depoda) or bool(k.get("kisi_id") and c["atanan_kisi_id"] == k["kisi_id"])
     if islem is None:
-        ok = _sahibi_mi(k, c) if k["rol"] == T else ekipte
+        ok = _sahibi_mi(k, c) or (k["rol"] != T and ekipte)
     elif k["rol"] == U:
         ok = bool(k.get("kisi_id")) and c["atanan_kisi_id"] == k["kisi_id"]
     else:
@@ -206,8 +214,9 @@ def kisi_denetle(con: sqlite3.Connection, k: dict, kisi_id: int) -> None:
     if k["rol"] == U and k.get("kisi_id") == kisi_id:
         return
     if k["rol"] == L:
-        r = con.execute("SELECT birim_id FROM kisi WHERE id=?", (kisi_id,)).fetchone()
-        if not r or r["birim_id"] == k.get("ekip"):
+        r = con.execute("SELECT birim_id, lokasyon_id FROM kisi WHERE id=?", (kisi_id,)).fetchone()
+        if not r or (r["birim_id"] == k.get("ekip") and
+                     (not k.get("lokasyon_id") or r["lokasyon_id"] in (None, k["lokasyon_id"]))):
             return
     raise PermissionError("Bu kişinin kaydını görme yetkin yok.")
 
@@ -222,14 +231,35 @@ def ekibe_suz(veri, ekip: int, kisiler: set[int]):
     return veri
 
 
+# Bir satırın kişiye bağlı olduğunu gösteren alanlar (kişi, eğitimde öğreten ve öğrenen, atanan)
+KISI_ALANLARI = ("kisi_id", "ogreten_id", "ogrenen_id", "atanan_kisi_id")
+
+
 def _baska_ekip(x, ekip: int, kisiler: set[int]) -> bool:
     if not isinstance(x, dict):
         return False
+    kimler = [x[a] for a in KISI_ALANLARI if isinstance(x.get(a), int)]
+    if kimler:
+        return not any(i in kisiler for i in kimler)
     if isinstance(x.get("birim_id"), int):
         return x["birim_id"] != ekip
-    if isinstance(x.get("kisi_id"), int):
-        return x["kisi_id"] not in kisiler
     return False
+
+
+def ekip_kisileri(con: sqlite3.Connection, k: dict) -> set[int]:
+    """Liderin ekibi: biriminin (ve deposu verildiyse o deponun) kişileri."""
+    if k.get("lokasyon_id"):
+        q = con.execute("SELECT id FROM kisi WHERE birim_id=? AND (lokasyon_id IS NULL OR lokasyon_id=?)",
+                        (k.get("ekip") or -1, k["lokasyon_id"]))
+    else:
+        q = con.execute("SELECT id FROM kisi WHERE birim_id=?", (k.get("ekip") or -1,))
+    return {r[0] for r in q}
+
+
+def lider_suz(con: sqlite3.Connection, k: dict | None, sonuc):
+    if not k or k["rol"] != L:
+        return sonuc
+    return ekibe_suz(sonuc, k.get("ekip") or -1, ekip_kisileri(con, k))
 
 
 def lidere_suz(con_al):
@@ -237,15 +267,45 @@ def lidere_suz(con_al):
     def sar(f):
         @functools.wraps(f)
         def ic(*a, **kw):
-            sonuc = f(*a, **kw)
-            k = kim()
-            if not k or k["rol"] != L:
-                return sonuc
-            con = con_al()
-            kisiler = {r[0] for r in con.execute("SELECT id FROM kisi WHERE birim_id=?", (k.get("ekip") or -1,))}
-            return ekibe_suz(sonuc, k.get("ekip") or -1, kisiler)
+            return lider_suz(con_al(), kim(), f(*a, **kw))
         return ic
     return sar
+
+
+def son_yonetici_mi(con: sqlite3.Connection, kullanici_adi: str) -> bool:
+    """Bu hesap kurumun son açık (demo olmayan) yöneticisi mi? Kapatılırsa kimse kullanıcı yönetemez."""
+    r = con.execute("SELECT COUNT(*) FROM kullanici WHERE rol='yonetici' AND aktif=1 AND demo=0 AND kullanici_adi<>?",
+                    (kullanici_adi,)).fetchone()[0]
+    ben = con.execute("SELECT 1 FROM kullanici WHERE kullanici_adi=? AND rol='yonetici' AND aktif=1 AND demo=0",
+                      (kullanici_adi,)).fetchone()
+    return bool(ben) and r == 0
+
+
+def ayrilan_hesaplari_kapat(con: sqlite3.Connection, kisi_id: int) -> int:
+    """Kişi işten ayrılınca ona bağlı hesap kapanır ve açık oturumları düşer. Açtığı çağrılar ve kayıtları kalır."""
+    return con.execute("UPDATE kullanici SET aktif=0, oturum_surumu=oturum_surumu+1 WHERE kisi_id=? AND aktif=1",
+                       (kisi_id,)).rowcount
+
+
+# ------------------------------------------------------------------ MCP (Claude bağlantısı)
+# Anahtarlı MCP de rol kuralına uyar: her anahtar bir kullanıcıya bağlanır (EMANET_MCP_ANAHTARLARI="ad:anahtar,…"),
+# Claude o kişinin göreceği kadarını görür. Araç → web ucunun karşılığı olan roller.
+ARAC_ROLLERI: dict[str, set] = {
+    "cagri_ac": HEPSI, "cagrilari_listele": HEPSI, "mesaja_cevap_ver": HEPSI,
+    "nasil_cozuldu": DESTEK, "cagri_aktar": DESTEK, "cagri_islem": DESTEK, "cagriyi_kapat": DESTEK,
+    "cihaz_gecmisi": DESTEK, "egitim_icerigi": DESTEK, "ise_alisma": DESTEK,
+    "cagri_olculeri": YONETIM, "model_basarimi": YONETIM, "otomasyon_durumu": YONETIM, "otomasyon_potansiyeli": YONETIM,
+    "izin_kontrolu": YONETIM, "devir_dosyasi": YONETIM, "plan_takibi": YONETIM, "risk_seyri": YONETIM,
+    "risk_haritasi": YONETIM, "tek_kisiye_kalanlar": YONETIM, "ya_giderse": YONETIM, "egitim_plani_oner": YONETIM,
+    "devir_baslat": YONETIM, "devir_durumu": YONETIM, "konu_sureleri": YONETIM, "konu_suresi_ayarla": YONETIM,
+    "degisimler": YONETIM, "gecis_kaydet": {Y},
+}
+MCP_BASLIK = "x-emanet-kim"   # dış kat anahtarı doğrulayınca kullanıcı adını yazar; istemcinin gönderdiği silinir
+
+
+def mcp_kullanicisi(con: sqlite3.Connection, ad: str) -> dict | None:
+    r = con.execute("SELECT id FROM kullanici WHERE kullanici_adi=? AND aktif=1", (ad,)).fetchone()
+    return kullanici(con, r["id"]) if r else None
 
 
 # ------------------------------------------------------------------ demo kullanıcıları
@@ -289,3 +349,26 @@ def ilk_yonetici(con: sqlite3.Connection) -> str | None:
                 "oturum_surumu=oturum_surumu+1", (sifre_ozeti(sifre),))
     con.commit()
     return None
+
+
+def _komut() -> None:
+    """Sunucuda kurtarma: yönetici şifresini unutursa ya da hesabı kapanırsa.
+    python -m emanet.yetki sifre <kullanici_adi>   (Docker: docker compose exec emanet python -m emanet.yetki sifre admin)"""
+    import getpass
+    import sys
+    from .db import baglan
+    if len(sys.argv) != 3 or sys.argv[1] != "sifre":
+        raise SystemExit("Kullanım: python -m emanet.yetki sifre <kullanici_adi>")
+    ad = sys.argv[2].strip().lower()
+    s1 = getpass.getpass("Yeni şifre (en az 10 karakter): ")
+    if len(s1) < 10 or s1 != getpass.getpass("Yeniden: "):
+        raise SystemExit("Şifreler aynı değil ya da 10 karakterden kısa.")
+    con = baglan()
+    n = con.execute("UPDATE kullanici SET sifre=?, aktif=1, oturum_surumu=oturum_surumu+1 WHERE kullanici_adi=?",
+                    (sifre_ozeti(s1), ad)).rowcount
+    con.commit()
+    raise SystemExit(f"{ad}: şifre değişti, hesap açık." if n else f"{ad} adlı kullanıcı yok.")
+
+
+if __name__ == "__main__":
+    _komut()

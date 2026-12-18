@@ -55,7 +55,13 @@ curl -s http://127.0.0.1:8000/healthz
 | Ekip lideri | Kendi ekibinin çağrıları, risk haritası, ölçüleri, devir ve eğitim satırları | Ekibinde yeniden atama ve aktarım kararı, izin ve devir kaydı |
 | Sistem yöneticisi | Her şey | Kullanıcılar, otomatik çözümler, sistem geçişi, eğitim planının kaydı |
 
-Kişiyi değerlendiren ekranlar (risk haritası, kişi bazlı ölçüler) yalnız ekip liderine (kendi ekibi) ve yöneticiye açıktır. Ters vekilde ek bir parola zorunlu değildir; kurum isterse yine konabilir (4. bölüm).
+Kişiyi değerlendiren ekranlar (risk haritası, kişi bazlı ölçüler) yalnız ekip liderine (kendi ekibi) ve yöneticiye açıktır.
+
+- **Birden çok depo:** Daha fazla → Kullanıcılar'da uzman ve lidere depo seçilirse yalnız o deponun çağrılarını ve kişilerini görür. Seçilmezse bütün depoları görür.
+- **İşten ayrılan:** Biri ayrıldı diye kaydedilince ona bağlı hesap kapanır ve açık oturumu düşer. Açtığı çağrılar ve kayıtları kalır.
+- **Son yönetici** kapatılamaz ve rolü değiştirilemez.
+- **Yönetici şifresini unutursa:** `docker compose exec emanet python -m emanet.yetki sifre admin` (sunucuda; yeni şifreyi iki kez sorar, hesabı da açar).
+- **Claude bağlantısı (MCP) açılacaksa** her anahtarı bir kullanıcıya bağlayın: `EMANET_MCP_ANAHTARLARI=ayse.bt:ANAHTAR`. Claude o kişinin rolüyle çalışır. Ters vekilde ek bir parola zorunlu değildir; kurum isterse yine konabilir (4. bölüm).
 
 **Veri:** kendi çağrı ve bakım dökümünüzü içe aktarın: depodaki `deploy/KURULUM.md` → "Kendi verinle kurulum".
 

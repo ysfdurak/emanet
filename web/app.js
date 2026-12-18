@@ -1452,9 +1452,10 @@ CIZ.kullanicilar = async () => {
   const L = await api("kullanicilar");
   const birimSec = '<select id="ub"><option value="">-</option>' + T.birimler.map(b => `<option value="${kacHam(b.id)}">${kac(b.ad)}</option>`).join("") + '</select>';
   const kisiSec = '<select id="up"><option value="">-</option>' + T.kisiler.map(p => `<option value="${kacHam(p.id)}">${kac(p.ad)} · ${kac(p.birim)}</option>`).join("") + '</select>';
+  const depoSec = '<select id="ul"><option value="">' + __('Bütün depolar') + '</option>' + (T.lokasyonlar || []).map(l => `<option value="${kacHam(l.id)}">${kac(l.ad)}</option>`).join("") + '</select>';
   const acanSec = '<select id="ua"><option value="">-</option>' + T.acan_birimler.map(b => `<option>${kac(b)}</option>`).join("") + '</select>';
-  $("#ana").innerHTML = '<h2>' + __('Kullanıcılar') + '</h2><p class="alt">' + __('Kim neyi görür: çağrı açan yalnız kendi çağrılarını; destek uzmanı ekibinin kuyruğunu, yalnız kendine atananı çözer; ekip lideri kendi ekibini; yönetici her şeyi. Kural sunucuda uygulanır.') + '</p>' +
-    '<div class="kart"><ul class="liste">' + L.map(u => `<li><div class="govde"><b>${kac(u.ad)}</b> <span class="kucuk">· <span translate="no">${kacHam(u.kullanici_adi)}</span> · ${kac(ROL_AD_TR[u.rol])}${u.birim ? " · " + kac(u.birim) : ""}${u.acan_birim ? " · " + kac(u.acan_birim) : ""}${u.demo ? " · " + __('demo') : ""}${u.aktif ? "" : " · " + __('kapalı')}</span></div>${u.demo ? "" : `<button class="dugme kucuk ikincil" data-duzenle="${kacHam(u.kullanici_adi)}">${__('Düzenle')}</button>`}</li>`).join("") + '</ul></div>' +
+  $("#ana").innerHTML = '<h2>' + __('Kullanıcılar') + '</h2><p class="alt">' + __('Kim neyi görür: çağrı açan yalnız kendi çağrılarını; destek uzmanı ekibinin kuyruğunu, yalnız kendine atananı çözer; ekip lideri kendi ekibini; yönetici her şeyi. Uzman ve lidere depo verilirse yalnız o depoyu görür. İşten ayrılan kişinin hesabı kendiliğinden kapanır. Kural sunucuda ve Claude bağlantısında (MCP) da uygulanır.') + '</p>' +
+    '<div class="kart"><ul class="liste">' + L.map(u => `<li><div class="govde"><b>${kac(u.ad)}</b> <span class="kucuk">· <span translate="no">${kacHam(u.kullanici_adi)}</span> · ${kac(ROL_AD_TR[u.rol])}${u.birim ? " · " + kac(u.birim) : ""}${u.lokasyon ? " · " + kac(u.lokasyon) : ""}${u.acan_birim ? " · " + kac(u.acan_birim) : ""}${u.demo ? " · " + __('demo') : ""}${u.aktif ? "" : " · " + __('kapalı')}</span></div>${u.demo ? "" : `<button class="dugme kucuk ikincil" data-duzenle="${kacHam(u.kullanici_adi)}">${__('Düzenle')}</button>`}</li>`).join("") + '</ul></div>' +
     '<div class="kart"><h3 id="ubaslik">' + __('Kullanıcı ekle') + '</h3><div class="iki">' +
     '<div><label for="uk">' + __('Kullanıcı adı') + '</label><input id="uk" maxlength="60" placeholder="ad.soyad"></div>' +
     '<div><label for="uad">' + __('Ad soyad') + '</label><input id="uad" maxlength="80"></div>' +
@@ -1462,16 +1463,17 @@ CIZ.kullanicilar = async () => {
     '<div id="u-acan"><label for="ua">' + __('Bölümü (çağrı açan)') + '</label>' + acanSec + '</div>' +
     '<div id="u-kisi"><label for="up">' + __('Destek kişisi kaydı') + '</label>' + kisiSec + '</div>' +
     '<div id="u-birim"><label for="ub">' + __('Ekip') + '</label>' + birimSec + '</div>' +
+    '<div id="u-depo"><label for="ul">' + __('Depo') + '</label>' + depoSec + '</div>' +
     '<div><label for="us">' + __('Şifre (en az 10 karakter; boş bırakılırsa değişmez)') + '</label><input id="us" type="password" autocomplete="new-password" maxlength="200"></div>' +
     '<div><label style="display:flex;gap:.5rem;align-items:center;margin-top:1.6rem"><input type="checkbox" id="uak" checked style="width:auto"> ' + __('Hesap açık') + '</label></div>' +
     '</div><p><button class="dugme" id="ukaydet">' + __('Kaydet') + '</button></p></div>';
-  const alanlar = () => { const r = $("#ur").value; $("#u-acan").hidden = r !== "talep"; $("#u-kisi").hidden = $("#u-birim").hidden = !["uzman", "lider"].includes(r); };
+  const alanlar = () => { const r = $("#ur").value; $("#u-acan").hidden = r !== "talep"; $("#u-kisi").hidden = $("#u-birim").hidden = $("#u-depo").hidden = !["uzman", "lider"].includes(r); };
   $("#ur").onchange = alanlar; alanlar();
   $("#ana").onclick = e => {
     const d = e.target.closest("[data-duzenle]"); if (!d) return;
     const u = L.find(x => x.kullanici_adi === d.dataset.duzenle);
     $("#uk").value = u.kullanici_adi; $("#uad").value = u.ad; $("#ur").value = u.rol; $("#ua").value = u.acan_birim || "";
-    $("#up").value = u.kisi_id || ""; $("#ub").value = u.birim_id || ""; $("#uak").checked = !!u.aktif; $("#us").value = "";
+    $("#up").value = u.kisi_id || ""; $("#ub").value = u.birim_id || ""; $("#ul").value = u.lokasyon_id || ""; $("#uak").checked = !!u.aktif; $("#us").value = "";
     $("#ubaslik").textContent = __('Düzenle: {0}', [u.kullanici_adi]); alanlar(); $("#uad").focus();
   };
   $("#ukaydet").onclick = async () => {
@@ -1479,7 +1481,8 @@ CIZ.kullanicilar = async () => {
     try {
       await api("kullanicilar", {kullanici_adi: $("#uk").value.trim().toLowerCase(), ad: $("#uad").value.trim(), rol: r,
         acan_birim: r === "talep" ? $("#ua").value || null : null, kisi_id: ["uzman", "lider"].includes(r) ? +$("#up").value || null : null,
-        birim_id: ["uzman", "lider"].includes(r) ? +$("#ub").value || null : null, sifre: $("#us").value || null, aktif: $("#uak").checked});
+        birim_id: ["uzman", "lider"].includes(r) ? +$("#ub").value || null : null,
+        lokasyon_id: ["uzman", "lider"].includes(r) ? +$("#ul").value || null : null, sifre: $("#us").value || null, aktif: $("#uak").checked});
       bildir(__('Kullanıcı kaydedildi.')); git("kullanicilar", "yenile");
     } catch (err) { if (!(err instanceof Eskidi)) bildir(err.message); }
   };

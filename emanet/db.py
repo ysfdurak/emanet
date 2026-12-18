@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS kullanici (
     sifre          TEXT,             -- scrypt özeti; demo kullanıcısında boş
     aktif          INTEGER NOT NULL DEFAULT 1,
     demo           INTEGER NOT NULL DEFAULT 0,
-    oturum_surumu  INTEGER NOT NULL DEFAULT 1   -- şifre değişince artar, eski oturumlar düşer
+    oturum_surumu  INTEGER NOT NULL DEFAULT 1,  -- şifre değişince artar, eski oturumlar düşer
+    lokasyon_id    INTEGER          -- depo ayrımı: verilirse uzman ve lider yalnız o depoyu görür
 );
 
 CREATE TABLE IF NOT EXISTS meta (
@@ -330,7 +331,8 @@ GOCLER = {
               ("asama", "TEXT"), ("lokasyon_id", "INTEGER"), ("alan", "TEXT"),
               ("acan_kullanici_id", "INTEGER")],   # çağrıyı açan kullanıcı hesabı (yetki: yalnız kendi çağrıları)   # alan: işe bakan ekip   # çağrı durumu: acik | atandi | islemde | bilgi_bekleniyor | cozuldu | kapali   # cihaz: etiket no, tekrarlayan arıza izlenir
     "devir": [("devralan_sinir", "REAL NOT NULL DEFAULT 4")],
-    "cihaz": [("lokasyon_id", "INTEGER")],   # devralanların haftalık devir saati (ayrılanınkinden ayrı)   # iki aşamalı form: yer ve konuya özel cevaplar (JSON)
+    "cihaz": [("lokasyon_id", "INTEGER")],
+    "kullanici": [("lokasyon_id", "INTEGER")],   # devralanların haftalık devir saati (ayrılanınkinden ayrı)   # iki aşamalı form: yer ve konuya özel cevaplar (JSON)
     "recete": [("askida", "INTEGER NOT NULL DEFAULT 0"), ("askida_neden", "TEXT"), ("askida_zaman", "TEXT"),
                ("saglik_bas", "TEXT"), ("sahip", "TEXT")],
 }

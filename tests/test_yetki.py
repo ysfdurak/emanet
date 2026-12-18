@@ -150,3 +150,94 @@ def test_kurali_yazilmamis_uc_yalniz_yoneticiye_acik():
         "GET /api/tanimlar", "POST /api/cagri/oneri", "POST /api/cagri/onizle", "POST /api/cagri/oncelik",
         "POST /api/cagri/kendin-cozdu/{kategori_id}", "GET /api/cagri/form/{kategori_id}", "POST /api/cagri",
         "GET /api/cagri", "GET /api/cagri/{cagri_id}", "POST /api/mesaj/{mesaj_id}/cevap"]), talep
+
+
+MCP_BETIK = r'''
+import json
+from fastapi.testclient import TestClient
+from emanet.api import app
+from emanet import api
+B = {"accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-06-18"}
+def cagir(c, anahtar, ad, arg, ek=None):
+    h = {**B, **({"authorization": "Bearer " + anahtar} if anahtar else {}), **(ek or {})}
+    r = c.post("/mcp", headers=h, json={"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": ad, "arguments": arg}}).json()["result"]
+    if r.get("isError"):
+        return {"hata": r["content"][0]["text"]}
+    r = r.get("structuredContent", r)
+    return r["result"] if isinstance(r, dict) and set(r) == {"result"} else r
+s = {}
+with TestClient(app) as c:
+    talep = api.con.execute("SELECT ad FROM kullanici WHERE kullanici_adi='talep'").fetchone()[0]
+    bt = api.con.execute("SELECT id FROM birim WHERE ad='BT Destek'").fetchone()[0]
+    l = cagir(c, "A" * 30, "cagrilari_listele", {"durum": "hepsi", "limit": 200})
+    s["talep_liste"] = [x["acan_kisi"] for x in l]
+    s["talep_adi"] = talep
+    s["talep_risk"] = cagir(c, "A" * 30, "risk_haritasi", {})
+    s["sahte_baslik"] = cagir(c, "A" * 30, "risk_haritasi", {}, {"x-emanet-kim": "yonetici"})
+    yeni = cagir(c, "A" * 30, "cagri_ac", {"metin": "El terminali ağa bağlanmıyor", "konu": "El terminali", "acan_kisi": "Başka Biri"})
+    s["talep_ac"] = yeni.get("cagri", {}).get("id")
+    s["talep_ac_kim"] = api.con.execute("SELECT acan_kisi FROM cagri WHERE id=?", (s["talep_ac"] or -1,)).fetchone()
+    s["talep_ac_kim"] = s["talep_ac_kim"][0] if s["talep_ac_kim"] else None
+    r = cagir(c, "L" * 30, "risk_haritasi", {})
+    s["lider_birimler"] = sorted({x["birim_id"] for x in r["konular"]})
+    s["bt"] = bt
+    baska = api.con.execute("SELECT id FROM kisi WHERE birim_id<>? AND aktif=1 LIMIT 1", (bt,)).fetchone()[0]
+    s["lider_baska_kisi"] = cagir(c, "L" * 30, "ya_giderse", {"kisi": str(baska)})
+    s["eski_anahtar"] = len(cagir(c, "Y" * 30, "risk_haritasi", {}).get("konular", []))
+    s["tum_birimler"] = len({x["birim_id"] for x in cagir(c, "Y" * 30, "risk_haritasi", {})["konular"]})
+print(json.dumps(s, ensure_ascii=False, default=str))
+'''
+
+
+def test_mcp_anahtari_kullanicinin_roluyle_calisir(tmp_path):
+    """Anahtar bir kullanıcıya bağlanır: Claude o kişinin göreceği kadarını görür. Sahte kimlik başlığı yok sayılır."""
+    import json
+    import os
+    import subprocess
+    import sys
+    env = {**os.environ, "EMANET_DB": str(tmp_path / "m.db"), "EMANET_GUVENLI_CEREZ": "0", "EMANET_MCP": "1",
+           "EMANET_MCP_ANAHTARLARI": f"talep:{'A' * 30},lider:{'L' * 30},{'Y' * 30}"}
+    env.pop("EMANET_MCP_HERKESE", None)
+    r = subprocess.run([sys.executable, "-c", MCP_BETIK], env=env, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-2500:]
+    s = json.loads(r.stdout.strip().splitlines()[-1])
+    assert s["talep_liste"] and set(s["talep_liste"]) == {s["talep_adi"]}, "çağrı açan MCP'de de yalnız kendi çağrılarını görür"
+    assert "hata" in s["talep_risk"] and "hata" in s["sahte_baslik"], "risk haritası çağrı açana kapalı; başlıkla aşılamaz"
+    assert s["talep_ac"] and s["talep_ac_kim"] == s["talep_adi"], "başkası adına çağrı açılamaz"
+    assert s["lider_birimler"] == [s["bt"]] and "hata" in s["lider_baska_kisi"], "lider yalnız kendi ekibini görür"
+    assert s["tum_birimler"] > 1 and s["eski_anahtar"] > 0, "kullanıcısız (eski biçim) anahtar yönetici yetkisindedir"
+
+
+def test_depo_ayrimi_ve_ayrilan_hesap(gir):
+    """Depo verilen lider yalnız o deponun çağrılarını görür; ayrılan kişinin hesabı kapanır; son yönetici kapatılamaz."""
+    c, _ = gir("yonetici")
+    bt = _bt()
+    lider = api.con.execute("SELECT id, lokasyon_id FROM kisi WHERE birim_id=? AND lokasyon_id IS NOT NULL AND aktif=1 AND id NOT IN "
+                            "(SELECT kisi_id FROM kullanici WHERE kisi_id IS NOT NULL) LIMIT 1", (bt,)).fetchone()
+    assert c.post("/api/kullanicilar", json={"kullanici_adi": "gebze.lider", "ad": "Gebze Lideri", "rol": "lider",
+                                             "kisi_id": lider["id"], "birim_id": bt, "lokasyon_id": lider["lokasyon_id"],
+                                             "sifre": "cok-uzun-sifre-2"}).status_code == 200
+    d = TestClient(api.app, base_url="https://testserver")
+    d.cookies.set("emanet_z", c.cookies.get("emanet_z"))
+    assert d.post("/api/oturum", json={"islem": "giris", "kullanici_adi": "gebze.lider", "sifre": "cok-uzun-sifre-2"}).status_code == 200
+    gorulen = {x["id"] for x in _cagrilar(d)}
+    disari = api.con.execute("SELECT c.id FROM cagri c JOIN kategori g ON g.id=c.kategori_id WHERE g.birim_id=? AND "
+                             "c.kaynak='usta' AND c.lokasyon_id IS NOT NULL AND c.lokasyon_id<>? AND "
+                             "COALESCE(c.atanan_kisi_id, -1)<>? LIMIT 1", (bt, lider["lokasyon_id"], lider["id"])).fetchone()[0]
+    assert disari not in gorulen and d.get(f"/api/cagri/{disari}").status_code == 403, "başka deponun çağrısı görünmez"
+    # Ayrılan kişinin hesabı kapanır, açık oturumu düşer
+    assert c.post(f"/api/personel/{lider['id']}/ayrildi", json={}).json()["hesap_kapandi"] == 1
+    assert d.get("/api/cagri").status_code == 401
+    # Son yönetici kendini de başkasını da kapatamaz (kurum kurulumunda yönetimsiz kalınmasın)
+    c.post("/api/kullanicilar", json={"kullanici_adi": "tek.yonetici", "ad": "Tek", "rol": "yonetici", "sifre": "cok-uzun-sifre-3"})
+    r = c.post("/api/kullanicilar", json={"kullanici_adi": "tek.yonetici", "ad": "Tek", "rol": "talep", "acan_birim": "Sevkiyat"})
+    assert r.status_code == 400 and "Son yönetici" in r.json()["detail"]
+
+
+def test_cagri_acan_onizlemede_baskalarinin_cagrisini_almaz(gir):
+    c, _ = gir("talep")
+    r = c.post("/api/cagri/onizle", json={"metin": "El terminali ağa bağlanmıyor", "acan_birim": "Sevkiyat",
+                                          "aciliyet": 2, "kategori_id": 1}).json()
+    assert "cagrilar" not in r["yol"] and all(set(y) <= {"adimlar", "kac_kez"} for y in r["yol"]["yollar"])
+    assert "siralama" not in r["atama"] and "neden" not in r["atama"]
+    assert r["yol"]["yollar"] and r["yol"]["yollar"][0]["adimlar"], "kendin dene adımları kalır"

@@ -299,6 +299,8 @@ def kisi_ayrildi(con: sqlite3.Connection, kisi_id: int, tarih=None) -> dict:
     tarih = _tarih(tarih or _bugun())
     once = risk.ozet(risk.risk_haritasi(con))
     con.execute("UPDATE kisi SET aktif=0, cikis=? WHERE id=?", (tarih, kisi_id))
+    from .yetki import ayrilan_hesaplari_kapat
+    hesap_kapandi = ayrilan_hesaplari_kapat(con, kisi_id)   # ayrılan kişi uygulamaya giremez, oturumu düşer
     # Ayrılık tek kayıttır: açık devri varsa o da kapanır (devir ekranı ile değişimler ekranı aynı sonucu verir)
     # Sahipsiz kalacak otomatik çözümler devrin kontrol listesinde açık madde olarak kalır (devir.durum okur)
     con.execute("INSERT OR IGNORE INTO devir_madde(devir_id,kod,yapildi) SELECT d.id, 'sahip:' || r.kod, 0 FROM devir d "
@@ -318,4 +320,5 @@ def kisi_ayrildi(con: sqlite3.Connection, kisi_id: int, tarih=None) -> dict:
             yeniden.append(dict(id=c["id"], atanan=None))
     sonra = risk.ozet(risk.risk_haritasi(con))
     return dict(kisi=dict(id=kisi_id, ad=p["ad"], cikis=tarih), yeniden_atanan=yeniden, sahipsiz_receteler=sahipsiz,
-                ozet_once=once, ozet_sonra=sonra, devir_kapandi=devir_kapandi)
+                ozet_once=once, ozet_sonra=sonra, devir_kapandi=devir_kapandi,
+                hesap_kapandi=hesap_kapandi)

@@ -83,7 +83,9 @@ Portföyün ortak güvenlik temeline göre kuruldu (ysfdurak.com → `docs/GUVEN
   ekip lideri kendi ekibinin çağrılarını, risk haritasını ve ölçülerini; yönetici her şeyi. Kural
   sunucuda (`emanet/yetki.py`); kuralı yazılmamış yeni bir uç yalnız yöneticiye açılır. Demoda rol
   seçilerek şifresiz girilir; kurumda kullanıcı adı ve şifre (scrypt), imzalı `HttpOnly` oturum çerezi,
-  şifre değişince eski oturumlar düşer. Testler: `tests/test_yetki.py`.
+  şifre değişince eski oturumlar düşer. Uzman ve lidere depo verilirse yalnız o depoyu görür; işten
+  ayrılan kişinin hesabı kendiliğinden kapanır; son yönetici kapatılamaz. Aynı kural Claude bağlantısında
+  (MCP) ve dışa aktarımlarda da geçerli. Testler: `tests/test_yetki.py`.
 - **Ziyaretçi demosu:** Her ziyaretçi ilk değişikliğinde ortak demonun kendine ait bir kopyasını alır
   (`HttpOnly`, `Secure`, `SameSite=Lax` çerezle). Ziyaretçiler birbirinin çağrılarını ve notlarını
   görmez. Kopya 24 saat yaşar, gece sıfırlamasında silinir; en çok 300 kopya, IP başına günde 20.
@@ -169,6 +171,9 @@ docs/             PROJE.md (yaşayan doküman), HAKIMIYET.md (derin anlatım + s
 Sunucu çalışırken MCP adresi `/mcp` olur (Streamable HTTP) ve anahtar ister: Claude'da özel
 bağlayıcı adresi `https://<alan>/mcp`, anahtar istek başlığında `Authorization: Bearer <anahtar>` (önerilen; `…/mcp/<anahtar>` da çalışır ama anahtar adreste görünür). Anahtarlar
 `.env` içinde `EMANET_MCP=1` ve `EMANET_MCP_ANAHTARLARI` (virgülle, her biri en az 24 karakter; `openssl rand -hex 32`).
+Her anahtar bir kullanıcıya bağlanır: `ayse.bt:ANAHTAR,admin:ANAHTAR2`. Claude o kişinin rolüyle çalışır, yalnız onun
+göreceği kadarını görür (çağrı açanın anahtarı yalnız kendi çağrılarını listeler). Kullanıcısız eski biçim (`ANAHTAR`)
+yönetici yetkisindedir. Herkese açık salt okunur bağlantı (`EMANET_MCP_HERKESE`) yalnız örnek veriyle çalışır.
 MCP varsayılan **kapalı**: kurum kurulumunda yapay zekâ bağlantısı yalnız kurum açarsa çalışır (portföy demosunda `deploy/docker-compose.ortak.yml` açar).
 MCP ortak demo verisiyle çalışır, ziyaretçi kopyalarını görmez. 28 araç; her birinde İngilizce başlık ve
 salt okunurluk işareti (`readOnlyHint`) vardır, 20'si veri değiştirmez (`tests/test_mcp_dizin.py` gerçekten yazmadıklarını dener).

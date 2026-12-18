@@ -496,6 +496,22 @@ istek → api.py dış kat (_app)
 | `oturum_surumu` | Şifre değişince ya da hesap kapatılınca eski çerezler hemen düşer | Yalnız süre dolunca düşmek |
 | Kullanıcı tablosu sıfırlamada silinmez | Kurumda döküm yeniden içe aktarılınca hesaplar kalmalı | Her içe aktarmada yeniden kurmak |
 
+**Yan kapılar (aynı gün eklendi):** Ekranı kapatmak yetmedi; veri üç yerden daha çıkıyordu.
+
+| Kapı | Sorun | Çözüm |
+|---|---|---|
+| Çağrı açarken önizleme | "Geçmişte nasıl çözüldü" başkalarının çağrı metnini ve çözen kişiyi gönderiyordu | Çağrı açana yalnız adımlar ve onaylı kartlar gider |
+| Eğitim takvimi CSV | Lider bütün ekiplerin oturumlarını indiriyordu | Dosya da `lider_suz`'dan geçer (öğreten/öğrenen ekibinde mi) |
+| MCP (Claude) | Anahtarlı bağlantı tam yetkiliydi | Anahtar kullanıcıya bağlanır (`ad:anahtar`); dış kat kullanıcı adını `x-emanet-kim` başlığına yazar (istemcinin gönderdiği silinir), araç sarmalayıcısı rolü ve satırları aynı kurallarla denetler |
+
+**Depo ve hesabın ömrü:** Uzman ve lidere depo (`lokasyon_id`) verilirse yalnız o deponun çağrı ve kişilerini görür;
+deposu belirtilmemiş çağrı herkese görünür (tek depolu kurulum). Herkes açtığı çağrıyı rolü değişse de görür.
+`degisim.kisi_ayrildi` kişiye bağlı hesabı kapatır; `oturum_surumu` arttığı için çerez hemen geçersizleşir.
+Son yönetici kapatılamaz; şifre unutulursa sunucuda `python -m emanet.yetki sifre admin`.
+
+**Kendine sor:** MCP'de kimliği neden istemcinin gönderdiği bir başlıktan değil, anahtardan çıkarıyoruz? (İpucu:
+başlığı herkes yazabilir; anahtarı yalnız sahibi bilir.)
+
 **Bilinen sınır:** Lider süzgeci satırları süzer, şirket geneli toplamlar (ör. "toplam çağrı") yerinde kalır.
 Herkese açık salt okunur MCP bağlantısı yalnız sentetik demo verisini görür; anahtarlı MCP tam yetkilidir.
 
