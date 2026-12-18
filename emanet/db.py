@@ -344,7 +344,8 @@ GOCLER = {
               ("acan_kullanici_id", "INTEGER")],   # çağrıyı açan kullanıcı hesabı (yetki: yalnız kendi çağrıları)   # alan: işe bakan ekip   # çağrı durumu: acik | atandi | islemde | bilgi_bekleniyor | cozuldu | kapali   # cihaz: etiket no, tekrarlayan arıza izlenir
     "devir": [("devralan_sinir", "REAL NOT NULL DEFAULT 4")],
     "cihaz": [("lokasyon_id", "INTEGER")],
-    "kullanici": [("lokasyon_id", "INTEGER")],   # devralanların haftalık devir saati (ayrılanınkinden ayrı)   # iki aşamalı form: yer ve konuya özel cevaplar (JSON)
+    # bolum_sefi: çağrı açan hesabında işaret; bölümünün yazılım ve yetki taleplerini o onaylar (18 Aralık 2026)
+    "kullanici": [("lokasyon_id", "INTEGER"), ("bolum_sefi", "INTEGER NOT NULL DEFAULT 0")],   # devralanların haftalık devir saati (ayrılanınkinden ayrı)   # iki aşamalı form: yer ve konuya özel cevaplar (JSON)
     "recete": [("askida", "INTEGER NOT NULL DEFAULT 0"), ("askida_neden", "TEXT"), ("askida_zaman", "TEXT"),
                ("saglik_bas", "TEXT"), ("sahip", "TEXT")],
 }

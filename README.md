@@ -78,14 +78,18 @@ ysfdurak.com sunucusunda: [deploy/KURULUM.md](deploy/KURULUM.md).
 
 Portföyün ortak güvenlik temeline göre kuruldu (ysfdurak.com → `docs/GUVENLIK_TEMELI.md`, Python: 3b).
 
-- **Giriş ve yetki (18 Aralık 2026):** Dört rol: çağrı açan (BT dışındaki herkes, bölüm şefi dahil)
+- **Giriş ve yetki (18 Aralık 2026):** Dört rol: çağrı açan (BT dışındaki herkes; bölüm şefi de çağrı açandır,
+  hesabındaki işaretle bölümünün yazılım ve yetki taleplerini onaylar, BT lideri ve yönetici başkası adına onay vermez)
   yalnız kendi çağrılarını görür; destek uzmanı ekibinin kuyruğunu görür, yalnız kendine atananı çözer;
   ekip lideri kendi ekibinin çağrılarını, risk haritasını ve ölçülerini; yönetici her şeyi. Kural
   sunucuda (`emanet/yetki.py`); kuralı yazılmamış yeni bir uç yalnız yöneticiye açılır. Demoda rol
   seçilerek şifresiz girilir; kurumda kullanıcı adı ve şifre (scrypt), imzalı `HttpOnly` oturum çerezi,
   şifre değişince eski oturumlar düşer. Uzman ve lidere depo verilirse yalnız o depoyu görür; işten
   ayrılan kişinin hesabı kendiliğinden kapanır; son yönetici kapatılamaz. Aynı kural Claude bağlantısında
-  (MCP) ve dışa aktarımlarda da geçerli. Testler: `tests/test_yetki.py`.
+  (MCP) ve dışa aktarımlarda da geçerli. Uzman başka ekiplerin eski çağrılarında metin ve çözen yerine çözüm
+  adımlarını görür; lider yalnız kendi ekibinin konu sürelerini değiştirir; "zaten bildirildi" kutusu başkasının
+  metnini değil numara, yer ve dakikayı gösterir. Testler: `tests/test_yetki.py`, `tests/test_kararlar.py`;
+  ekran testi her rolde (`tests/ekran/ekran-<rol>.json`).
 - **Ziyaretçi demosu:** Her ziyaretçi ilk değişikliğinde ortak demonun kendine ait bir kopyasını alır
   (`HttpOnly`, `Secure`, `SameSite=Lax` çerezle). Ziyaretçiler birbirinin çağrılarını ve notlarını
   görmez. Kopya 24 saat yaşar, gece sıfırlamasında silinir; en çok 300 kopya, IP başına günde 20.

@@ -254,11 +254,13 @@ def cagri_yeri(c) -> str | None:
 
 def benzer_acik(con: sqlite3.Connection, kategori_id: int, yer: str | None, simdi: datetime | None = None,
                 lokasyon_id: int | None = None) -> list[dict]:
-    """Aynı konuda son 60 dakikada açılmış açık çağrılar (yer verilmişse aynı yer ya da yeri bilinmeyenler)."""
+    """Aynı konuda son 60 dakikada açılmış açık çağrılar (yer verilmişse aynı yer ya da yeri bilinmeyenler).
+    "Zaten bildirildi" kutusu başkasının yazdığı metni değil yalnız numara, yer ve kaç dakika önce olduğunu gösterir
+    (kullanıcının kararı, 18 Aralık 2026: çağrı açan yalnız kendi çağrılarını görür; metin ve bakan kişi gitmez)."""
     simdi = simdi or datetime.now()
     esik = (simdi - timedelta(minutes=BENZER_PENCERE_DK)).isoformat(timespec="minutes")
     satir = con.execute(
-        "SELECT c.*, p.ad AS atanan FROM cagri c LEFT JOIN kisi p ON p.id=c.atanan_kisi_id "
+        "SELECT c.* FROM cagri c "
         "WHERE c.kaynak='usta' AND c.durum='acik' AND c.kategori_id=? AND c.acilis>=? "
         + ("AND c.lokasyon_id=? " if lokasyon_id else "") + "ORDER BY c.acilis DESC",
         (kategori_id, esik, lokasyon_id) if lokasyon_id else (kategori_id, esik)).fetchall()
@@ -268,7 +270,9 @@ def benzer_acik(con: sqlite3.Connection, kategori_id: int, yer: str | None, simd
         if yer and cy and kucult(cy) != kucult(yer):
             continue
         dk = max(0, round((simdi - datetime.fromisoformat(c["acilis"])).total_seconds() / 60))
-        sonuc.append(dict(id=c["id"], metin=c["metin"], yer=cy, dakika_once=dk, atanan=c["atanan"]))
+        sonuc.append(dict(id=c["id"], yer=cy, dakika_once=dk,
+                          ozet=(__('{0}: {1} dk önce bildirildi, #{2}', [cy, dk, c["id"]]) if cy else
+                                __('Aynı konuda {0} dk önce bildirildi, #{1}', [dk, c["id"]]))))
     return sonuc[:5]
 
 

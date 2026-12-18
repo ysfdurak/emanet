@@ -581,6 +581,7 @@ class YenidenAtaIstek(BaseModel):
     kisi_id: int | None = None
     vardiya: str | None = Field(None, pattern="^(gunduz|aksam|gece)$")
     aciklama: str | None = Field(None, max_length=200)
+    gerekce: str | None = Field(None, max_length=200)   # kişi bugün izinliyse zorunlu (olay kaydına girer)
 
 
 class KapatIstek(BaseModel):
@@ -677,7 +678,7 @@ class PlanIstek(BaseModel):
 
 class OturumIstek(BaseModel):
     islem: str = Field(pattern="^(demo|giris|cikis)$")
-    rol: str | None = Field(None, pattern="^(talep|uzman|lider|yonetici)$")
+    rol: str | None = Field(None, pattern="^(talep|sef|uzman|lider|yonetici)$")   # sef: demoda bölüm şefi
     kullanici_adi: str | None = Field(None, max_length=60)
     sifre: str | None = Field(None, max_length=200)
 
@@ -697,9 +698,10 @@ def oturum_bilgi(request: Request):
         k = _oturum({k.lower(): v for k, v in request.headers.items()})
         kip = giris_kipi()
         uyari = yetki.ilk_yonetici(ana_con) if kip == "sifre" else None
-        roller = [dict(rol=r["rol"], ad=r["ad"], rol_ad=yetki.ROLLER[r["rol"]], acan_birim=r["acan_birim"]) for r in con.execute(
-            "SELECT rol, ad, acan_birim FROM kullanici WHERE demo=1 ORDER BY CASE rol WHEN 'talep' THEN 1 WHEN 'uzman' "
-            "THEN 2 WHEN 'lider' THEN 3 ELSE 4 END")] if kip == "demo" else []
+        roller = [dict(rol="sef" if r["bolum_sefi"] else r["rol"], ad=r["ad"], acan_birim=r["acan_birim"],
+                       rol_ad=yetki.SEF_AD if r["bolum_sefi"] else yetki.ROLLER[r["rol"]]) for r in con.execute(
+            "SELECT rol, ad, acan_birim, bolum_sefi FROM kullanici WHERE demo=1 ORDER BY CASE rol WHEN 'talep' THEN 1 "
+            "WHEN 'uzman' THEN 3 WHEN 'lider' THEN 4 ELSE 5 END + bolum_sefi")] if kip == "demo" else []
         return dict(kim=yetki.disariya(k) if k else None, kip=kip, roller=roller, uyari=uyari)
 
 
@@ -714,7 +716,9 @@ def oturum(i: OturumIstek, request: Request):
         if i.islem == "demo":
             if giris_kipi() != "demo":
                 raise HTTPException(400, __('Bu kurulumda kullanıcı adı ve şifreyle girilir.'))
-            r = con.execute("SELECT id FROM kullanici WHERE demo=1 AND rol=?", (i.rol or "",)).fetchone()
+            sef = i.rol == "sef"
+            r = con.execute("SELECT id FROM kullanici WHERE demo=1 AND rol=? AND bolum_sefi=?",
+                            ("talep" if sef else i.rol or "", int(sef))).fetchone()
         else:
             r = con.execute("SELECT id, sifre FROM kullanici WHERE kullanici_adi=? AND aktif=1 AND sifre IS NOT NULL",
                             ((i.kullanici_adi or "").strip().lower(),)).fetchone()
@@ -736,6 +740,7 @@ class KullaniciIstek(BaseModel):
     lokasyon_id: int | None = None
     sifre: str | None = Field(None, min_length=10, max_length=200)
     aktif: bool = True
+    bolum_sefi: bool = False   # çağrı açan hesabında: bölümünün yazılım ve yetki taleplerini onaylar
 
 
 @api.get("/api/kullanicilar")
@@ -743,6 +748,7 @@ def kullanicilar():
     with KILIT:
         return [dict(r) for r in con.execute(
             "SELECT u.id, u.kullanici_adi, u.ad, u.rol, u.kisi_id, u.birim_id, u.acan_birim, u.lokasyon_id, u.aktif, u.demo, "
+            "u.bolum_sefi, "
             "b.ad AS birim, l.ad AS lokasyon FROM kullanici u LEFT JOIN birim b ON b.id=u.birim_id "
             "LEFT JOIN lokasyon l ON l.id=u.lokasyon_id ORDER BY u.rol, u.ad")]
 
@@ -757,6 +763,8 @@ def kullanici_kaydet(i: KullaniciIstek):
             raise HTTPException(400, __('Çağrı açan için bölüm seçin.'))
         if i.kisi_id and not con.execute("SELECT 1 FROM kisi WHERE id=?", (i.kisi_id,)).fetchone():
             raise HTTPException(400, __('Kişi bulunamadı'))
+        if i.bolum_sefi and i.rol != "talep":
+            raise HTTPException(400, __('Bölüm şefi işareti yalnız çağrı açan hesabında olur (bölümü seçilmiş).'))
         k = yetki.kim()
         var = con.execute("SELECT id, sifre FROM kullanici WHERE kullanici_adi=?", (i.kullanici_adi,)).fetchone()
         if not var and not i.sifre:
@@ -770,14 +778,14 @@ def kullanici_kaydet(i: KullaniciIstek):
         sifre = yetki.sifre_ozeti(i.sifre) if i.sifre else (var["sifre"] if var else None)
         once = dict(con.execute("SELECT * FROM kullanici WHERE kullanici_adi=?", (i.kullanici_adi,)).fetchone() or {}) or None
         con.execute(
-            "INSERT INTO kullanici(kullanici_adi, ad, rol, kisi_id, birim_id, acan_birim, lokasyon_id, sifre, aktif, demo) "
-            "VALUES(?,?,?,?,?,?,?,?,?,0) ON CONFLICT(kullanici_adi) DO UPDATE SET ad=excluded.ad, rol=excluded.rol, "
+            "INSERT INTO kullanici(kullanici_adi, ad, rol, kisi_id, birim_id, acan_birim, lokasyon_id, sifre, aktif, demo, "
+            "bolum_sefi) VALUES(?,?,?,?,?,?,?,?,?,0,?) ON CONFLICT(kullanici_adi) DO UPDATE SET ad=excluded.ad, rol=excluded.rol, "
             "kisi_id=excluded.kisi_id, birim_id=excluded.birim_id, acan_birim=excluded.acan_birim, "
-            "lokasyon_id=excluded.lokasyon_id, sifre=excluded.sifre, "
+            "lokasyon_id=excluded.lokasyon_id, sifre=excluded.sifre, bolum_sefi=excluded.bolum_sefi, "
             "aktif=excluded.aktif, demo=0, oturum_surumu=oturum_surumu + (excluded.sifre IS NOT kullanici.sifre "
             "OR excluded.aktif != kullanici.aktif OR excluded.rol != kullanici.rol)",
             (i.kullanici_adi, i.ad.strip(), i.rol, i.kisi_id, i.birim_id, i.acan_birim,
-             i.lokasyon_id if i.rol in ("uzman", "lider") else None, sifre, int(i.aktif)))
+             i.lokasyon_id if i.rol in ("uzman", "lider") else None, sifre, int(i.aktif), int(i.bolum_sefi)))
         sonra = dict(con.execute("SELECT * FROM kullanici WHERE kullanici_adi=?", (i.kullanici_adi,)).fetchone())
         yapan = (k or {}).get("kullanici_adi") or "sistem"
         if once is None:
@@ -867,7 +875,11 @@ def tanimlar():
                 " ORDER BY c.id DESC LIMIT 6", arg)]
     if k["rol"] in ("talep", "uzman"):
         # Kimin izinde olduğu ve kullanıcı hesap listesi yönetim bilgisidir
-        d.update(izinliler=[], hesaplar=[])
+        d.update(izinliler=[], hesaplar=[], izinli_bugun={})
+    else:
+        # Müdür kararı seçicisinde "bugün izinli" yazar; seçilirse gerekçe istenir (18 Aralık)
+        with KILIT:
+            d["izinli_bugun"] = {str(a): b for a, b in usta.izinliler(con, date.today().isoformat()).items()}
     return d
 
 
@@ -932,6 +944,8 @@ def _talebe_suz(d: dict) -> dict:
     """Çağrı açan "kendin dene" adımlarını, onaylı kartları ve kime gideceğini görür; başkalarının çağrı metni, çözen
     kişiler ve modelin kişi sıralaması destek ekibinin iç bilgisidir. Öneri, önizleme ve çağrı açma aynı süzgeçten geçer
     (ön test, 18 Aralık 2026: yalnız önizleme süzülüyordu, öneri ve açma yanıtı başkalarının çağrı metnini veriyordu)."""
+    if _kim()["rol"] == "uzman":   # başka ekiplerin eski çağrılarında metin ve çözen yerine çözüm adımları (18 Aralık)
+        return dict(d, yol=yetki.yolu_suz(con, _kim(), d.get("yol"))) if d.get("yol") else d
     if _kim()["rol"] != "talep":
         return d
     d = dict(d)
@@ -992,7 +1006,9 @@ def cagri_ac(i: CagriIstek):
             con.commit()
         if k["rol"] == "talep":   # çağrı ayrıntısıyla aynı kural (TALEP_DETAY) + kime gittiği, kendin dene ve toplu arıza
             c = _talebe_suz({a: v for a, v in c.items() if a in TALEP_DETAY | {"atama", "yol", "toplu", "otomasyon"}})
-        return c
+        elif k["rol"] == "uzman":
+            c = _uzmana_suz(_talebe_suz(c))
+        return _mesaj_isaretle(c)
 
 
 @api.get("/api/cihaz/{no}")
@@ -1001,7 +1017,8 @@ def cihaz(no: str):
     if len(no) > 30:
         raise HTTPException(400, __('Cihaz numarası çok uzun'))
     with KILIT:
-        return cagri_formu.cihaz_gecmisi(con, no)
+        g = cagri_formu.cihaz_gecmisi(con, no)
+        return dict(g, cagrilar=yetki.eski_cagrilari_suz(con, _kim(), g["cagrilar"]))
 
 
 class EnvanterIstek(BaseModel):
@@ -1108,9 +1125,33 @@ def cagri_detay(cagri_id: int):
             d = usta.cagri_detay(con, cagri_id)
             if _kim()["rol"] == "talep":
                 d = {a: v for a, v in d.items() if a in TALEP_DETAY}
-            return d
+            return _mesaj_isaretle(_uzmana_suz(d))
         except ValueError as e:
             raise HTTPException(404, str(e))
+
+
+def _uzmana_suz(d: dict) -> dict:
+    """Uzman başka ekiplerin eski çağrılarında (benzer çağrılar, cihaz geçmişi) metin ve çözen yerine çözüm adımlarını görür."""
+    k = _kim()
+    if k["rol"] != "uzman":
+        return d
+    d = dict(d)
+    if d.get("yol"):
+        d["yol"] = yetki.yolu_suz(con, k, d["yol"])
+    if d.get("cihaz_gecmisi") and d["cihaz_gecmisi"].get("cagrilar"):
+        d["cihaz_gecmisi"] = dict(d["cihaz_gecmisi"], cagrilar=yetki.eski_cagrilari_suz(con, k, d["cihaz_gecmisi"]["cagrilar"]))
+    return d
+
+
+def _mesaj_isaretle(d: dict) -> dict:
+    """Teams mesajlarına "cevaplayabilir" işareti: onay kartını yalnız bölüm şefi cevaplar (ekranda düğme ona görünür)."""
+    k = yetki.kim()
+    if isinstance(d.get("mesajlar"), list):
+        yetki.mesajlari_isaretle(con, k, d["mesajlar"])
+    o = d.get("otomasyon")
+    if isinstance(o, dict) and isinstance(o.get("mesajlar"), list):
+        yetki.mesajlari_isaretle(con, k, o["mesajlar"])
+    return d
 
 
 # Çağrı açanın kendi çağrısında gördükleri: durum, kimde, ne zaman ve ona gelen mesajlar. Yönlendirme gerekçesi,
@@ -1155,6 +1196,7 @@ class AktarIstek(BaseModel):
 class MudurIstek(BaseModel):
     kisi_id: int
     alan: str | None = Field(None, pattern="^(donanim|ag|wms|erp|bt)$")
+    gerekce: str | None = Field(None, max_length=200)   # kişi bugün izinliyse zorunlu (olay kaydına girer)
 
 
 class KuralIstek(BaseModel):
@@ -1181,7 +1223,7 @@ def cagri_mudur_karari(cagri_id: int, i: MudurIstek):
     with KILIT:
         _cagri_yetki(cagri_id, "islem")
         try:
-            return yonlendirme.mudur_karari(con, cagri_id, i.kisi_id, i.alan)
+            return yonlendirme.mudur_karari(con, cagri_id, i.kisi_id, i.alan, i.gerekce)
         except ValueError as e:
             raise HTTPException(400, str(e))
 
@@ -1203,7 +1245,7 @@ def kural_karari(i: KuralIstek):
 def cagri_yeniden_ata(cagri_id: int, i: YenidenAtaIstek):
     with KILIT:
         _cagri_yetki(cagri_id, "islem")
-        return usta.yeniden_ata(con, cagri_id, i.kategori_id, i.kisi_id, i.vardiya, i.aciklama)
+        return usta.yeniden_ata(con, cagri_id, i.kategori_id, i.kisi_id, i.vardiya, i.aciklama, i.gerekce)
 
 
 @api.post("/api/cagri/{cagri_id}/kapat")
@@ -1244,7 +1286,8 @@ def otomasyon_ozet():
     suz = lambda satirlar: yetki.otomasyona_suz(con, k, satirlar)   # lider: yalnız ekibinin çağrılarına bağlı olanlar
     with KILIT:
         return dict(ozet=otomasyon.ozet(con), calismalar=suz(otomasyon.son_calismalar(con, 12)),
-                    bekleyen=suz(otomasyon.mesajlar(con, bekleyen=True, limit=20)), receteler=otomasyon.receteler(con),
+                    bekleyen=yetki.mesajlari_isaretle(con, yetki.kim(), suz(otomasyon.mesajlar(con, bekleyen=True, limit=20))),
+                    receteler=otomasyon.receteler(con),
                     adaylar=otomasyon.recete_adaylari(con), potansiyel=otomasyon.potansiyel(con),
                     toplu=[dict(r) for r in con.execute(
                         "SELECT t.*, k.ad AS kategori, k.birim_id, (SELECT MIN(c.id) FROM cagri c WHERE c.olay_id=t.id) AS cagri_id, "
@@ -1262,6 +1305,7 @@ def otomasyon_detay(oto_id: int):
             raise HTTPException(404, str(e))
         if not yetki.otomasyona_suz(con, _kim(), [o]):
             raise HTTPException(403, __('Bu otomasyon kaydını görme yetkin yok.'))
+        yetki.mesajlari_isaretle(con, yetki.kim(), o["mesajlar"])
         return o
 
 
@@ -1270,7 +1314,7 @@ def otomasyon_senaryo(i: SenaryoIstek):
     with KILIT:
         _yalniz_demo()
         r = otomasyon.senaryo(con, i.ad)
-        return dict(r, cagri=usta.cagri_detay(con, r["cagri_id"]))
+        return _mesaj_isaretle(dict(r, cagri=_mesaj_isaretle(usta.cagri_detay(con, r["cagri_id"]))))
 
 
 @api.post("/api/mesaj/{mesaj_id}/cevap")
@@ -1281,6 +1325,21 @@ def mesaj_cevap(mesaj_id: int, i: CevapIstek):
         except PermissionError as e:
             raise HTTPException(403, __(str(e)))
         return otomasyon.cevapla(con, mesaj_id, i.cevap)
+
+
+@api.get("/api/onaylarim")
+def onaylarim():
+    """Bölüm şefinin onayını bekleyen yazılım ve yetki talepleri (kendi bölümünün çalışanlarınınki). Başkasına boş liste."""
+    k = _kim()
+    if not (k.get("bolum_sefi") and k["rol"] == "talep"):
+        return []
+    with KILIT:
+        satir = [dict(r) for r in con.execute(
+            "SELECT m.* FROM mesaj m JOIN cagri c ON c.id=m.cagri_id WHERE m.tur='onay' AND m.cevap IS NULL "
+            "AND c.acan_birim=? ORDER BY m.id DESC LIMIT 50", (k.get("acan_birim") or "",))]
+        for m in satir:
+            m["secenekler"] = json.loads(m["secenekler"])
+        return yetki.mesajlari_isaretle(con, k, satir)
 
 
 @api.post("/api/otomasyon/recete")
@@ -1602,21 +1661,29 @@ class SureIstek(BaseModel):
 
 @api.get("/api/konu-sureleri")
 def konu_sureleri():
+    k = _kim()
     with KILIT:
-        return egitim.sureler(con)
+        # Lider yalnız kendi ekibinin konularında süreyi değiştirir (18 Aralık): ekran düzenlemeyi buna göre açar
+        ekip = {r[0] for r in con.execute("SELECT id FROM kategori WHERE birim_id=?", (k.get("ekip") or -1,))}
+        return [dict(s, degistirebilir=k["rol"] == "yonetici" or s["kategori_id"] in ekip) for s in egitim.sureler(con)]
 
 
 @api.post("/api/konu-sureleri/{kategori_id}")
 def konu_suresi_kaydet(kategori_id: int, i: SureIstek):
     with KILIT:
+        try:
+            yetki.konu_denetle(con, _kim(), kategori_id)
+        except PermissionError as e:
+            raise HTTPException(403, __(str(e)))
         return egitim.sure_kaydet(con, kategori_id, i.kart_saat, i.ogrenme_saati)
 
 
 @api.get("/api/egitim-icerigi/{kategori_id}")
 def egitim_icerigi(kategori_id: int):
-    """Konunun çözüm yolları ve temsilci vakaları: eğitimde üzerinden geçilecek eski çağrılar."""
+    """Konunun çözüm yolları ve temsilci vakaları: eğitimde üzerinden geçilecek eski çağrılar. Uzman başka ekibin
+    konusunda vakanın metnini ve çözenini değil, çözüm adımlarını görür (18 Aralık)."""
     with KILIT:
-        return dict(yollar=egitim.cozum_yollari(con, kategori_id))
+        return dict(yollar=yetki.eski_cagrilari_suz(con, _kim(), egitim.cozum_yollari(con, kategori_id), "cagri_id"))
 
 
 @api.get("/api/egitim-plani/takvim.csv")

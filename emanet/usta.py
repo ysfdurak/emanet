@@ -405,8 +405,23 @@ def cagri_ac(con: sqlite3.Connection, metin: str, acan_birim: str = "Depolama", 
     return dict(cagri_detay(con, cid), atama=atama, oneri=oneri, toplu=toplu, otomasyon=oto)
 
 
+def izin_gerekcesi(con: sqlite3.Connection, kisi_id: int, gerekce: str | None) -> str | None:
+    """Elle atamada kişi bugün izinliyse (izin, rapor) engel yok ama gerekçe istenir; gerekçe çağrı geçmişine yazılır
+    (kullanıcının kararı, 18 Aralık 2026). İzinli değilse None."""
+    tur = izinliler(con, datetime.now().date().isoformat()).get(kisi_id)
+    if not tur:
+        return None
+    ad = (con.execute("SELECT ad FROM kisi WHERE id=?", (kisi_id,)).fetchone() or ["-"])[0]
+    durum = {"izin": __('izinli'), "rapor": __('raporlu')}.get(tur, tur)
+    g = (gerekce or "").strip()
+    if len(g) < 3:
+        raise ValueError(__('{0} bugün {1}. Yine de vermek için gerekçe yaz (çağrının geçmişine girer).', [ad, durum]))
+    return __('{0} bugün {1}; gerekçe: {2}', [ad, durum, g[:200]])
+
+
 def yeniden_ata(con: sqlite3.Connection, cagri_id: int, kategori_id: int | None = None,
-                kisi_id: int | None = None, vardiya: str | None = None, aciklama: str | None = None) -> dict:
+                kisi_id: int | None = None, vardiya: str | None = None, aciklama: str | None = None,
+                gerekce: str | None = None) -> dict:
     """Yanlış yönlendirme düzeltmesi. Çağrı kapanınca düzeltilmiş hâliyle modelin öğrenme verisine girer."""
     c = con.execute("SELECT * FROM cagri WHERE id=? AND kaynak='usta'", (cagri_id,)).fetchone()
     if not c:
@@ -421,13 +436,15 @@ def yeniden_ata(con: sqlite3.Connection, cagri_id: int, kategori_id: int | None 
         # Ayrılan, olmayan ya da destek ekibinde olmayan kişiye iş verilmez (ön test, 18 Aralık 2026: ayrılan kişiye ve
         # bakım teknisyenine atama kabul ediliyordu)
         raise ValueError(__('Kişi bulunamadı ya da ayrılmış'))
+    izin_notu = izin_gerekcesi(con, kisi_id, gerekce) if kisi_id else None
     if not kisi_id:
         # Yeniden atama şimdi yapılır: açılış vardiyası değil şu anki vardiya (gece açılan çağrı akşam gececiye gitmesin)
         kisi_id = yonlendir(con, kategori_id, datetime.now(), vardiya, c["metin"], c["acan_birim"],
                             c["aciliyet"])["kisi_id"]
     con.execute("UPDATE cagri SET kategori_id=?, atanan_kisi_id=?, yeniden_atama=yeniden_atama+1 WHERE id=?",
                 (kategori_id, kisi_id, cagri_id))
-    _olay(con, cagri_id, datetime.now(), "yeniden_atandi", kisi_id, aciklama or __('Yönlendirme düzeltildi'))
+    _olay(con, cagri_id, datetime.now(), "yeniden_atandi", kisi_id,
+          (aciklama or __('Yönlendirme düzeltildi')) + (f" · {izin_notu}" if izin_notu else ""))
     if c["asama"] == "islemde":
         _asama(con, cagri_id, "atandi", kisi_id, __('yeni kişiye gitti'))
     con.commit()

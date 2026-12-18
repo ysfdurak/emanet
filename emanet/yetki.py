@@ -27,7 +27,12 @@ import secrets
 import sqlite3
 import time
 
+from .i18n import __
+
 ROLLER = {"talep": "Çağrı açan", "uzman": "Destek uzmanı", "lider": "Ekip lideri", "yonetici": "Sistem yöneticisi"}
+# Bölüm şefi ayrı bir rol değildir: çağrı açan (talep) hesabında bir işarettir. Kendi bölümünün çalışanlarının yazılım ve
+# yetki taleplerini (birim yöneticisi onayı) o verir; BT lideri ve sistem yöneticisi başkası adına onay vermez (18 Aralık).
+SEF_AD = "Bölüm şefi"
 T, U, L, Y = "talep", "uzman", "lider", "yonetici"
 HEPSI, DESTEK, YONETIM = {T, U, L, Y}, {U, L, Y}, {L, Y}
 
@@ -41,6 +46,7 @@ KURALLAR: list[tuple[str, re.Pattern, set]] = [(y, re.compile(d + r"$"), r) for 
     ("GET", r"/api/cagri", HEPSI),                        # satır süzgeci: cagri_kosulu()
     ("GET", r"/api/cagri/\d+", HEPSI),                    # satır denetimi: cagri_denetle()
     ("POST", r"/api/mesaj/\d+/cevap", HEPSI),             # mesaj denetimi: mesaj_denetle()
+    ("GET", r"/api/onaylarim", HEPSI),                    # yalnız bölüm şefine dolu gelir
     ("POST", r"/api/cagri/\d+/(isleme-al|soru|aktar|kapat)", DESTEK),
     ("POST", r"/api/cagri/\d+/(yeniden-ata|mudur-karari)", YONETIM),
     ("GET", r"/api/kartlar", DESTEK),
@@ -147,7 +153,9 @@ def kullanici(con: sqlite3.Connection, uid: int) -> dict | None:
 
 def disariya(k: dict) -> dict:
     """Tarayıcıya giden kullanıcı bilgisi."""
-    return dict(id=k["id"], ad=k["ad"], rol=k["rol"], rol_ad=ROLLER[k["rol"]], kullanici_adi=k["kullanici_adi"],
+    sef = bool(k.get("bolum_sefi")) and k["rol"] == T
+    return dict(id=k["id"], ad=k["ad"], rol=k["rol"], rol_ad=SEF_AD if sef else ROLLER[k["rol"]], bolum_sefi=sef,
+                kullanici_adi=k["kullanici_adi"],
                 kisi_id=k.get("kisi_id"), ekip=k.get("ekip"), acan_birim=k.get("acan_birim"),
                 lokasyon_id=k.get("lokasyon_id"), lokasyon=k.get("lokasyon"))
 
@@ -215,9 +223,40 @@ def otomasyona_suz(con: sqlite3.Connection, k: dict | None, satirlar: list[dict]
     return [s for s in satirlar if cagri_gorur(con, k, s.get("cagri_id"))]
 
 
+def bolum_sefi(con: sqlite3.Connection, birim: str | None) -> dict | None:
+    """Bölümün şefi: o bölüm için açılmış, bölüm şefi işaretli, açık çağrı açan hesabı (kurumda demo dışı olan önce)."""
+    if not birim:
+        return None
+    r = con.execute("SELECT id, ad, kullanici_adi FROM kullanici WHERE rol='talep' AND bolum_sefi=1 AND aktif=1 "
+                    "AND acan_birim=? ORDER BY demo, id LIMIT 1", (birim,)).fetchone()
+    return dict(r) if r else None
+
+
+def _onay_denetle(con: sqlite3.Connection, k: dict, cagri_id: int | None) -> None:
+    """Birim yöneticisi onayı (yazılım ve yetki talebi) yalnız çağrıyı açanın bölüm şefi hesabından verilir
+    (kullanıcının kararı, 18 Aralık 2026). BT lideri ve sistem yöneticisi başkası adına onay vermez; şef kendi
+    talebini onaylamaz."""
+    c = con.execute("SELECT acan_birim, acan_kullanici_id, acan_kisi FROM cagri WHERE id=?", (cagri_id or -1,)).fetchone()
+    if not c or not (k.get("bolum_sefi") and k["rol"] == T and k.get("acan_birim") == c["acan_birim"]):
+        sef = bolum_sefi(con, c["acan_birim"]) if c else None
+        if not c:
+            raise PermissionError(__('Bu mesaja cevap verme yetkin yok.'))
+        sef = bolum_sefi(con, c["acan_birim"])
+        raise PermissionError(__('Bu onayı {0} bölüm şefi verir ({1}).', [c["acan_birim"], sef["ad"]]) if sef else
+                              __('Bu onayı {0} bölüm şefi verir; bölüm şefi hesabı yok (Kullanıcılar ekranından açılır).',
+                                 [c["acan_birim"]]))
+    if _sahibi_mi(k, c):
+        raise PermissionError(__('Kendi talebini onaylayamazsın.'))
+
+
 def mesaj_denetle(con: sqlite3.Connection, k: dict, mesaj_id: int) -> None:
-    m = con.execute("SELECT m.kime, m.rol, m.cagri_id FROM mesaj m WHERE m.id=?", (mesaj_id,)).fetchone()
-    if not m or k["rol"] == Y:
+    m = con.execute("SELECT m.kime, m.rol, m.tur, m.cagri_id FROM mesaj m WHERE m.id=?", (mesaj_id,)).fetchone()
+    if not m:
+        return
+    if m["tur"] == "onay":
+        _onay_denetle(con, k, m["cagri_id"])
+        return
+    if k["rol"] == Y:
         return
     if m["rol"] == "talep_eden":
         # Talep edene giden soru ya da "çözüldü mü?" teyidi: yalnız çağrıyı açan cevaplar.
@@ -227,11 +266,89 @@ def mesaj_denetle(con: sqlite3.Connection, k: dict, mesaj_id: int) -> None:
             cagri_denetle(con, k, m["cagri_id"])
             return
     elif m["rol"] == "yonetici" and k["rol"] == L:
-        # Onay mesajı bir çağrıya bağlıdır: lider yalnız kendi ekibinin çağrısında karar verir (ön test, 18 Aralık 2026).
+        # Onay dışındaki yönetici mesajı bir çağrıya bağlıdır: lider yalnız kendi ekibinin çağrısında cevap verir.
         if m["cagri_id"]:
             cagri_denetle(con, k, m["cagri_id"], "islem")
         return
     raise PermissionError("Bu mesaja cevap verme yetkin yok.")
+
+
+def mesaj_cevaplayabilir(con: sqlite3.Connection, k: dict | None, mesaj_id: int) -> bool:
+    if not k:
+        return True
+    try:
+        mesaj_denetle(con, k, mesaj_id)
+        return True
+    except PermissionError:
+        return False
+
+
+def mesajlari_isaretle(con: sqlite3.Connection, k: dict | None, mesajlar: list[dict]) -> list[dict]:
+    """Ekran cevap düğmesini yalnız cevap verebilecek kişiye gösterir; onay kartına onayı kimin vereceği yazılır."""
+    for m in mesajlar:
+        if m.get("cevap") is None and m.get("tur") != "bilgi":
+            m["cevaplayabilir"] = mesaj_cevaplayabilir(con, k, m["id"])
+            if m.get("tur") == "onay" and m.get("cagri_id"):
+                c = con.execute("SELECT acan_birim FROM cagri WHERE id=?", (m["cagri_id"],)).fetchone()
+                sef = bolum_sefi(con, c["acan_birim"]) if c else None
+                m["onaylayan"] = dict(birim=c["acan_birim"] if c else None, ad=sef["ad"] if sef else None)
+    return mesajlar
+
+
+def konu_denetle(con: sqlite3.Connection, k: dict, kategori_id: int) -> None:
+    """Lider yalnız kendi ekibinin konularında eğitim süresini değiştirir (kullanıcının kararı, 18 Aralık 2026)."""
+    if k["rol"] == Y:
+        return
+    r = con.execute("SELECT birim_id FROM kategori WHERE id=?", (kategori_id,)).fetchone()
+    if not r:
+        return   # uç "Konu bulunamadı" der
+    if not (k["rol"] == L and r["birim_id"] == k.get("ekip")):
+        raise PermissionError(__('Bu konu senin ekibinin değil; süresini konunun ekip lideri değiştirir.'))
+
+
+# ------------------------------------------------------------------ uzman: başka ekiplerin eski çağrıları
+# Uzman başka ekiplerin eski çağrılarında (eğitim içeriği, cihaz geçmişi, nasıl çözüldü) çağrı metni ve çözen yerine
+# yalnız çözüm adımlarını görür; kendi ekibinde değişmez (kullanıcının kararı, 18 Aralık 2026).
+
+def ekip_disi_cagrilar(con: sqlite3.Connection, k: dict | None, idler) -> set[int]:
+    idler = [i for i in idler if isinstance(i, int)]
+    if not k or k["rol"] != U or not idler:
+        return set()
+    soru = ",".join("?" * len(idler))
+    return {r[0] for r in con.execute(
+        f"SELECT c.id FROM cagri c JOIN kategori k ON k.id=c.kategori_id WHERE c.id IN ({soru}) "
+        "AND (k.birim_id IS NOT ? OR ?=-1)", [*idler, k.get("ekip") or -1, k.get("ekip") or -1])}
+
+
+def _ekip_adlari(con: sqlite3.Connection, k: dict) -> set[str]:
+    return {r[0] for r in con.execute("SELECT ad FROM kisi WHERE birim_id=?", (k.get("ekip") or -1,))}
+
+
+def eski_cagrilari_suz(con: sqlite3.Connection, k: dict | None, satirlar: list[dict], id_alani: str = "id",
+                       metin_alanlari=("metin", "belirti"), kisi_alanlari=("cozen", "acan_kisi")) -> list[dict]:
+    disarida = ekip_disi_cagrilar(con, k, [s.get(id_alani) for s in satirlar])
+    if not disarida:
+        return satirlar
+    sonuc = []
+    for s in satirlar:
+        if s.get(id_alani) in disarida:
+            s = {a: v for a, v in s.items() if a not in (*metin_alanlari, *kisi_alanlari, id_alani)}
+            s["baska_ekip"] = True
+        sonuc.append(s)
+    return sonuc
+
+
+def yolu_suz(con: sqlite3.Connection, k: dict | None, yol: dict | None) -> dict | None:
+    """usta.yol_goster sonucu: benzer çağrılar ve çözüm yolları (yolun örnek metni ve çözenleri)."""
+    if not yol or not k or k["rol"] != U:
+        return yol
+    yol = dict(yol, cagrilar=eski_cagrilari_suz(con, k, list(yol.get("cagrilar") or [])))
+    disarida = ekip_disi_cagrilar(con, k, [g.get("ornek_id") for g in yol.get("yollar") or []])
+    adlar = _ekip_adlari(con, k)
+    yol["yollar"] = [dict({a: v for a, v in g.items() if not (a == "ornek" and g.get("ornek_id") in disarida)},
+                          kisiler=[x for x in g.get("kisiler") or [] if x in adlar])
+                     for g in yol.get("yollar") or []]
+    return yol
 
 
 def kisi_denetle(con: sqlite3.Connection, k: dict, kisi_id: int) -> None:
@@ -305,7 +422,8 @@ def kayit(con: sqlite3.Connection, yapan: str, hedef: str, islem: str, ayrinti: 
                 (datetime.now().isoformat(timespec="seconds"), yapan or "sistem", hedef, islem, ayrinti[:500]))
 
 
-ALAN_ADLARI = {"ad": "ad", "rol": "rol", "kisi_id": "kişi", "birim_id": "ekip", "acan_birim": "bölüm", "lokasyon_id": "depo"}
+ALAN_ADLARI = {"ad": "ad", "rol": "rol", "kisi_id": "kişi", "birim_id": "ekip", "acan_birim": "bölüm", "lokasyon_id": "depo",
+               "bolum_sefi": "bölüm şefi"}
 
 
 def fark(con: sqlite3.Connection, once: dict | None, sonra: dict) -> str:
@@ -313,6 +431,8 @@ def fark(con: sqlite3.Connection, once: dict | None, sonra: dict) -> str:
     def ad(alan, v):
         if v in (None, ""):
             return "-"
+        if alan == "bolum_sefi":
+            return "evet" if v else "hayır"
         tablo = {"kisi_id": "kisi", "birim_id": "birim", "lokasyon_id": "lokasyon"}.get(alan)
         if tablo:
             r = con.execute(f"SELECT ad FROM {tablo} WHERE id=?", (v,)).fetchone()
@@ -321,7 +441,7 @@ def fark(con: sqlite3.Connection, once: dict | None, sonra: dict) -> str:
     parca = []
     for alan, etiket in ALAN_ADLARI.items():
         a, b = (once or {}).get(alan), sonra.get(alan)
-        if once is None and b in (None, ""):
+        if once is None and b in (None, "", 0):
             continue
         if once is None or a != b:
             parca.append(f"{etiket}: {ad(alan, a) + ' → ' if once is not None else ''}{ad(alan, b)}")
@@ -388,11 +508,16 @@ def demo_kullanicilari(con: sqlite3.Connection) -> None:
         ("lider", lider["ad"] if lider else "Ekip lideri", L, lider["id"] if lider else None, bt, None),
         ("yonetici", "Sistem yöneticisi", Y, None, None, None),
     ]
+    # Bölüm şefi: çağrı açanın bölümünün şefi. Yazılım ve yetki taleplerinin onayı ona gider (kurumdaki akışla aynı).
+    from .katalog import BIRIM_YONETICI
+    sef_birim = satirlar[0][5]
+    satirlar.append(("sef", BIRIM_YONETICI.get(sef_birim, SEF_AD), T, None, None, sef_birim))
     for ka, ad, rol, kisi_id, birim_id, acan_birim in satirlar:
-        con.execute("INSERT INTO kullanici(kullanici_adi, ad, rol, kisi_id, birim_id, acan_birim, demo) "
-                    "VALUES(?,?,?,?,?,?,1) ON CONFLICT(kullanici_adi) DO UPDATE SET ad=excluded.ad, rol=excluded.rol, "
-                    "kisi_id=excluded.kisi_id, birim_id=excluded.birim_id, acan_birim=excluded.acan_birim, demo=1",
-                    (ka, ad, rol, kisi_id, birim_id, acan_birim))
+        con.execute("INSERT INTO kullanici(kullanici_adi, ad, rol, kisi_id, birim_id, acan_birim, bolum_sefi, demo) "
+                    "VALUES(?,?,?,?,?,?,?,1) ON CONFLICT(kullanici_adi) DO UPDATE SET ad=excluded.ad, rol=excluded.rol, "
+                    "kisi_id=excluded.kisi_id, birim_id=excluded.birim_id, acan_birim=excluded.acan_birim, "
+                    "bolum_sefi=excluded.bolum_sefi, demo=1",
+                    (ka, ad, rol, kisi_id, birim_id, acan_birim, int(ka == "sef")))
     con.commit()
 
 

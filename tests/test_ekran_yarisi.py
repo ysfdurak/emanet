@@ -244,3 +244,69 @@ def test_bosluksuz_uzun_cagri_metni_ekrani_tasirmaz(sayfa):
         genislik = sayfa.evaluate("() => document.documentElement.scrollWidth")
         assert genislik <= 392, (yol, genislik)
     assert sayfa.hatalar == []
+
+
+# ---------------------------------------------------------------- ön test kararları (kullanıcı, 18 Aralık 2026)
+
+def _istek(s, yol, govde=None):
+    return s.evaluate("async ([y, b]) => { const r = await fetch(y, b ? {method: 'POST', headers: {'Content-Type': "
+                      "'application/json'}, body: JSON.stringify(b)} : {}); return {durum: r.status, veri: await r.json()}; }",
+                      [yol, govde])
+
+
+def test_bolum_sefi_onayi_ekranda_yalniz_sefe_dugme(sayfa):
+    """Karar 2: yazılım/yetki onayı çağrıyı açanın bölüm şefinde. Yönetici ekranında onay kartı düğmesiz, kimin onaylayacağı
+    yazılı; bölüm şefi "Çağrılarım"da onayını bekleyen talebi görür ve onaylar."""
+    _rolle_gir(sayfa, "yonetici")
+    d = _istek(sayfa, "/api/otomasyon/senaryo", {"ad": "yetki"})["veri"]
+    soru = next(m for m in d["cagri"]["otomasyon"]["mesajlar"] if m["cevap"] is None)
+    assert _istek(sayfa, f"/api/mesaj/{soru['id']}/cevap", {"cevap": "Görevim değişti"})["durum"] == 200
+    sayfa.goto(sayfa.url.split("#")[0] + f"#detay/{d['cagri_id']}")
+    sayfa.wait_for_function("() => document.body.innerText.includes('bölüm şefi')", timeout=15000)
+    metin = sayfa.inner_text("#ana")
+    assert "Onayı Depolama bölüm şefi" in metin and "Bölüm şefi” rolüyle" in metin, metin[-600:]
+    assert sayfa.locator("[data-cevap=Onayla]").count() == 0, "yöneticiye onay düğmesi görünmez"
+    _rolle_gir(sayfa, "sef")
+    sayfa.goto(sayfa.url.split("#")[0] + "#kuyruk")
+    sayfa.wait_for_selector("#onayliste [data-cevap=Onayla]", timeout=15000)
+    sayfa.click("#onayliste [data-cevap=Onayla]")
+    sayfa.wait_for_function("() => document.querySelector('#durum') && document.querySelector('#durum').textContent.includes('Cevap iletildi')")
+    sayfa.wait_for_selector("#onayliste p.kucuk", timeout=15000)
+    assert sayfa.hatalar == []
+
+
+def test_mudur_karari_izinli_kisiye_gerekce_ister(sayfa):
+    """Karar 1: bugün izinli kişi seçicide işaretli; seçilince gerekçe alanı açılır, gerekçesiz gönderilmez."""
+    _rolle_gir(sayfa, "yonetici")
+    t = _istek(sayfa, "/api/tanimlar")["veri"]
+    izinli = [k for k in t["kisiler"] if str(k["id"]) in t["izinli_bugun"] and k["birim"] in t["usta_birimleri"]]
+    assert izinli, "demo verisinde bugün izinli destek kişisi olmalı"
+    c = next(x for x in _istek(sayfa, "/api/cagri?durum=acik&limit=50")["veri"])
+    assert _istek(sayfa, f"/api/cagri/{c['id']}/aktar", {"neden": "yanlis_ekip", "alan": "bilmiyorum"})["durum"] == 200
+    sayfa.goto(sayfa.url.split("#")[0] + f"#detay/{c['id']}")
+    sayfa.wait_for_selector("#mudurkisi", timeout=15000)
+    sayfa.select_option("#mudurkisi", str(izinli[0]["id"]))
+    assert sayfa.is_visible("#mudurgerekce")
+    sayfa.click("#mudurbtn")
+    sayfa.wait_for_timeout(500)
+    assert sayfa.get_attribute("#mudurgerekce", "aria-invalid") == "true"
+    sayfa.fill("#mudurgerekce", "Bu sistemi yalnız o biliyor")
+    sayfa.click("#mudurbtn")
+    sayfa.wait_for_function("() => document.body.innerText.includes('Bu sistemi yalnız o biliyor')", timeout=15000)
+    assert sayfa.hatalar == []
+
+
+def test_giris_ekraninda_kurulum_kiti_baglantisi(sayfa):
+    """Karar 7: demo giriş ekranında "Kurumumda kurmak istiyorum" (kurulum kiti), TR ve EN; bölüm şefi rolü listede."""
+    roller = [dict(rol=r, ad="Ad", rol_ad=a, acan_birim=None) for r, a in
+              (("talep", "Çağrı açan"), ("sef", "Bölüm şefi"), ("uzman", "Destek uzmanı"), ("lider", "Ekip lideri"), ("yonetici", "Sistem yöneticisi"))]
+    import json as _json
+    sayfa.route("**/api/oturum", lambda r: r.fulfill(status=200, content_type="application/json",
+                                                       body=_json.dumps(dict(kim=None, kip="demo", roller=roller))) if r.request.method == "GET" else r.continue_())
+    for dil, yazi in (("tr", "Kurumumda kurmak istiyorum"), ("en", "I want to install it in my organisation")):
+        sayfa.goto(sayfa.url.split("?")[0].split("#")[0] + f"?lang={dil}")
+        sayfa.wait_for_selector("#kurulum-kiti", timeout=15000)
+        assert sayfa.inner_text("#kurulum-kiti") == yazi
+        assert sayfa.get_attribute("#kurulum-kiti", "href").endswith("/emanet/blob/main/kurulum/KURULUM.md")
+        assert sayfa.locator("[data-rol=sef]").count() == 1
+    assert sayfa.hatalar == []

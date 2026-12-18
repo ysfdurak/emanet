@@ -1,5 +1,6 @@
 """Ortak ekran testleri (ysfdurak.com/sablonlar/ekran-testleri): ekranlar arasında aynı sayı, TR = EN sayıları, geçersiz
-değerde uyarı, kaybolmayan taslak ve rastgele kullanımda hep doğru kalması gereken kurallar. Beklentiler tests/ekran/ekran.json'da.
+değerde uyarı, kaybolmayan taslak ve rastgele kullanımda hep doğru kalması gereken kurallar. Beklentiler tests/ekran/ekran.json'da
+(yönetici); çağrı açan, uzman ve lider ekranları ekran-<rol>.json'da (18 Aralık 2026: her rol kendi menüsüyle).
 
 Aralık 2026 taramasındaki ciddi hatalar bu ayarla eski sürümde yakalandı (9 bulgu)."""
 import os
@@ -28,9 +29,15 @@ def test_ekran_testleri(tmp_path, sayfa):  # noqa: F811
                 time.sleep(0.5)
         else:
             pytest.fail("emanet sunucusu açılmadı")
-        s = subprocess.run([sys.executable, "tests/ekran/ekran_testleri.py", "--adres", url, "--ayar", "tests/ekran/ekran.json"],
-                           cwd=KOK, capture_output=True, text=True, timeout=900)
-        assert s.returncode == 0, s.stdout + s.stderr
+        # Yönetici (varsayılan rol) bütün denetimlerle; çağrı açan, uzman ve lider kendi menülerinin ekranlarıyla
+        # (kullanıcının kararı, 18 Aralık 2026: ekran testi her rolde koşsun). Rol girişi her ayarın hazirla adımında.
+        hatalar = []
+        for ayar in ("ekran.json", "ekran-talep.json", "ekran-uzman.json", "ekran-lider.json"):
+            s = subprocess.run([sys.executable, "tests/ekran/ekran_testleri.py", "--adres", url, "--ayar", f"tests/ekran/{ayar}"],
+                               cwd=KOK, capture_output=True, text=True, timeout=900)
+            if s.returncode != 0:
+                hatalar.append(f"--- {ayar}\n" + s.stdout + s.stderr)
+        assert not hatalar, "\n".join(hatalar)
     finally:
         p.terminate()
         p.wait(10)

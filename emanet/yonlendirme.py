@@ -96,7 +96,8 @@ def aktar(con: sqlite3.Connection, cagri_id: int, neden: str, alan: str | None =
     return usta.cagri_detay(con, cagri_id)
 
 
-def mudur_karari(con: sqlite3.Connection, cagri_id: int, kisi_id: int, alan: str | None = None) -> dict:
+def mudur_karari(con: sqlite3.Connection, cagri_id: int, kisi_id: int, alan: str | None = None,
+                 gerekce: str | None = None) -> dict:
     """BT müdürü çağrıyı doğrudan bir kişiye verir; bu karar bir aktarım sayılmaz (son karar)."""
     from . import usta
     c = con.execute("SELECT * FROM cagri WHERE id=? AND kaynak='usta' AND durum='acik'", (cagri_id,)).fetchone()
@@ -108,11 +109,13 @@ def mudur_karari(con: sqlite3.Connection, cagri_id: int, kisi_id: int, alan: str
                     "(SELECT birim_id FROM kategori WHERE kaynak='usta')", (kisi_id,)).fetchone()
     if not k:
         raise ValueError(__('Kişi bulunamadı'))
+    izin_notu = usta.izin_gerekcesi(con, kisi_id, gerekce)   # izinli kişiye engel yok, gerekçe ister (18 Aralık)
     con.execute("UPDATE cagri SET atanan_kisi_id=?, alan=COALESCE(?, alan) WHERE id=?",
                 (kisi_id, alan if alan in K.ALANLAR else None, cagri_id))
     m = koordinator(con)
     usta._olay(con, cagri_id, datetime.now(), "mudur_karari", kisi_id,
-               __('{0} kararı: {1}{2}', [m['ad'] if m else __('BT müdürü'), k['ad'], (f" ({K.ALANLAR[alan][0]})" if alan in K.ALANLAR else "")]))
+               __('{0} kararı: {1}{2}', [m['ad'] if m else __('BT müdürü'), k['ad'], (f" ({K.ALANLAR[alan][0]})" if alan in K.ALANLAR else "")])
+               + (f" · {izin_notu}" if izin_notu else ""))
     con.commit()
     return usta.cagri_detay(con, cagri_id)
 

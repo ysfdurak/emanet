@@ -309,11 +309,19 @@ def _onay_iste(con, o, c, ozet: str) -> bool:
         kapat(con, c["id"], None, __('Talep yönetici tarafından onaylanmadı'), otomatik=True)
         return False
     if not _bekleyen(con, o):
-        hesap = _hesap(con, o["kisi"]) or {}
-        yonetici = K.BIRIM_YONETICI.get(hesap.get("birim") or c["acan_birim"], "Birim yöneticisi")
+        # Birim yöneticisi onayı çağrıyı açanın bölüm şefi hesabına gider (kullanıcının kararı, 18 Aralık 2026): BT lideri
+        # ve sistem yöneticisi başkası adına onay vermez. Bölüm şefi hesabı yoksa talep bekler ve bu açıkça yazılır.
+        from .yetki import bolum_sefi
+        birim = c["acan_birim"] or (_hesap(con, o["kisi"]) or {}).get("birim")
+        sef = bolum_sefi(con, birim)
         o["durum"] = "onay_bekliyor"
-        _mesaj(con, o, c["id"], yonetici, "yonetici", "onay", __('{0} için onay isteniyor: {1}', [o['kisi'], ozet]),
-               ['Onayla', 'Reddet'])
+        if sef:
+            _mesaj(con, o, c["id"], sef["ad"], "yonetici", "onay", __('{0} için onay isteniyor: {1}', [o['kisi'], ozet]),
+                   ['Onayla', 'Reddet'])
+        else:
+            _mesaj(con, o, c["id"], __('{0} bölüm şefi', [birim or "-"]), "yonetici", "onay",
+                   __('{0} için onay isteniyor: {1}. {2} bölüm şefinin Emanet hesabı yok: talep onay bekliyor. Sistem yöneticisi Kullanıcılar ekranında bölüm şefi hesabı açınca onay ona düşer; BT ekibi ve sistem yöneticisi başkası adına onay vermez.',
+                      [o['kisi'], ozet, birim or "-"]), ['Onayla', 'Reddet'])
     return False
 
 
@@ -999,6 +1007,12 @@ def senaryo(con: sqlite3.Connection, ad: str) -> dict:
         return _bozulma(con, hesaplar, rnd)
     if ad not in ozel:
         raise ValueError(__('Bilinmeyen senaryo'))
+    if ad in ("kurulum_eksik", "yetki"):
+        # Onay isteyen senaryolar demodaki bölüm şefinin bölümünden biriyle açılır: ziyaretçi "Bölüm şefi" rolüyle
+        # girip onayı verebilsin (kurumdaki akışla aynı: onayı yalnız çağrıyı açanın bölüm şefi verir).
+        sef = con.execute("SELECT acan_birim FROM kullanici WHERE demo=1 AND bolum_sefi=1 AND aktif=1").fetchone()
+        ayni = [x for x in hesaplar if sef and x["birim"] == sef[0]]
+        h = rnd.choice(ayni) if ayni else h
     metin, acil = ozel[ad]
     c = usta.cagri_ac(con, metin, h["birim"], acil, acan_kisi=h["ad"], lokasyon_id=tesis(h))
     return dict(senaryo=ad, cagri_id=c["id"], oto=c.get("otomasyon"))
