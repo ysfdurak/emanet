@@ -3,6 +3,8 @@
 1. Bugün izinli kişiye elle atama ve müdür kararı engellenmez; gerekçe ister, gerekçe çağrının geçmişine yazılır.
 2. Yazılım/yetki talebinde birim yöneticisi onayı çağrıyı açanın bölüm şefi hesabına gider; BT lideri ve sistem
    yöneticisi başkası adına onay vermez; şef hesabı yoksa açıkça yazılır. Demo ve kurumda aynı akış.
+   (Sonraki karar, 18 Aralık: şefin kendi talebini ve şefi olmayan bölümün talebini sistem yöneticisi onaylar:
+   tests/test_sef_onayi.py.)
 3. "Zaten bildirildi" kutusu başkasının metnini değil "aynı yerde X dk önce bildirildi, #no" gösterir (API ve MCP).
 4. Lider yalnız kendi ekibinin konularında eğitim süresini değiştirir (web ve MCP).
 5. Uzman başka ekiplerin eski çağrılarında (eğitim içeriği, cihaz geçmişi, nasıl çözüldü) metin ve çözen yerine çözüm
@@ -107,7 +109,7 @@ def test_onayi_yalniz_cagriyi_acanin_bolum_sefi_verir(gir):
     assert r.status_code == 200 and r.json()["bilgiler"]["onay"] == "Onayla", r.text
 
 
-def test_bolum_sefi_hesabi_yoksa_acikca_yazilir_ve_kimse_onay_veremez(gir):
+def test_bolum_sefi_hesabi_yoksa_acikca_yazilir_ve_lider_onay_veremez(gir):
     y = gir("yonetici")
     hedef = api.ziyaretciler.baglanti(_alan(y))
     hedef.execute("UPDATE kullanici SET aktif=0 WHERE bolum_sefi=1")
@@ -115,7 +117,8 @@ def test_bolum_sefi_hesabi_yoksa_acikca_yazilir_ve_kimse_onay_veremez(gir):
     try:
         cid, onay = _onay_bekleyen(y)
         assert "hesabı yok" in onay["metin"] and onay["onaylayan"]["ad"] is None, onay
-        r = y.post(f"/api/mesaj/{onay['id']}/cevap", json={"cevap": "Onayla"})
+        # Bu durumda onayı sistem yöneticisi verir (tests/test_sef_onayi.py); BT lideri hiçbir durumda veremez
+        r = gir("lider", y.cookies.get("emanet_z")).post(f"/api/mesaj/{onay['id']}/cevap", json={"cevap": "Onayla"})
         assert r.status_code == 403 and "hesabı yok" in r.json()["detail"], r.text
     finally:
         hedef.execute("UPDATE kullanici SET aktif=1 WHERE bolum_sefi=1")

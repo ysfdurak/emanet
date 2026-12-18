@@ -60,8 +60,13 @@ Kişiyi değerlendiren ekranlar (risk haritası, kişi bazlı ölçüler) yalnı
 
 - **Birim yöneticisi onayı (18 Aralık 2026):** Lisanslı yazılım kurulumu ve rol/yetki talebi, çağrıyı açanın bölümünün
   şefine gider. Her bölüm için şefin hesabını açın: Daha fazla → Kullanıcılar → rol "Çağrı açan", bölümü seçin,
-  "Bölüm şefi" kutusunu işaretleyin. BT lideri ve sistem yöneticisi başkası adına onay vermez. Bölümün şef hesabı yoksa
-  talep onay bekler ve Teams kartında "bölüm şefinin hesabı yok" yazar; hesap açılınca bekleyen onay ona düşer.
+  "Bölüm şefi" kutusunu işaretleyin. BT lideri hiçbir durumda onay vermez. Sistem yöneticisi yalnız iki durumda onaylar:
+  talebi bölüm şefinin kendisi açtıysa ve bölümün şef hesabı yoksa. Bu talepler yöneticinin Çağrı kuyruğu ekranının
+  başında "Yönetici onayı bekleyen talepler" kartında (MCP: `otomasyon_durumu` → `yonetici_onayi_bekleyen`) nedeniyle
+  listelenir; onay, çağrının geçmişine ve onay kartına "Yönetici onayladı: bölüm şefinin kendi talebi" ya da
+  "Yönetici onayladı: bölümde şef hesabı yok" diye yazılır. Öteki durumlarda yönetici onaylayamaz. Şef hesabı sonradan
+  açılırsa bekleyen onay ona düşer, yöneticinin onay yetkisi kalkar. Bir bölümün tek şefi kendi talebini açtığında
+  onay yöneticiye gider; iki şef hesabı olan bölümde de şefin kendi talebini öteki şef değil yönetici onaylar.
   **Geçiş notu:** bu sürümden önce onayı yönetici ya da lider veriyordu; güncelledikten sonra bekleyen onaylar için
   önce bölüm şeflerinin hesaplarını açın.
 - **İzinli kişiye elle atama:** Lider ya da yönetici bugün izinli/raporlu birine çağrı verirse engel yoktur; gerekçe
