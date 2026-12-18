@@ -21,6 +21,7 @@ import contextvars
 import functools
 import hashlib
 import hmac
+import json
 import os
 import re
 import secrets
@@ -31,7 +32,8 @@ from .i18n import __
 
 ROLLER = {"talep": "Çağrı açan", "uzman": "Destek uzmanı", "lider": "Ekip lideri", "yonetici": "Sistem yöneticisi"}
 # Bölüm şefi ayrı bir rol değildir: çağrı açan (talep) hesabında bir işarettir. Kendi bölümünün çalışanlarının yazılım ve
-# yetki taleplerini (birim yöneticisi onayı) o verir; BT lideri ve sistem yöneticisi başkası adına onay vermez (18 Aralık).
+# yetki taleplerini (birim yöneticisi onayı) o verir. Sistem yöneticisi yalnız şefin kendi talebini ve şefi olmayan
+# bölümün talebini onaylar; BT lideri hiçbir durumda onay vermez (18 Aralık 2026, YONETICI_ONAYI).
 SEF_AD = "Bölüm şefi"
 T, U, L, Y = "talep", "uzman", "lider", "yonetici"
 HEPSI, DESTEK, YONETIM = {T, U, L, Y}, {U, L, Y}, {L, Y}
@@ -46,7 +48,7 @@ KURALLAR: list[tuple[str, re.Pattern, set]] = [(y, re.compile(d + r"$"), r) for 
     ("GET", r"/api/cagri", HEPSI),                        # satır süzgeci: cagri_kosulu()
     ("GET", r"/api/cagri/\d+", HEPSI),                    # satır denetimi: cagri_denetle()
     ("POST", r"/api/mesaj/\d+/cevap", HEPSI),             # mesaj denetimi: mesaj_denetle()
-    ("GET", r"/api/onaylarim", HEPSI),                    # yalnız bölüm şefine dolu gelir
+    ("GET", r"/api/onaylarim", HEPSI),                    # bölüm şefine ve (iki durumda) yöneticiye dolu gelir
     ("POST", r"/api/cagri/\d+/(isleme-al|soru|aktar|kapat)", DESTEK),
     ("POST", r"/api/cagri/\d+/(yeniden-ata|mudur-karari)", YONETIM),
     ("GET", r"/api/kartlar", DESTEK),
@@ -232,21 +234,99 @@ def bolum_sefi(con: sqlite3.Connection, birim: str | None) -> dict | None:
     return dict(r) if r else None
 
 
-def _onay_denetle(con: sqlite3.Connection, k: dict, cagri_id: int | None) -> None:
-    """Birim yöneticisi onayı (yazılım ve yetki talebi) yalnız çağrıyı açanın bölüm şefi hesabından verilir
-    (kullanıcının kararı, 18 Aralık 2026). BT lideri ve sistem yöneticisi başkası adına onay vermez; şef kendi
-    talebini onaylamaz."""
+# Sistem yöneticisinin onayı verdiği iki durum (kullanıcının kararı, 18 Aralık 2026). Öteki durumlarda onayı yalnız
+# çağrıyı açanın bölüm şefi verir; BT lideri hiçbir durumda onay vermez.
+YONETICI_ONAYI = {"sef_kendi": "bölüm şefinin kendi talebi", "sef_yok": "bölümde şef hesabı yok"}
+
+
+def onay_durumu(con: sqlite3.Connection, cagri_id: int | None) -> str | None:
+    """Onayı kim verir: "sef" (bölüm şefi), "sef_kendi" (talebi şef açtı: sistem yöneticisi), "sef_yok" (bölümde açık
+    şef hesabı yok: sistem yöneticisi). Her seferinde hesaplanır: şef hesabı sonradan açılınca bekleyen onay ona düşer."""
     c = con.execute("SELECT acan_birim, acan_kullanici_id, acan_kisi FROM cagri WHERE id=?", (cagri_id or -1,)).fetchone()
-    if not c or not (k.get("bolum_sefi") and k["rol"] == T and k.get("acan_birim") == c["acan_birim"]):
-        sef = bolum_sefi(con, c["acan_birim"]) if c else None
-        if not c:
-            raise PermissionError(__('Bu mesaja cevap verme yetkin yok.'))
-        sef = bolum_sefi(con, c["acan_birim"])
-        raise PermissionError(__('Bu onayı {0} bölüm şefi verir ({1}).', [c["acan_birim"], sef["ad"]]) if sef else
-                              __('Bu onayı {0} bölüm şefi verir; bölüm şefi hesabı yok (Kullanıcılar ekranından açılır).',
-                                 [c["acan_birim"]]))
+    if not c:
+        return None
+    sefler = [dict(r) for r in con.execute(
+        "SELECT id, ad, acan_birim FROM kullanici WHERE rol='talep' AND bolum_sefi=1 AND aktif=1 AND acan_birim=?",
+        (c["acan_birim"] or "",))]
+    if any(_sahibi_mi(s, c) for s in sefler):
+        return "sef_kendi"
+    return "sef" if sefler else "sef_yok"
+
+
+def onay_notu(durum: str | None, cevap: str) -> str | None:
+    """Yönetici onayının geçmişe ve onay kartına yazılan notu ("Yönetici onayladı: bölüm şefinin kendi talebi")."""
+    evet = cevap == "Onayla"
+    if durum == "sef_kendi":
+        return __('Yönetici onayladı: bölüm şefinin kendi talebi') if evet else __('Yönetici reddetti: bölüm şefinin kendi talebi')
+    if durum == "sef_yok":
+        return __('Yönetici onayladı: bölümde şef hesabı yok') if evet else __('Yönetici reddetti: bölümde şef hesabı yok')
+    return None
+
+
+def _onay_denetle(con: sqlite3.Connection, k: dict, cagri_id: int | None) -> str:
+    """Birim yöneticisi onayı (yazılım ve yetki talebi) çağrıyı açanın bölüm şefi hesabından verilir. Yalnız iki durumda
+    sistem yöneticisi verir: şefin kendi talebi ve bölümde şef hesabı olmaması (kullanıcının kararı, 18 Aralık 2026).
+    BT lideri hiçbir durumda onay vermez; kimse kendi talebini onaylamaz. Onay durumunu döndürür."""
+    c = con.execute("SELECT acan_birim, acan_kullanici_id, acan_kisi FROM cagri WHERE id=?", (cagri_id or -1,)).fetchone()
+    if not c:
+        raise PermissionError(__('Bu mesaja cevap verme yetkin yok.'))
+    durum = onay_durumu(con, cagri_id)
     if _sahibi_mi(k, c):
-        raise PermissionError(__('Kendi talebini onaylayamazsın.'))
+        raise PermissionError(__('Kendi talebini onaylayamazsın; onayı sistem yöneticisi verir.') if durum == "sef_kendi"
+                              else __('Kendi talebini onaylayamazsın.'))
+    if durum in YONETICI_ONAYI:
+        if k["rol"] == Y:
+            return durum
+        raise PermissionError(__('Bu talebi {0} bölüm şefi kendisi açtı; onayı sistem yöneticisi verir.', [c["acan_birim"]])
+                              if durum == "sef_kendi" else
+                              __('Bu onayı {0} bölüm şefi verir; bölümde şef hesabı yok, onayı sistem yöneticisi verir.',
+                                 [c["acan_birim"]]))
+    if k.get("bolum_sefi") and k["rol"] == T and k.get("acan_birim") == c["acan_birim"]:
+        return durum
+    sef = bolum_sefi(con, c["acan_birim"])
+    raise PermissionError(__('Bu onayı {0} bölüm şefi verir ({1}).', [c["acan_birim"], sef["ad"] if sef else "-"]))
+
+
+def yonetici_onay_notu(con: sqlite3.Connection, k: dict | None, mesaj_id: int, cevap: str) -> str | None:
+    """Sistem yöneticisi bir onay kartını cevaplıyorsa hangi durumda (geçmişe yazılacak not); değilse None."""
+    if not k or k["rol"] != Y:
+        return None
+    m = con.execute("SELECT tur, cagri_id FROM mesaj WHERE id=?", (mesaj_id,)).fetchone()
+    if not m or m["tur"] != "onay":
+        return None
+    return onay_notu(onay_durumu(con, m["cagri_id"]), (cevap or "").strip())
+
+
+def onay_bekleyenler(con: sqlite3.Connection, k: dict | None, limit: int = 50) -> list[dict]:
+    """Cevap bekleyen onay kartlarından bu kişinin verebilecekleri. Bölüm şefi: bölümünün "sef" durumundakiler.
+    Sistem yöneticisi: "sef_kendi" ve "sef_yok" durumundakiler. Her satırda onaylayan.durum ve neden vardır."""
+    if not k:
+        return []
+    if k["rol"] == T and k.get("bolum_sefi"):
+        satir = con.execute("SELECT m.* FROM mesaj m JOIN cagri c ON c.id=m.cagri_id WHERE m.tur='onay' AND m.cevap IS NULL "
+                            "AND c.acan_birim=? ORDER BY m.id DESC LIMIT 200", (k.get("acan_birim") or "",))
+        istenen = {"sef"}
+    elif k["rol"] == Y:
+        satir = con.execute("SELECT m.* FROM mesaj m WHERE m.tur='onay' AND m.cevap IS NULL AND m.cagri_id IS NOT NULL "
+                            "ORDER BY m.id DESC LIMIT 500")
+        istenen = set(YONETICI_ONAYI)
+    else:
+        return []
+    sonuc = []
+    for r in satir:
+        m = dict(r)
+        if onay_durumu(con, m["cagri_id"]) not in istenen or not mesaj_cevaplayabilir(con, k, m["id"]):
+            continue
+        m["secenekler"] = json.loads(m["secenekler"])
+        sonuc.append(m)
+        if len(sonuc) >= limit:
+            break
+    mesajlari_isaretle(con, k, sonuc)
+    for m in sonuc:
+        d = m["onaylayan"]["durum"]
+        m["neden"] = (__('bölüm şefinin kendi talebi') if d == "sef_kendi" else
+                      __('bölümde şef hesabı yok') if d == "sef_yok" else None)
+    return sonuc
 
 
 def mesaj_denetle(con: sqlite3.Connection, k: dict, mesaj_id: int) -> None:
@@ -291,7 +371,8 @@ def mesajlari_isaretle(con: sqlite3.Connection, k: dict | None, mesajlar: list[d
             if m.get("tur") == "onay" and m.get("cagri_id"):
                 c = con.execute("SELECT acan_birim FROM cagri WHERE id=?", (m["cagri_id"],)).fetchone()
                 sef = bolum_sefi(con, c["acan_birim"]) if c else None
-                m["onaylayan"] = dict(birim=c["acan_birim"] if c else None, ad=sef["ad"] if sef else None)
+                m["onaylayan"] = dict(birim=c["acan_birim"] if c else None, ad=sef["ad"] if sef else None,
+                                      durum=onay_durumu(con, m["cagri_id"]))
     return mesajlar
 
 

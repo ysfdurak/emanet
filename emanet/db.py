@@ -256,7 +256,8 @@ CREATE TABLE IF NOT EXISTS mesaj (
     serbest    INTEGER NOT NULL DEFAULT 0,  -- serbest metin cevabı kabul eder mi
     cevap      TEXT,
     zaman      TEXT NOT NULL,
-    cevap_zamani TEXT
+    cevap_zamani TEXT,
+    cevap_notu TEXT               -- onay kartı: kim, hangi durumda onayladı ("Yönetici onayladı: bölümde şef hesabı yok")
 );
 
 CREATE TABLE IF NOT EXISTS toplu_olay (
@@ -346,6 +347,7 @@ GOCLER = {
     "cihaz": [("lokasyon_id", "INTEGER")],
     # bolum_sefi: çağrı açan hesabında işaret; bölümünün yazılım ve yetki taleplerini o onaylar (18 Aralık 2026)
     "kullanici": [("lokasyon_id", "INTEGER"), ("bolum_sefi", "INTEGER NOT NULL DEFAULT 0")],   # devralanların haftalık devir saati (ayrılanınkinden ayrı)   # iki aşamalı form: yer ve konuya özel cevaplar (JSON)
+    "mesaj": [("cevap_notu", "TEXT")],   # onayı kim, hangi durumda verdi (18 Aralık 2026)
     "recete": [("askida", "INTEGER NOT NULL DEFAULT 0"), ("askida_neden", "TEXT"), ("askida_zaman", "TEXT"),
                ("saglik_bas", "TEXT"), ("sahip", "TEXT")],
 }

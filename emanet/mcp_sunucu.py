@@ -374,11 +374,16 @@ def model_basarimi() -> dict:
 
 @arac
 def otomasyon_durumu() -> dict:
-    """Otomasyonun özeti, cevap bekleyen Teams mesajları (soru, onay, kapanış teyidi) ve son çalışmalar."""
+    """Otomasyonun özeti, cevap bekleyen Teams mesajları (soru, onay, kapanış teyidi) ve son çalışmalar.
+    Sistem yöneticisine ayrıca yonetici_onayi_bekleyen: onayı onun verdiği iki durumdaki yazılım/yetki talepleri
+    (durum sef_kendi: bölüm şefinin kendi talebi; sef_yok: bölümde şef hesabı yok)."""
     with KILIT:
         con = baglanti()
         suz = lambda satirlar: yetki.otomasyona_suz(con, yetki.kim(), satirlar)   # lider: yalnız ekibinin çağrıları
-        return dict(ozet=otomasyon.ozet(con),
+        k = yetki.kim()
+        yon = [dict(mesaj_id=m["id"], cagri_id=m["cagri_id"], durum=m["onaylayan"]["durum"], neden=m["neden"],
+                    metin=m["metin"]) for m in yetki.onay_bekleyenler(con, k)] if k and k["rol"] == "yonetici" else []
+        return dict(ozet=otomasyon.ozet(con), yonetici_onayi_bekleyen=yon,
                     bekleyen_mesajlar=[dict(id=m["id"], kime=m["kime"], rol=m["rol"], tur=m["tur"], metin=m["metin"],
                                             secenekler=m["secenekler"], serbest_metin=bool(m["serbest"]), cagri_id=m["cagri_id"])
                                        for m in suz(otomasyon.mesajlar(con, bekleyen=True, limit=20))],
@@ -394,7 +399,7 @@ def mesaja_cevap_ver(mesaj_id: int, cevap: str) -> dict:
     with KILIT:
         if yetki.kim():
             yetki.mesaj_denetle(baglanti(), yetki.kim(), mesaj_id)
-        r = otomasyon.cevapla(baglanti(), mesaj_id, cevap)
+        r = otomasyon.cevapla(baglanti(), mesaj_id, cevap, yetki.yonetici_onay_notu(baglanti(), yetki.kim(), mesaj_id, cevap))
     return dict(durum=r.get("durum"), son_adimlar=[g["metin"] for g in r.get("gunluk", [])[-4:]])
 
 

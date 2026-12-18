@@ -150,7 +150,7 @@ def test_kurali_yazilmamis_uc_yalniz_yoneticiye_acik():
         "GET /api/tanimlar", "POST /api/cagri/oneri", "POST /api/cagri/onizle", "POST /api/cagri/oncelik",
         "POST /api/cagri/kendin-cozdu/{kategori_id}", "GET /api/cagri/form/{kategori_id}", "POST /api/cagri",
         "GET /api/cagri", "GET /api/cagri/{cagri_id}", "POST /api/mesaj/{mesaj_id}/cevap",
-        "GET /api/onaylarim"]), talep   # onaylarım: yalnız bölüm şefine dolu (18 Aralık 2026)
+        "GET /api/onaylarim"]), talep   # onaylarım: bölüm şefine ve (şefin kendi talebi, şefsiz bölüm) yöneticiye dolu (18 Aralık 2026)
 
 
 MCP_BETIK = r'''

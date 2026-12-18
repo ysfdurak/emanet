@@ -305,24 +305,36 @@ def _onay_iste(con, o, c, ozet: str) -> bool:
         return True
     if karar == "Reddet":
         o["durum"], o["bitis"] = "reddedildi", _simdi()
-        _yaz(o, __('Otomasyon'), "karar", __('Yönetici onaylamadı; talep kapatıldı.'), "hata")
-        kapat(con, c["id"], None, __('Talep yönetici tarafından onaylanmadı'), otomatik=True)
+        _yaz(o, __('Otomasyon'), "karar", o["bilgiler"].get("onay_notu") or __('Bölüm şefi onaylamadı; talep kapatıldı.'), "hata")
+        kapat(con, c["id"], None, __('Talep onaylanmadı'), otomatik=True)
         return False
     if not _bekleyen(con, o):
-        # Birim yöneticisi onayı çağrıyı açanın bölüm şefi hesabına gider (kullanıcının kararı, 18 Aralık 2026): BT lideri
-        # ve sistem yöneticisi başkası adına onay vermez. Bölüm şefi hesabı yoksa talep bekler ve bu açıkça yazılır.
-        from .yetki import bolum_sefi
+        # Birim yöneticisi onayı çağrıyı açanın bölüm şefi hesabına gider. Yalnız iki durumda sistem yöneticisi verir:
+        # talebi şefin kendisi açtıysa ve bölümde şef hesabı yoksa (kullanıcının kararı, 18 Aralık 2026). BT lideri
+        # hiçbir durumda onay vermez. Kimin onaylayacağı her istekte yeniden hesaplanır (yetki.onay_durumu):
+        # şef hesabı sonradan açılınca bekleyen onay ona düşer.
+        from .yetki import bolum_sefi, onay_durumu
         birim = c["acan_birim"] or (_hesap(con, o["kisi"]) or {}).get("birim")
         sef = bolum_sefi(con, birim)
+        durum = onay_durumu(con, c["id"])
         o["durum"] = "onay_bekliyor"
-        if sef:
+        if durum == "sef_kendi":
+            _mesaj(con, o, c["id"], __('Sistem yöneticisi'), "yonetici", "onay",
+                   __('{0} için onay isteniyor: {1}. Talebi {2} bölüm şefi kendisi açtı: onayı sistem yöneticisi verir.',
+                      [o['kisi'], ozet, birim or "-"]), ['Onayla', 'Reddet'])
+        elif sef:
             _mesaj(con, o, c["id"], sef["ad"], "yonetici", "onay", __('{0} için onay isteniyor: {1}', [o['kisi'], ozet]),
                    ['Onayla', 'Reddet'])
         else:
             _mesaj(con, o, c["id"], __('{0} bölüm şefi', [birim or "-"]), "yonetici", "onay",
-                   __('{0} için onay isteniyor: {1}. {2} bölüm şefinin Emanet hesabı yok: talep onay bekliyor. Sistem yöneticisi Kullanıcılar ekranında bölüm şefi hesabı açınca onay ona düşer; BT ekibi ve sistem yöneticisi başkası adına onay vermez.',
+                   __('{0} için onay isteniyor: {1}. {2} bölüm şefinin Emanet hesabı yok: onayı sistem yöneticisi verir. Bölüm şefi hesabı açılırsa onay ona düşer.',
                       [o['kisi'], ozet, birim or "-"]), ['Onayla', 'Reddet'])
     return False
+
+
+def _onay_karari(o: dict) -> str:
+    """Onay verildikten sonra otomasyon günlüğüne yazılan karar: kim, hangi durumda onayladı."""
+    return o["bilgiler"].get("onay_notu") or __('Bölüm şefi onayladı')
 
 
 def _calistir(o: dict, adimlar: list[str], tohum: int, basari: float = 0.95) -> bool:
@@ -378,7 +390,7 @@ def _kurulum(con, o, rc, c) -> None:
     if y["onay"] and not _onay_iste(con, o, c, __('{0} kurulumu ({1})', [y['ad'], b['cihaz']])):
         return
     if y["onay"]:
-        _yaz(o, "Teams", "karar", __('Yönetici onayladı'), "ok")
+        _yaz(o, "Teams", "karar", _onay_karari(o), "ok")
     if not _calistir(o, [__('Kurulum paketi {0} cihazına gönderildi', [b['cihaz']]), __('Kurulum doğrulandı')], c["id"] * 7):
         return _insana(con, o, __('kurulum doğrulanamadı'))
     hesap["yazilimlar"].append(y["ad"])
@@ -409,7 +421,7 @@ def _yetki(con, o, rc, c) -> None:
         return _basarili(con, o, rc, c, __('{0} rolü zaten tanımlı; kullanıcıya bilgi verildi', [b['rol']]))
     if not _onay_iste(con, o, c, __('\'{0}\' rolü — gerekçe: {1}', [b['rol'], b['gerekce']])):
         return
-    _yaz(o, "Teams", "karar", __('Yönetici onayladı'), "ok")
+    _yaz(o, "Teams", "karar", _onay_karari(o), "ok")
     if not _calistir(o, [__('{0} \'{1}\' grubuna eklendi', [o['kisi'], b['rol']]), __('Erişim doğrulandı')], c["id"] * 11):
         return _insana(con, o, __('rol eklenemedi'))
     hesap["roller"].append(b["rol"])
@@ -463,8 +475,10 @@ def _onarim(con, o, rc, c) -> None:
 
 # ---------------------------------------------------------------- mesaj cevabı
 
-def cevapla(con: sqlite3.Connection, mesaj_id: int, cevap: str) -> dict:
-    """Teams mesajına cevap (ziyaretçi talep edeni ya da yöneticiyi oynar)."""
+def cevapla(con: sqlite3.Connection, mesaj_id: int, cevap: str, onay_notu: str | None = None) -> dict:
+    """Teams mesajına cevap (ziyaretçi talep edeni ya da yöneticiyi oynar). onay_notu: sistem yöneticisi iki
+    istisnadan birinde onayladıysa hangisi olduğu (yetki.onay_notu); onay kartına, çağrının geçmişine ve otomasyon
+    günlüğüne yazılır. Şefin onayı da geçmişe "Bölüm şefi onayladı" diye yazılır."""
     m = con.execute("SELECT * FROM mesaj WHERE id=?", (mesaj_id,)).fetchone()
     if not m:
         raise ValueError(__('Mesaj bulunamadı'))
@@ -477,6 +491,12 @@ def cevapla(con: sqlite3.Connection, mesaj_id: int, cevap: str) -> dict:
     if cevap not in secenek and not (m["serbest"] and len(cevap) >= 3):
         raise ValueError(__('Geçerli bir seçenek seçin{0}', [((' ' + __('ya da en az 3 harf yazın')) if m["serbest"] else "")]))
     con.execute("UPDATE mesaj SET cevap=?, cevap_zamani=? WHERE id=?", (cevap[:200], _simdi(), mesaj_id))
+    if m["tur"] == "onay":
+        notu = onay_notu or (__('Bölüm şefi onayladı') if cevap == "Onayla" else __('Bölüm şefi reddetti'))
+        con.execute("UPDATE mesaj SET cevap_notu=? WHERE id=?", (notu, mesaj_id))
+        if m["cagri_id"]:
+            con.execute("INSERT INTO cagri_olay(cagri_id,zaman,tur,kisi_id,aciklama) VALUES(?,?,?,?,?)",
+                        (m["cagri_id"], _simdi()[:16], "onay", None, notu))
     if m["tur"] == "teyit":
         teyit(con, m["cagri_id"], cevap == "Evet, çözüldü")
         con.commit()
@@ -490,6 +510,8 @@ def cevapla(con: sqlite3.Connection, mesaj_id: int, cevap: str) -> dict:
     _yaz(o, m["kime"], "mesaj", f"Cevap: {cevap}", "ok")
     if m["tur"] == "onay":
         o["bilgiler"]["onay"] = cevap
+        if onay_notu:
+            o["bilgiler"]["onay_notu"] = onay_notu
     else:
         o["bilgiler"][m["alan"]] = cevap
     _ilerlet(con, o, rc)

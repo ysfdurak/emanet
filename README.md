@@ -79,7 +79,8 @@ ysfdurak.com sunucusunda: [deploy/KURULUM.md](deploy/KURULUM.md).
 Portföyün ortak güvenlik temeline göre kuruldu (ysfdurak.com → `docs/GUVENLIK_TEMELI.md`, Python: 3b).
 
 - **Giriş ve yetki (18 Aralık 2026):** Dört rol: çağrı açan (BT dışındaki herkes; bölüm şefi de çağrı açandır,
-  hesabındaki işaretle bölümünün yazılım ve yetki taleplerini onaylar, BT lideri ve yönetici başkası adına onay vermez)
+  hesabındaki işaretle bölümünün yazılım ve yetki taleplerini onaylar; BT lideri onay vermez, yönetici yalnız şefin
+  kendi talebini ve şefi olmayan bölümün talebini onaylar, nedeni geçmişe yazılır)
   yalnız kendi çağrılarını görür; destek uzmanı ekibinin kuyruğunu görür, yalnız kendine atananı çözer;
   ekip lideri kendi ekibinin çağrılarını, risk haritasını ve ölçülerini; yönetici her şeyi. Kural
   sunucuda (`emanet/yetki.py`); kuralı yazılmamış yeni bir uç yalnız yöneticiye açılır. Demoda rol

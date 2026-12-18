@@ -1324,22 +1324,16 @@ def mesaj_cevap(mesaj_id: int, i: CevapIstek):
             yetki.mesaj_denetle(con, _kim(), mesaj_id)
         except PermissionError as e:
             raise HTTPException(403, __(str(e)))
-        return otomasyon.cevapla(con, mesaj_id, i.cevap)
+        return otomasyon.cevapla(con, mesaj_id, i.cevap, yetki.yonetici_onay_notu(con, _kim(), mesaj_id, i.cevap))
 
 
 @api.get("/api/onaylarim")
 def onaylarim():
-    """Bölüm şefinin onayını bekleyen yazılım ve yetki talepleri (kendi bölümünün çalışanlarınınki). Başkasına boş liste."""
+    """Onayını bekleyen yazılım ve yetki talepleri. Bölüm şefine: kendi bölümünün çalışanlarınınki (kendi talebi hariç).
+    Sistem yöneticisine: yalnız onu bekleyen iki durum (şefin kendi talebi, şefi olmayan bölüm), nedeniyle. Başkasına boş."""
     k = _kim()
-    if not (k.get("bolum_sefi") and k["rol"] == "talep"):
-        return []
     with KILIT:
-        satir = [dict(r) for r in con.execute(
-            "SELECT m.* FROM mesaj m JOIN cagri c ON c.id=m.cagri_id WHERE m.tur='onay' AND m.cevap IS NULL "
-            "AND c.acan_birim=? ORDER BY m.id DESC LIMIT 50", (k.get("acan_birim") or "",))]
-        for m in satir:
-            m["secenekler"] = json.loads(m["secenekler"])
-        return yetki.mesajlari_isaretle(con, k, satir)
+        return yetki.onay_bekleyenler(con, k)
 
 
 @api.post("/api/otomasyon/recete")
