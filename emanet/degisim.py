@@ -109,7 +109,7 @@ def gecisler(con: sqlite3.Connection, simdi: datetime | None = None) -> list[dic
     harita = {r["kategori_id"]: r for r in risk.risk_haritasi(con, _v=v)}
     sonuc = []
     for g in con.execute(
-            "SELECT g.*, y.ad AS yeni_ad, y.kod AS yeni_kod, y.kritiklik, e.ad AS eski_ad, e.kod AS eski_kod, b.ad AS birim "
+            "SELECT g.*, y.ad AS yeni_ad, y.kod AS yeni_kod, y.kritiklik, e.ad AS eski_ad, e.kod AS eski_kod, b.ad AS birim, y.birim_id "
             "FROM gecis g JOIN kategori y ON y.id=g.yeni_kategori_id LEFT JOIN kategori e ON e.id=g.eski_kategori_id "
             "JOIN birim b ON b.id=y.birim_id ORDER BY g.tarih DESC, g.id DESC"):
         g = dict(g)
@@ -143,7 +143,7 @@ def gecisler(con: sqlite3.Connection, simdi: datetime | None = None) -> list[dic
         if receteler:
             yapilacak.append(__('Otomasyon eski sisteme bağlı, yeni sistemde çalışmıyor: {0}.', [", ".join(receteler)]))
         sonuc.append(dict(
-            id=g["id"], tarih=g["tarih"], gun=gun, aciklama=g["aciklama"], birim=g["birim"],
+            id=g["id"], tarih=g["tarih"], gun=gun, aciklama=g["aciklama"], birim=g["birim"], birim_id=g["birim_id"],   # lider süzgeci
             eski_kategori_id=g["eski_kategori_id"], eski_ad=g["eski_ad"],
             yeni_kategori_id=g["yeni_kategori_id"], yeni_ad=g["yeni_ad"], kritiklik=g["kritiklik"],
             anahtar=anahtar, cagri=toplam, acik_cagri=acik,
@@ -244,7 +244,7 @@ def ise_alisma(con: sqlite3.Connection, kisi_id: int, simdi: datetime | None = N
     son = con.execute("SELECT MAX(kapanis), COUNT(*) FROM cagri WHERE cozen_kisi_id=? AND durum='kapali'",
                       (kisi_id,)).fetchone()
     yetkin = sum(k["durum"] == "yetkin" for k in konular)
-    return dict(kisi=dict(id=p["id"], ad=p["ad"], birim=p["birim"], rol=p["rol"], vardiya=p["vardiya"],
+    return dict(kisi_id=p["id"], kisi=dict(id=p["id"], ad=p["ad"], birim=p["birim"], rol=p["rol"], vardiya=p["vardiya"],
                           ise_giris=giris, gun=gun, aktif=bool(p["aktif"])),
                 yetkin=yetkin, toplam_konu=len(konular), toplam_cozum=son[1], son_cozum=son[0],
                 cirak_modu=cirak, konular=konular,

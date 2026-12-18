@@ -102,7 +102,10 @@ def mudur_karari(con: sqlite3.Connection, cagri_id: int, kisi_id: int, alan: str
     c = con.execute("SELECT * FROM cagri WHERE id=? AND kaynak='usta' AND durum='acik'", (cagri_id,)).fetchone()
     if not c:
         raise ValueError(__('Açık çağrı bulunamadı'))
-    k = con.execute("SELECT ad FROM kisi WHERE id=? AND aktif=1 AND koordinator=0", (kisi_id,)).fetchone()
+    # Yalnız destek ekiplerinden biri (Usta konusu olan birim): ekrandaki seçim de bunlarla sınırlı; sunucu da denetler
+    # (ön test, 18 Aralık 2026: istekle yazılım kurulumu çağrısı bakım teknisyenine verilebiliyordu).
+    k = con.execute("SELECT ad FROM kisi WHERE id=? AND aktif=1 AND koordinator=0 AND birim_id IN "
+                    "(SELECT birim_id FROM kategori WHERE kaynak='usta')", (kisi_id,)).fetchone()
     if not k:
         raise ValueError(__('Kişi bulunamadı'))
     con.execute("UPDATE cagri SET atanan_kisi_id=?, alan=COALESCE(?, alan) WHERE id=?",

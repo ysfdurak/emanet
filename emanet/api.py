@@ -303,6 +303,12 @@ async def deger_hatasi(_: Request, hata: ValueError):
     return JSONResponse({"detail": str(hata)}, status_code=400)
 
 
+@api.exception_handler(OverflowError)
+async def tasma_hatasi(_: Request, hata: OverflowError):
+    # 2^63 ve üstü numara SQLite'a sığmaz (hoyrat test, 18 Aralık 2026: 500 dönüyordu)
+    return JSONResponse({"detail": __('Sayı çok büyük.')}, status_code=400)
+
+
 @api.exception_handler(Exception)
 async def beklenmeyen(_: Request, hata: Exception):
     log.exception("Beklenmeyen hata")
@@ -487,7 +493,9 @@ async def _app(scope, receive, send):
                                                       f"SameSite=Lax{'; Secure' if GUVENLI_CEREZ else ''}").encode()))
 
     kim_jetonu = None
-    if yol.startswith("/api/") and yol not in yetki.ACIK:
+    # /api/sifirla oturumsuz yalnız ziyaretçi demosunda açıktır (ziyaretçi kendi kopyasını siler). Kurum kurulumunda ziyaretçi
+    # kopyası yok: istek ortak veriyi yeniden üretirdi (ön test, 18 Aralık 2026); orada kuralsız uç gibi yalnız yöneticiye açık.
+    if yol.startswith("/api/") and (yol not in yetki.ACIK or (yol == "/api/sifirla" and not ZIYARETCI_ACIK)):
         with KILIT:
             k = _oturum(basliklar)
         if k is None:
@@ -826,25 +834,38 @@ def _devir_yetki(devir_id: int) -> None:
 @api.get("/api/ozet")
 @lidere_suz
 def ozet():
+    k = _kim()
+    # Lider "Bugün" ekranında yalnız kendi ekibinin konularını ve kişilerini görür; şirket toplamları (sayılar) kalır.
+    # Ön test (18 Aralık 2026): en riskli konular ve dikkat listesi başka ekibin kişisini adıyla değerlendiriyordu.
+    ekip = (k.get("ekip") or -1) if k["rol"] == "lider" else None
     with KILIT:
-        return _onbellekli("ozet", _ozet_hesapla)
+        return _onbellekli("ozet", _ozet_hesapla, ekip, tuple(sorted(yetki.ekip_kisileri(con, k))) if ekip else ())
 
 
-def _ozet_hesapla():
+def _ozet_hesapla(ekip=None, kisiler=()):
     h = risk.risk_haritasi(con)
+    hk = [r for r in h if ekip is None or r["birim_id"] == ekip]
     pot = otomasyon.potansiyel(con)
     return dict(surum=__version__, veri_tarihi=meta_al(con, "uretim_tarihi"), usta=usta.olculer(con),
                 otomasyon=dict(insansiz_oran=pot["insansiz_oran"], kazanc_saat_ay=pot["kazanc_saat_ay"],
                                recete=len(pot["satirlar"]), **otomasyon.ozet(con)),
-                emanet=risk.ozet(h), en_riskli=[dict(ad=r["ad"], puan=r["puan"]) for r in h[:3]],
-                dikkat=takip.dikkat(con))
+                emanet=risk.ozet(h), en_riskli=[dict(ad=r["ad"], puan=r["puan"]) for r in hk[:3]],
+                dikkat=takip.dikkat(con, ekip=ekip, kisiler=set(kisiler) if ekip else None))
 
 
 @api.get("/api/tanimlar")
 def tanimlar():
+    k = _kim()
     with KILIT:
         d = _tanimlar()
-    if _kim()["rol"] in ("talep", "uzman"):
+        if d["ornek_metinler"] and k["rol"] != "yonetici":
+            # Kendi verisiyle kurulumda örnekler gerçek çağrılardır: herkes yalnız görebildiği çağrılardan örnek alır
+            # (ön test, 18 Aralık 2026: çağrı açan herkesin en yeni çağrı metnini görüyordu).
+            kosul, arg = yetki.cagri_kosulu(k)
+            d["ornek_metinler"] = [r[0][:90] for r in con.execute(
+                "SELECT c.metin FROM cagri c JOIN kategori k ON k.id=c.kategori_id WHERE c.kaynak='usta' AND " + kosul +
+                " ORDER BY c.id DESC LIMIT 6", arg)]
+    if k["rol"] in ("talep", "uzman"):
         # Kimin izinde olduğu ve kullanıcı hesap listesi yönetim bilgisidir
         d.update(izinliler=[], hesaplar=[])
     return d
@@ -888,9 +909,9 @@ def cagri_oneri(i: OneriIstek):
             return dict(o, atama=None, yol=None)
         ilk = o["oneriler"][0]["kategori_id"]
         a = cagri_formu.alan_bul(o["oneriler"][0]["kod"], None, i.alan)["alan"]
-        return dict(o, atama=usta.yonlendir(con, ilk, vardiya=i.vardiya, metin=i.metin, acan_birim=i.acan_birim,
-                                            lokasyon_id=i.lokasyon_id, alan=a),
-                    yol=usta.yol_goster(con, i.metin, ilk))
+        return _talebe_suz(dict(o, atama=usta.yonlendir(con, ilk, vardiya=i.vardiya, metin=i.metin, acan_birim=i.acan_birim,
+                                                        lokasyon_id=i.lokasyon_id, alan=a),
+                                yol=usta.yol_goster(con, i.metin, ilk)))
 
 
 @api.post("/api/cagri/onizle")
@@ -904,14 +925,24 @@ def cagri_onizle(i: CagriIstek):
         d = dict(atama=usta.yonlendir(con, i.kategori_id, vardiya=i.vardiya, metin=i.metin, acan_birim=i.acan_birim,
                                          lokasyon_id=i.lokasyon_id, alan=a["alan"]), alan=a,
                     yol=usta.yol_goster(con, i.metin, i.kategori_id))
-        if _kim()["rol"] == "talep":
-            # Çağrı açan "kendin dene" adımlarını ve onaylı kartları görür; başkalarının çağrı metni, çözen kişiler
-            # ve modelin kişi sıralaması destek ekibinin iç bilgisidir.
-            y = d.get("yol") or {}
-            d["yol"] = dict(yollar=[dict(adimlar=x.get("adimlar"), kac_kez=x.get("kac_kez")) for x in y.get("yollar") or []],
-                            kartlar=y.get("kartlar") or [], bakilan=y.get("bakilan"))
-            d["atama"] = {a: v for a, v in (d.get("atama") or {}).items() if a in ("ad", "birim", "vardiya", "alan")}
+        return _talebe_suz(d)
+
+
+def _talebe_suz(d: dict) -> dict:
+    """Çağrı açan "kendin dene" adımlarını, onaylı kartları ve kime gideceğini görür; başkalarının çağrı metni, çözen
+    kişiler ve modelin kişi sıralaması destek ekibinin iç bilgisidir. Öneri, önizleme ve çağrı açma aynı süzgeçten geçer
+    (ön test, 18 Aralık 2026: yalnız önizleme süzülüyordu, öneri ve açma yanıtı başkalarının çağrı metnini veriyordu)."""
+    if _kim()["rol"] != "talep":
         return d
+    d = dict(d)
+    if d.get("yol"):
+        y = d["yol"]
+        d["yol"] = dict(yollar=[dict(adimlar=x.get("adimlar"), kac_kez=x.get("kac_kez"))
+                                for x in y.get("yollar") or []],
+                        kartlar=y.get("kartlar") or [], bakilan=y.get("bakilan"), notsuz=y.get("notsuz"))
+    if d.get("atama"):
+        d["atama"] = {a: v for a, v in d["atama"].items() if a in ("ad", "birim", "vardiya", "alan")}
+    return d
 
 
 def _oncelik(kategori_id: int, etki, kapsam, sevkiyat, ne_zaman) -> dict:
@@ -959,6 +990,8 @@ def cagri_ac(i: CagriIstek):
         if k.get("id") and isinstance(c, dict) and c.get("id"):
             con.execute("UPDATE cagri SET acan_kullanici_id=? WHERE id=?", (k["id"], c["id"]))
             con.commit()
+        if k["rol"] == "talep":   # çağrı ayrıntısıyla aynı kural (TALEP_DETAY) + kime gittiği, kendin dene ve toplu arıza
+            c = _talebe_suz({a: v for a, v in c.items() if a in TALEP_DETAY | {"atama", "yol", "toplu", "otomasyon"}})
         return c
 
 
@@ -1207,27 +1240,35 @@ def model_egit():
 
 @api.get("/api/otomasyon")
 def otomasyon_ozet():
+    k = _kim()
+    suz = lambda satirlar: yetki.otomasyona_suz(con, k, satirlar)   # lider: yalnız ekibinin çağrılarına bağlı olanlar
     with KILIT:
-        return dict(ozet=otomasyon.ozet(con), calismalar=otomasyon.son_calismalar(con, 12),
-                    bekleyen=otomasyon.mesajlar(con, bekleyen=True, limit=20), receteler=otomasyon.receteler(con),
+        return dict(ozet=otomasyon.ozet(con), calismalar=suz(otomasyon.son_calismalar(con, 12)),
+                    bekleyen=suz(otomasyon.mesajlar(con, bekleyen=True, limit=20)), receteler=otomasyon.receteler(con),
                     adaylar=otomasyon.recete_adaylari(con), potansiyel=otomasyon.potansiyel(con),
                     toplu=[dict(r) for r in con.execute(
-                        "SELECT t.*, k.ad AS kategori, (SELECT COUNT(*) FROM cagri c WHERE c.olay_id=t.id) AS cagri "
-                        "FROM toplu_olay t JOIN kategori k ON k.id=t.kategori_id ORDER BY t.id DESC LIMIT 5")])
+                        "SELECT t.*, k.ad AS kategori, k.birim_id, (SELECT MIN(c.id) FROM cagri c WHERE c.olay_id=t.id) AS cagri_id, "
+                        "(SELECT COUNT(*) FROM cagri c WHERE c.olay_id=t.id) AS cagri "
+                        "FROM toplu_olay t JOIN kategori k ON k.id=t.kategori_id ORDER BY t.id DESC LIMIT 5")
+                          if yetki.cagri_gorur(con, k, r["cagri_id"])])
 
 
 @api.get("/api/otomasyon/{oto_id}")
 def otomasyon_detay(oto_id: int):
     with KILIT:
         try:
-            return otomasyon.oto_detay(con, oto_id)
+            o = otomasyon.oto_detay(con, oto_id)
         except ValueError as e:
             raise HTTPException(404, str(e))
+        if not yetki.otomasyona_suz(con, _kim(), [o]):
+            raise HTTPException(403, __('Bu otomasyon kaydını görme yetkin yok.'))
+        return o
 
 
 @api.post("/api/otomasyon/senaryo")
 def otomasyon_senaryo(i: SenaryoIstek):
     with KILIT:
+        _yalniz_demo()
         r = otomasyon.senaryo(con, i.ad)
         return dict(r, cagri=usta.cagri_detay(con, r["cagri_id"]))
 
@@ -1376,6 +1417,7 @@ def plan_takip():
 @api.post("/api/plan/simule")
 def plan_simule():
     with KILIT:
+        _yalniz_demo()
         return takip.plan_simule_et(con)
 
 
@@ -1401,6 +1443,13 @@ def ya_giderse(i: YaGiderseIstek):
     with KILIT:
         _kisi_yetki(i.kisi_id)
         return risk.ya_giderse(con, i.kisi_id, i.gun, i.dakika_maliyeti)
+
+
+def _yalniz_demo() -> None:
+    """Gösterim düğmeleri (simüle et, devri ilerlet, hazır senaryo) sahte çağrı üretir: kendi verisiyle kurulumda
+    arayüzde gizlidir, sunucu da reddeder (ön test, 18 Aralık 2026: adresle çağrılınca gerçek veriye yazıyordu)."""
+    if yerel_mi():
+        raise HTTPException(400, __('Demo işlemi: kendi verinizle kurulumda kapalı (gerçek veriye örnek çağrı yazılmaz).'))
 
 
 def _plan_ve_takvim(i: PlanIstek) -> dict:
@@ -1531,6 +1580,7 @@ def devir_kapat(devir_id: int):
 def devir_ilerlet(devir_id: int):
     """DEMO: devri iki hafta ilerletir."""
     with KILIT:
+        _yalniz_demo()
         _devir_yetki(devir_id)
         r = devir_surec.ilerlet_demo(con, devir_id)
         return {**r, "devir": devir_surec.durum(con, devir_id)}
@@ -1605,7 +1655,7 @@ def egitim_takvimi_csv(butce_saat: int = 60, yontem: str = "optimum", haftalik_s
 
 @api.get("/api/tek-kisiye-kalanlar")
 @lidere_suz
-def tek_kisi(gun_sayisi: int = 7):
+def tek_kisi(gun_sayisi: int = Query(7, ge=1, le=60)):
     with KILIT:
         return _onbellekli("tek_kisi", lambda g: risk.tek_kisiye_kalanlar(con, g), gun_sayisi)
 
@@ -1648,7 +1698,7 @@ def degisim_ozet():
                     receteler=[dict(kod=r["kod"], ad=r["ad"], kategori_kod=r["kategori_kod"], saglik=r["saglik"])
                                for r in otomasyon.receteler(con) if r["saglik"]],
                     ayrilanlar=[dict(r) for r in con.execute(
-                        "SELECT p.id, p.ad, p.cikis, b.ad AS birim FROM kisi p JOIN birim b ON b.id=p.birim_id "
+                        "SELECT p.id, p.id AS kisi_id, p.ad, p.cikis, b.ad AS birim FROM kisi p JOIN birim b ON b.id=p.birim_id "
                         "WHERE p.aktif=0 ORDER BY p.cikis DESC LIMIT 10")],
                     simule=dict(gecis=bool(meta_al(con, "gecis_simule")), personel=bool(meta_al(con, "personel_simule"))))
 
@@ -1663,6 +1713,7 @@ def gecis_kaydet(i: GecisIstek):
 @api.post("/api/gecis/simule")
 def gecis_simule():
     with KILIT:
+        _yalniz_demo()
         return degisim.gecis_simule_et(con)
 
 
@@ -1675,6 +1726,7 @@ def personel_ekle(i: KisiIstek):
 @api.post("/api/personel/simule")
 def personel_simule():
     with KILIT:
+        _yalniz_demo()
         return degisim.yeni_personel_simule_et(con)
 
 

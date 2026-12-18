@@ -416,6 +416,11 @@ def yeniden_ata(con: sqlite3.Connection, cagri_id: int, kategori_id: int | None 
     kategori_id = kategori_id or c["kategori_id"]
     if kategori_id not in _usta_kategorileri(con):
         raise ValueError(__('Bu konu Usta\'nın kapsamında değil'))
+    if kisi_id and not con.execute("SELECT 1 FROM kisi WHERE id=? AND aktif=1 AND birim_id IN "
+                                   "(SELECT birim_id FROM kategori WHERE kaynak='usta')", (kisi_id,)).fetchone():
+        # Ayrılan, olmayan ya da destek ekibinde olmayan kişiye iş verilmez (ön test, 18 Aralık 2026: ayrılan kişiye ve
+        # bakım teknisyenine atama kabul ediliyordu)
+        raise ValueError(__('Kişi bulunamadı ya da ayrılmış'))
     if not kisi_id:
         # Yeniden atama şimdi yapılır: açılış vardiyası değil şu anki vardiya (gece açılan çağrı akşam gececiye gitmesin)
         kisi_id = yonlendir(con, kategori_id, datetime.now(), vardiya, c["metin"], c["acan_birim"],

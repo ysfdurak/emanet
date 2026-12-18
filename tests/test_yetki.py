@@ -183,6 +183,11 @@ with TestClient(app) as c:
     s["bt"] = bt
     baska = api.con.execute("SELECT id FROM kisi WHERE birim_id<>? AND aktif=1 LIMIT 1", (bt,)).fetchone()[0]
     s["lider_baska_kisi"] = cagir(c, "L" * 30, "ya_giderse", {"kisi": str(baska)})
+    birimi = lambda mid: (api.con.execute("SELECT k.birim_id FROM mesaj m JOIN cagri c ON c.id=m.cagri_id JOIN kategori k "
+                                          "ON k.id=c.kategori_id WHERE m.id=?", (mid,)).fetchone() or [None])[0]
+    s["lider_oto_birim"] = sorted({birimi(m["id"]) for m in cagir(c, "L" * 30, "otomasyon_durumu", {})["bekleyen_mesajlar"]} - {None})
+    s["yonetici_oto_birim"] = sorted({birimi(m["id"]) for m in cagir(c, "Y" * 30, "otomasyon_durumu", {})["bekleyen_mesajlar"]} - {None})
+    s["talep_siralama"] = yeni.get("atama", {}).get("model_siralamasi")
     s["eski_anahtar"] = len(cagir(c, "Y" * 30, "risk_haritasi", {}).get("konular", []))
     s["tum_birimler"] = len({x["birim_id"] for x in cagir(c, "Y" * 30, "risk_haritasi", {})["konular"]})
 print(json.dumps(s, ensure_ascii=False, default=str))
@@ -206,6 +211,10 @@ def test_mcp_anahtari_kullanicinin_roluyle_calisir(tmp_path):
     assert s["talep_ac"] and s["talep_ac_kim"] == s["talep_adi"], "başkası adına çağrı açılamaz"
     assert s["lider_birimler"] == [s["bt"]] and "hata" in s["lider_baska_kisi"], "lider yalnız kendi ekibini görür"
     assert s["tum_birimler"] > 1 and s["eski_anahtar"] > 0, "kullanıcısız (eski biçim) anahtar yönetici yetkisindedir"
+    # Ön test (18 Aralık 2026): lider MCP'de başka ekibin bekleyen otomasyon mesajını okuyordu
+    assert set(s["yonetici_oto_birim"]) - {s["bt"]}, "demo verisinde başka ekibin bekleyen mesajı olmalı"
+    assert set(s["lider_oto_birim"]) <= {s["bt"]}, "lider MCP'de yalnız ekibinin otomasyon mesajlarını görür"
+    assert s["talep_siralama"] == [], "çağrı açan modelin kişi sıralamasını MCP'de de görmez"
 
 
 def test_depo_ayrimi_ve_ayrilan_hesap(gir):

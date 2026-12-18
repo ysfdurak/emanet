@@ -192,18 +192,44 @@ def cagri_denetle(con: sqlite3.Connection, k: dict, cagri_id: int, islem: str | 
         raise PermissionError("Bu çağrıyı görme yetkin yok." if islem is None else "Bu çağrıda işlem yetkin yok.")
 
 
+def cagri_gorur(con: sqlite3.Connection, k: dict | None, cagri_id: int | None) -> bool:
+    """Kullanıcı bu çağrıyı görebilir mi (cagri_denetle'nin evet/hayır hâli; çağrısız kayıt için None verilir)."""
+    if not k or k["rol"] == Y:
+        return True
+    if not cagri_id:
+        return False
+    try:
+        cagri_denetle(con, k, cagri_id)
+        return True
+    except PermissionError:
+        return False
+
+
+def otomasyona_suz(con: sqlite3.Connection, k: dict | None, satirlar: list[dict]) -> list[dict]:
+    """Otomasyon çalışması, Teams mesajı ya da toplu arıza satırları: lider ve uzman yalnız görebildiği çağrıya bağlı
+    olanları alır (18 Aralık kuralı: lider kendi ekibi). Çağrısız satır (işe giriş/çıkış paketi) yöneticinindir.
+    Ön test (18 Aralık 2026): /api/otomasyon ve MCP otomasyon_durumu süzülmüyordu; lider başka ekibin talep edenine
+    giden mesajı adı ve metniyle okuyordu."""
+    if not k or k["rol"] == Y:
+        return satirlar
+    return [s for s in satirlar if cagri_gorur(con, k, s.get("cagri_id"))]
+
+
 def mesaj_denetle(con: sqlite3.Connection, k: dict, mesaj_id: int) -> None:
     m = con.execute("SELECT m.kime, m.rol, m.cagri_id FROM mesaj m WHERE m.id=?", (mesaj_id,)).fetchone()
     if not m or k["rol"] == Y:
         return
     if m["rol"] == "talep_eden":
         # Talep edene giden soru ya da "çözüldü mü?" teyidi: yalnız çağrıyı açan cevaplar.
+        # Ada göre eşleşme yok (ön test, 18 Aralık 2026): aynı adlı iki çalışan birbirinin mesajını cevaplayabilirdi.
+        # Talep edene giden her mesaj bir çağrıya bağlıdır (otomasyon, soru, teyit); çağrısız olanı yalnız yönetici cevaplar.
         if m["cagri_id"] and k["rol"] == T:
             cagri_denetle(con, k, m["cagri_id"])
             return
-        if k["rol"] == T and m["kime"] == k["ad"]:
-            return
     elif m["rol"] == "yonetici" and k["rol"] == L:
+        # Onay mesajı bir çağrıya bağlıdır: lider yalnız kendi ekibinin çağrısında karar verir (ön test, 18 Aralık 2026).
+        if m["cagri_id"]:
+            cagri_denetle(con, k, m["cagri_id"], "islem")
         return
     raise PermissionError("Bu mesaja cevap verme yetkin yok.")
 

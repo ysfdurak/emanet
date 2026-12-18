@@ -220,3 +220,6 @@ details.devam>summary{cursor:pointer;padding:.5rem 0;font-weight:600;color:var(-
 /* Oturum (18 Aralık 2026): başlıkta kim girdi, rol seçimi */
 .kim { font-size: .85rem; opacity: .85; margin-left: auto; }
 .rol-sec li { align-items: center; }
+/* Kullanıcının yazdığı metin (çağrı metni, not, mesaj): boşluksuz uzun sözcük ekranı yana taşırmasın. Ön test (18 Aralık 2026):
+   590 harflik tek sözcük kuyruğu ve çağrı ekranını 390 px telefonda 5900 px genişletiyordu. */
+[translate="no"],.govde,.liste li{overflow-wrap:anywhere;min-width:0}
