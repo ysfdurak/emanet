@@ -708,6 +708,14 @@ def oturum_bilgi(request: Request):
 @api.post("/api/oturum")
 def oturum(i: OturumIstek, request: Request):
     if i.islem == "cikis":
+        # Jeton imzalı ve sunucuda tutulmuyor: çerezi silmek kopyalanmış jetonu durdurmazdı (Tur 2, 19 Aralık 2026).
+        # Şifreli hesapta oturum sürümü artar, o kişinin bütün oturumları kapanır. Demo rol hesapları bütün
+        # ziyaretçilerde ortaktır: onlarda artmaz (bir ziyaretçinin çıkışı ötekileri düşürmesin).
+        with KILIT:
+            k = _oturum({a.lower(): d for a, d in request.headers.items()})
+            if k and not k.get("demo"):
+                con.execute("UPDATE kullanici SET oturum_surumu=oturum_surumu+1 WHERE id=?", (k["id"],))
+                con.commit()
         return _cerezli(dict(kim=None), None)
     ip = gercek_ip(request.client.host if request.client else "", {k.lower(): v for k, v in request.headers.items()})
     if _sinir_asildi("giris", ip, 20):
