@@ -179,7 +179,7 @@ def test_m49_tam_liste_once_sorar(sayfa):  # noqa: F811
     git(sayfa, "cihaz")
     bekle(sayfa, "#envyukle", "attached")
     sayfa.evaluate("() => document.querySelector('#envcsv').closest('details').open = true")
-    sayfa.fill("#envcsv", "no;tür;model;tesis\nEL-014;terminal;Zebra TC52;Gebze Merkez Depo")
+    sayfa.fill("#envcsv", "no;tür;model;tesis\nEL-014;terminal;Zebra TC52;Gebze Ana Dağıtım Merkezi")
     sayfa.check("#envtam")
     sayfa.click("#envyukle")
     sayfa.wait_for_function("() => /hurdaya ayrılacak/.test(document.querySelector('#envsonuc').textContent)")

@@ -11,9 +11,9 @@ Aynı tohum ve aynı tarihle her zaman aynı veri çıkar. Tarihler "bugün"e g�
 Veriye bilerek gömülen örüntüler (Emanet bunları bulmalı):
   - Sipariş dalgası   → neredeyse tek kişi (Elif Kaya, gündüz), çözüm notu az, kartı yok
   - ERP entegrasyonu  → neredeyse tek kişi (Murat Özkan), çözüm notu az, kartı yok
-  - Sorter arızası    → dökümde neredeyse tek kişi (Kemal Yılmaz); kâğıtta 5 kişi yetkin
-  - Kemal Yılmaz bugünden itibaren 2 hafta izinde (demo senaryosu)
-  - ERP entegrasyonu  → Emre Çelik 100 günden önce düzenli yedekti, sonra bıraktı (pratiği kalmamış yedek)
+  - Sorter arızası    → dökümde neredeyse tek kişi (Murat Kaya); kâğıtta 5 kişi yetkin
+  - Murat Kaya bugünden itibaren 2 hafta izinde (demo senaryosu)
+  - ERP entegrasyonu  → Emre Tuncer 100 günden önce düzenli yedekti, sonra bıraktı (pratiği kalmamış yedek)
 Alt sorunların kendi uzmanı var (ör. yazıcının ağ sorunlarını Tolga ve Onur çözer); model kişiyi
 yalnızca konudan değil, metindeki bu ayrıntıdan da öğrenebilmelidir.
 """
@@ -378,14 +378,14 @@ def uret(con: sqlite3.Connection, bugun: date | None = None, tohum: int = 42,
     def izin(ad, bas, bit, tur="izin"):
         cur.execute("INSERT INTO musaitlik(kisi_id,baslangic,bitis,tur) VALUES(?,?,?,?)",
                     (kisi_id[ad], (bugun + timedelta(days=bas)).isoformat(), (bugun + timedelta(days=bit)).isoformat(), tur))
-    izin("Kemal Yılmaz", -1, 12)
+    izin("Murat Kaya", -1, 12)
     izin("Zeynep Aydın", 0, 2, "rapor")
     izin("Sibel Yavuz", 3, 7)
     izin("Onur Yıldız", -30, -24)
     izin("Elif Kaya", -75, -66)
 
     # --- Usta: bugünün açık çağrıları
-    izinli = {"Kemal Yılmaz", "Zeynep Aydın"}
+    izinli = {"Murat Kaya", "Zeynep Aydın"}
     for _ in range(12):
         k = rnd.choices(kat, weights=hacim)[0]
         alt = rnd.choice(k["altlar"])

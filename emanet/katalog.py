@@ -9,6 +9,9 @@ Kategori alanları:
   agirlik (kim ne oranda çözer; "*" = birimdeki diğer herkes),
   kart (yazılı çözüm kartı; None ise konu yazısızdır), beyan (kâğıtta yetkin görünenler)
 """
+import json
+from pathlib import Path
+
 
 BIRIMLER = ["BT Destek", "Depo Sistemleri", "Bakım", "İdari İşler", "İSG ve Kalite"]
 
@@ -16,46 +19,35 @@ ACAN_BIRIMLER = ["Mal Kabul", "Depolama", "Toplama", "Paketleme", "Sevkiyat", "�
 
 VARDIYALAR = {"gunduz": "Gündüz (08-16)", "aksam": "Akşam (16-24)", "gece": "Gece (00-08)"}
 
-# (ad, birim, rol, vardiya)
-KISILER = [
-    ("Deniz Aksoy", "BT Destek", "Destek Uzmanı", "gunduz"),
-    ("Burak Şahin", "BT Destek", "Destek Uzmanı", "gunduz"),
-    ("Tolga Demir", "BT Destek", "Ağ Sorumlusu", "gunduz"),
-    ("Selin Koç", "BT Destek", "Destek Uzmanı", "aksam"),
-    ("Onur Yıldız", "BT Destek", "Destek Uzmanı", "aksam"),
-    ("Gizem Arslan", "BT Destek", "Destek Uzmanı", "gece"),
-    ("Elif Kaya", "Depo Sistemleri", "WMS Uzmanı", "gunduz"),
-    ("Murat Özkan", "Depo Sistemleri", "Entegrasyon Uzmanı", "gunduz"),
-    ("Derya Güneş", "Depo Sistemleri", "WMS Uzmanı", "gunduz"),
-    ("Zeynep Aydın", "Depo Sistemleri", "WMS Uzmanı", "aksam"),
-    ("Emre Çelik", "Depo Sistemleri", "Raporlama Uzmanı", "aksam"),
-    ("Hakan Polat", "Depo Sistemleri", "WMS Uzmanı", "gece"),
-    ("Kemal Yılmaz", "Bakım", "Otomasyon Teknisyeni", "gunduz"),
-    ("Serkan Doğan", "Bakım", "Bakım Teknisyeni", "gunduz"),
-    ("Barış Şimşek", "Bakım", "Bakım Teknisyeni", "gunduz"),
-    ("Ali Kurt", "Bakım", "Bakım Teknisyeni", "aksam"),
-    ("Yasin Öztürk", "Bakım", "Bakım Teknisyeni", "aksam"),
-    ("Uğur Tekin", "Bakım", "Elektrik Teknisyeni", "aksam"),
-    ("Cem Aktaş", "Bakım", "Bakım Teknisyeni", "gece"),
-    ("Fatih Erdem", "Bakım", "Bakım Teknisyeni", "gece"),
-    ("Ayşe Karaca", "İdari İşler", "İdari İşler Uzmanı", "gunduz"),
-    ("Mehmet Bulut", "İdari İşler", "İdari İşler Uzmanı", "gunduz"),
-    ("Sibel Yavuz", "İdari İşler", "İdari İşler Uzmanı", "aksam"),
-    ("Nurcan Tan", "İdari İşler", "İdari İşler Uzmanı", "gece"),
-    ("Pınar Uçar", "İSG ve Kalite", "İSG Uzmanı", "gunduz"),
-    ("Esra Keskin", "İSG ve Kalite", "Kalite Uzmanı", "gunduz"),
-    ("Volkan Sezer", "İSG ve Kalite", "İSG Uzmanı", "aksam"),
-    ("İsmail Acar", "İSG ve Kalite", "Kalite Uzmanı", "gece"),
-]
+# Kişiler ortak Yıldız Ev & Yaşam evreninden gelir (emanet/evren.json, kaynak ysfdurak.com/sablonlar/evren): BT destek,
+# depo sistemleri, Gebze bakım teknisyenleri, idari işler, İSG ve kalite. Ad, unvan, vardiya ve depo bütün projelerde
+# aynıdır (Arıza Defteri'ndeki Murat Kaya burada da sorter'ı bilen teknisyendir). (ad, birim, rol, vardiya)
+EVREN = json.loads((Path(__file__).with_name("evren.json")).read_text(encoding="utf-8"))
+_AD = {k["kod"]: k["ad"] for k in EVREN["kisiler"]}
+_VARDIYA = {1: "gunduz", 2: "aksam", 3: "gece", None: "gunduz"}
+_BIRIM = {"BT Destek": "BT Destek", "Depo Sistemleri": "Depo Sistemleri", "Teknik İşler ve Bakım": "Bakım",
+          "İdari İşler": "İdari İşler", "İSG ve Kalite": "İSG ve Kalite"}
+# Sıra sabittir (kişi numarası ve örnek veri bu sıraya bağlı): BT destek, depo sistemleri, bakım, idari işler, İSG ve kalite.
+_SIRA = ["K-DAKSOY", "K-KAYDEMIR", "K-TDEMIR", "K-SKOC", "K-OYILDIZ", "K-GARSLAN",
+         "K-EKAYA", "K-MOZKAN", "K-DGUNES", "K-ZAYDIN", "K-ETUNCER", "K-HPOLAT",
+         "K-MKAYA", "K-SAYDIN", "K-BSAHIN", "K-ECELIK", "K-HYILDIZ", "K-UTEKIN", "K-ODEMIR", "K-FERDEM",
+         "K-AKARACA", "K-MBULUT", "K-SYAVUZ", "K-NTAN",
+         "K-ESAHIN", "K-EKESKIN", "K-VSEZER", "K-IACAR"]
+_KOD = {k["kod"]: k for k in EVREN["kisiler"]}
+_EVREN_KISI = [_KOD[k] for k in _SIRA]
+assert all(k["birim"] in _BIRIM for k in _EVREN_KISI)
+KISILER = [(k["ad"], _BIRIM[k["birim"]], k["unvan"], _VARDIYA[k["vardiya"]]) for k in _EVREN_KISI]
 
 YERLER = ["A koridoru", "B koridoru", "C koridoru", "mezanin katı", "paketleme hattı 2",
           "paketleme hattı 4", "mal kabul rampası 3", "sevkiyat rampası 7", "iade alanı",
           "toplama istasyonu 5", "yüksek raf bölgesi", "ofis katı"]
 
-# Tesisler (lokasyon). Bir tesisin içindeki alanlar YERLER'dir (koridor, rampa…).
-LOKASYONLAR = ["Gebze Merkez Depo", "Tuzla Aktarma Deposu", "İzmir Bölge Deposu"]
-# Merkez dışındaki tesislerde yerinde çalışan BT personeli; diğer herkes merkezde
-KISI_LOKASYON = {"Onur Yıldız": "Tuzla Aktarma Deposu", "Gizem Arslan": "İzmir Bölge Deposu"}
+# Tesisler (lokasyon) evrenin depolarıdır; ilki merkez. Bir tesisin içindeki alanlar YERLER'dir (koridor, rampa…).
+# Demo, BT ve bakım ekibinin yerinde çalıştığı üç tesisi gösterir (Ankara'nın BT desteği uzaktan verilir).
+LOKASYONLAR = [d["ad"] for d in EVREN["depolar"] if d["kod"] in ("GBZ", "TZL", "IZM")]
+# Merkez dışındaki tesislerde yerinde çalışan personel; diğer herkes merkezde
+_DEPO = {d["kod"]: d["ad"] for d in EVREN["depolar"]}
+KISI_LOKASYON = {k["ad"]: _DEPO[k["depo"]] for k in _EVREN_KISI if k["depo"] in _DEPO and k["depo"] != EVREN["depolar"][0]["kod"]}
 
 # Çağrı alanları: işe hangi ekip bakar. Alan konudan değil belirtiden belirlenir: terminal donuyorsa WMS ekibi,
 # açılmıyorsa donanım ekibi. Kişi formda alanı seçebilir; belirti cevabı seçimin önüne geçer (daha güvenilir).
@@ -78,13 +70,13 @@ BELIRTI_ALANI = {
     "BILGISAYAR": {"belirti": {"Çok yavaş": "bt"}},
 }
 # Hangi ekip hangi alana bakar (demo). Bir kişi birden çok alanda olabilir.
-ALAN_UYELERI = {"donanim": ["Deniz Aksoy", "Burak Şahin", "Selin Koç", "Onur Yıldız", "Gizem Arslan"],
-                "ag": ["Tolga Demir", "Burak Şahin", "Selin Koç"],
+ALAN_UYELERI = {"donanim": ["Deniz Aksoy", "Kaan Aydemir", "Selin Koç", "Onur Yıldız", "Gizem Arslan"],
+                "ag": ["Tolga Demir", "Kaan Aydemir", "Selin Koç"],
                 "wms": ["Elif Kaya", "Derya Güneş", "Zeynep Aydın", "Hakan Polat"],
-                "erp": ["Murat Özkan", "Emre Çelik"],
-                "bt": ["Deniz Aksoy", "Burak Şahin", "Tolga Demir", "Selin Koç", "Onur Yıldız", "Gizem Arslan"]}
+                "erp": ["Murat Özkan", "Emre Tuncer"],
+                "bt": ["Deniz Aksoy", "Kaan Aydemir", "Tolga Demir", "Selin Koç", "Onur Yıldız", "Gizem Arslan"]}
 # BT müdürü: çağrı atanmaz; ikinci kez aktarılan ya da ekibi bilinmeyen çağrıda karar verir (demo)
-KOORDINATOR = ("Levent Arıkan", "BT Destek", "BT Müdürü", "gunduz")
+KOORDINATOR = (_AD["K-ACELIK"], "BT Destek", "BT Müdürü", "gunduz")
 
 # Yerinde müdahale isteyen alanlar: atama önce o tesisteki kişiye bakar
 YERINDE_ALANLAR = {"donanim", "ag"}
@@ -98,7 +90,7 @@ CIHAZLAR: dict[str, dict] = {
                            yer=YERLER[[4, 5, 6, 7, 8, 9, 4, 3, 5, 6, 7, 8][i - 1]]) for i in range(1, 13)},
     **{f"EL-{i:03d}": dict(tur="terminal", model=TERMINAL_MODELLERI[0 if i <= 20 else 1], yer=None) for i in range(1, 31)},
 }
-# Merkez dışındaki cihazlar (gerisi Gebze Merkez Depo)
+# Merkez dışındaki cihazlar (gerisi Gebze Ana Dağıtım Merkezi)
 for _n, _l in {"YZ-11": "Tuzla Aktarma Deposu", "YZ-12": "İzmir Bölge Deposu", "EL-026": "Tuzla Aktarma Deposu",
                "EL-027": "Tuzla Aktarma Deposu", "EL-028": "Tuzla Aktarma Deposu", "EL-029": "İzmir Bölge Deposu",
                "EL-030": "İzmir Bölge Deposu"}.items():
@@ -148,7 +140,7 @@ USTA_KATEGORILERI = [
                              "{no} numaralı terminalin ekranı çatlamış, dokunmatik çalışmıyor.",
                              "Terminalin bataryası şişmiş görünüyor."],
                   cozum=["Yedek terminal teslim et\nArızalı cihazı servis formuyla kayda al\nBatarya veya tuş takımı değişimi için servise gönder"],
-                  agirlik={"Burak Şahin": 40, "Gizem Arslan": 20, "*": 5}),
+                  agirlik={"Kaan Aydemir": 40, "Gizem Arslan": 20, "*": 5}),
          ],
          kart=dict(baslik="El terminali bağlantı sıfırlama",
                    adimlar="Terminali kapatıp aç, Wi-Fi simgesini kontrol et\nAyarlar > Ağ bölümünden depo ağını unut ve yeniden bağlan\nUygulamayı kapat, önbelleği temizle, yeniden oturum aç\nDüzelmezse yedek terminal ver ve cihazı BT'ye teslim et",
@@ -156,7 +148,7 @@ USTA_KATEGORILERI = [
     dict(kod="ETIKET_YAZICI", ad="Etiket yazıcısı yazdırmıyor", birim="BT Destek", kritiklik=3,
          anahtar="yazıcı,etiket yazıcı,ribon,kağıt sıkış,printer", ogrenme=3, sure=25, hacim=8,
          aciklama="Etiket veya irsaliye yazıcısı çıktı vermiyor, kağıt ya da ribon sorunu var.",
-         agirlik={"Burak Şahin": 40, "Selin Koç": 35, "*": 4},
+         agirlik={"Kaan Aydemir": 40, "Selin Koç": 35, "*": 4},
          alt=[
              dict(sablonlar=["Yazıcı etiketleri boş çıkarıyor, ribon bitmiş olabilir.",
                              "Koli etiketi yazıcısında kağıt sıkıştı, çıktı alamıyoruz.",
@@ -321,9 +313,9 @@ USTA_KATEGORILERI = [
     dict(kod="ENTEGRASYON", ad="ERP entegrasyon hatası", birim="Depo Sistemleri", kritiklik=3,
          anahtar="entegrasyon,erp,aktarım,irsaliye düşmedi,arayüz,kuyruk", ogrenme=12, sure=60, hacim=4,
          aciklama="Sipariş, irsaliye veya stok hareketi sistemler arasında aktarılmıyor.",
-         agirlik={"Murat Özkan": 92, "Emre Çelik": 2, "*": 0.3}, not_orani=0.25,
-         agirlik_eski={"Murat Özkan": 58, "Emre Çelik": 40, "*": 0.3},
-         beyan=["Murat Özkan", "Emre Çelik", "Elif Kaya"],
+         agirlik={"Murat Özkan": 92, "Emre Tuncer": 2, "*": 0.3}, not_orani=0.25,
+         agirlik_eski={"Murat Özkan": 58, "Emre Tuncer": 40, "*": 0.3},
+         beyan=["Murat Özkan", "Emre Tuncer", "Elif Kaya"],
          alt=[
              dict(sablonlar=["Siparişler ERP'den depoya düşmüyor, aktarım durmuş.",
                              "Aktarım hatası alıyoruz, siparişler iki saattir gelmiyor.",
@@ -337,7 +329,7 @@ USTA_KATEGORILERI = [
     dict(kod="RAPOR", ad="Rapor ve küp yenilenmiyor", birim="Depo Sistemleri", kritiklik=1,
          anahtar="rapor,küp,dashboard,veri güncel değil,yenilenmiyor,excel", ogrenme=4, sure=30, hacim=5,
          aciklama="Günlük rapor gelmedi, küp güncel değil ya da rakamlar tutmuyor.",
-         agirlik={"Emre Çelik": 45, "Zeynep Aydın": 15, "*": 4},
+         agirlik={"Emre Tuncer": 45, "Zeynep Aydın": 15, "*": 4},
          alt=[
              dict(sablonlar=["Günlük verimlilik raporu bu sabah gelmedi.",
                              "Küp dünkü veriyi göstermiyor, yenilenmemiş.",
@@ -369,8 +361,8 @@ TEKNIK_KATEGORILER = [
              "Sorter 4 numaralı şut dolu sinyali veriyor ama boş.",
              "Sorter hattı acil stop sonrası kalkmıyor.",
          ],
-         agirlik={"Kemal Yılmaz": 90, "Serkan Doğan": 5, "*": 0.4},
-         beyan=["Kemal Yılmaz", "Serkan Doğan", "Barış Şimşek", "Ali Kurt", "Uğur Tekin"],
+         agirlik={"Murat Kaya": 90, "Serkan Aydın": 5, "*": 0.4},
+         beyan=["Murat Kaya", "Serkan Aydın", "Burak Şahin", "Emre Çelik", "Uğur Tekin"],
          kart=None),
     dict(kod="KONVEYOR", ad="Konveyör durması", birim="Bakım", kritiklik=3,
          anahtar="konveyör,bant,rulo,kayış,hat durdu", ogrenme=8, sure=35, hacim=8,
@@ -383,8 +375,8 @@ TEKNIK_KATEGORILER = [
              "Hat durdu, konveyör motoru ısınmış.",
              "Konveyör kendi kendine durup kalkıyor, {yer}.",
          ],
-         agirlik={"Serkan Doğan": 22, "Barış Şimşek": 20, "Kemal Yılmaz": 8, "Ali Kurt": 18,
-                  "Yasin Öztürk": 16, "Uğur Tekin": 4, "Cem Aktaş": 12, "Fatih Erdem": 0},
+         agirlik={"Serkan Aydın": 22, "Burak Şahin": 20, "Murat Kaya": 8, "Emre Çelik": 18,
+                  "Hakan Yıldız": 16, "Uğur Tekin": 4, "Oğuz Demir": 12, "Fatih Erdem": 0},
          kart=dict(baslik="Konveyör yeniden başlatma",
                    adimlar="Acil stop butonları kontrol edilir, basılı olan çevrilerek bırakılır\nSıkışan koli alınır, fotosel önü temizlenir\nPanodan arıza resetlenir\nKayış kopuksa hat kilitlenip yedek kayış takılır",
                    kok_neden="Sıkışan koli veya basılı kalan acil stop")),
@@ -494,7 +486,7 @@ TEKNIK_KATEGORILER = [
              "Zemindeki çukur yüzünden transpalet devrilecekti.",
              "Yüksekten koli düştü, kimseye bir şey olmadı.",
          ],
-         agirlik={"Pınar Uçar": 55, "Volkan Sezer": 35, "*": 3},
+         agirlik={"Elif Şahin": 55, "Volkan Sezer": 35, "*": 3},
          kart=dict(baslik="Olay bildirimi",
                    adimlar="Bölge güvene alınır, gerekirse ilk yardım çağrılır\nOlay yeri fotoğraflanır, tanık bilgisi alınır\nOlay formu 24 saat içinde doldurulur\nKök neden toplantısı planlanır",
                    kok_neden="Olaya göre değişir")),
@@ -520,7 +512,7 @@ TEKNIK_KATEGORILER = [
              "Soğuk oda sıcaklık alarmı veriyor.",
              "Sprinkler vanasında sızıntı fark ettik.",
          ],
-         agirlik={"Pınar Uçar": 60, "İsmail Acar": 25, "*": 4},
+         agirlik={"Elif Şahin": 60, "İsmail Acar": 25, "*": 4},
          kart=None),
     dict(kod="DOKULME", ad="Dökülme ve temizlik", birim="İSG ve Kalite", kritiklik=2,
          anahtar="dökülme,döküldü,kimyasal,sıvı,kaygan,temizlik", ogrenme=2, sure=20, hacim=3,
@@ -545,16 +537,16 @@ USTA_BIRIMLERI = ["BT Destek", "Depo Sistemleri"]
 # =============================================================================================
 
 # Çağrıyı açan operasyon personeli ve birim yöneticileri (Teams mesajlarının alıcıları)
-ACAN_KISILER = {
-    "Mal Kabul": ["Hüseyin Arı", "Gülay Sevim", "Okan Taş"],
-    "Depolama": ["Seda Kılıç", "Rıza Uysal", "Merve Çakır"],
-    "Toplama": ["Kadir Özer", "Ebru Yalçın", "Taner Gök"],
-    "Paketleme": ["Aslı Duman", "Volkan Er", "Nihan Sarı"],
-    "Sevkiyat": ["Cengiz Bal", "Pelin Ateş", "Mert Kaplan"],
-    "İade": ["Dilek Önal", "Serdar Kurt", "Buse Aksu"],
+ACAN_KISILER = {   # evrendeki Gebze alan personeli
+    "Mal Kabul": [_AD[k] for k in ("K-P01", "K-P02", "K-P03")],
+    "Depolama": [_AD[k] for k in ("K-P04", "K-P05", "K-P06")],
+    "Toplama": [_AD[k] for k in ("K-P07", "K-P08", "K-P09")],
+    "Paketleme": [_AD[k] for k in ("K-P10", "K-P11", "K-P12")],
+    "Sevkiyat": [_AD[k] for k in ("K-P13", "K-P14", "K-P15")],
+    "İade": [_AD[k] for k in ("K-P16", "K-P17", "K-P18")],
 }
-BIRIM_YONETICI = {"Mal Kabul": "Cansu Er", "Depolama": "Levent Akın", "Toplama": "Gökhan Şen",
-                  "Paketleme": "Şule Tekin", "Sevkiyat": "Barış Uzun", "İade": "Melek Çınar"}
+BIRIM_YONETICI = {b: _AD[k] for b, k in {"Mal Kabul": "K-ETUNC", "Depolama": "K-SKARA", "Toplama": "K-KATES",
+                                         "Paketleme": "K-STEKIN", "Sevkiyat": "K-HEKINCI", "İade": "K-MCINAR"}.items()}
 
 # Onaylı yazılım kataloğu. lisans=None → lisans gerekmez. onay=True → yönetici onayı gerekir.
 YAZILIM_KATALOGU = [
@@ -589,7 +581,7 @@ USTA_KATEGORILERI += [
     dict(kod="YAZILIM_KURULUM", ad="Yazılım kurulum talebi", birim="BT Destek", kritiklik=1,
          anahtar="kurulum,kurulsun,yüklensin,yükleme,program kur,yazılım", ogrenme=2, sure=35, hacim=6,
          aciklama="Bilgisayara bir programın kurulması isteniyor.",
-         agirlik={"Burak Şahin": 30, "Deniz Aksoy": 25, "*": 8},
+         agirlik={"Kaan Aydemir": 30, "Deniz Aksoy": 25, "*": 8},
          alt=[dict(sablonlar=["{yazilim} kurulumu gerekiyor, bilgisayarım {pc}.",
                               "Bilgisayarıma {yazilim} kurulabilir mi?",
                               "{yazilim} programına ihtiyacım var, kurulum rica ediyorum.",

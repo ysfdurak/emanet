@@ -229,7 +229,7 @@ def test_m47_gelecek_tarihli_satir_atlanir_ve_soylenir():
     assert r["pencere"].split(" – ")[1] <= BUGUN.isoformat()
 
 
-TEK_CIHAZ = "no;tür;model;tesis\nEL-014;terminal;Zebra TC52;Gebze Merkez Depo"
+TEK_CIHAZ = "no;tür;model;tesis\nEL-014;terminal;Zebra TC52;Gebze Ana Dağıtım Merkezi"
 
 
 def test_m49_deneme_yazmadan_sayar(con):

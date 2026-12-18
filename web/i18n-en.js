@@ -134,7 +134,6 @@ window.I18N_EN = {
  "Akşam servisi 20 dakika geç geldi.": "The evening shuttle came 20 minutes late.",
  "Alan": "Received by",
  "Alarm paneli, bölge tespiti, yanlış alarm ayrımı, soğuk oda sapma prosedürü, kime haber verilir; yangın eğitimi ayrıca gerekir": "Alarm panel, zone identification, telling false alarms apart, cold room deviation procedure, who to notify; fire training is needed separately",
- "Ali Kurt": "Ali Kurt",
  "Alt bölümler": "Subsections",
  "Alıyor": "Receiving",
  "Amaç puanı, önce yeşil sınırının (35) üzerindeki riski düşürmeyi ödüllendirir; plan bu yüzden önce kırmızı konulara gider. Optimizasyon {0}amaç puanında{1} hiçbir zaman basit kuraldan kötü çıkmaz; fark bütçe dar olduğunda büyür. Toplam risk düşüşü kuralda daha yüksek görünebilir: kural zaten yeşil olan konuları da düşürür, bu da toplamı şişirir ama riski azaltmaz.": "The objective score first rewards reducing risk above the green line (35); that is why the plan goes to red topics first. Optimisation is never worse than the simple rule {0}on the objective score{1} ; the gap grows when the budget is tight. Total risk reduction may look higher for the rule: the rule also lowers topics that are already green, which inflates the total without reducing risk.",
@@ -441,7 +440,7 @@ window.I18N_EN = {
  "CSV dosyası seç": "Choose a CSV file",
  "CSV içeriği": "CSV content",
  "Canlı yönlendirmede paylaştırma açık": "Sharing is on in live routing",
- "Cansu Er": "Cansu Er",
+ "Erkan Tunç": "Erkan Tunç",
  "Cengiz Bal": "Cengiz Bal",
  "Cevaba göre doğru ekibe gider: açılmıyor, şarj, kırık → donanım; donma, oturum → WMS; ağ → ağ ekibi.": "Goes to the right team based on the answer: does not turn on, charging, broken → hardware; freezing, sign-in → WMS; network → network team.",
  "Cevabını yaz": "Write your answer",
@@ -707,7 +706,7 @@ window.I18N_EN = {
  "Forklift ve akü arızası": "Forklift and battery fault",
  "Forklift, reach truck veya transpalet çalışmıyor, aküsü şarj tutmuyor.": "Forklift, reach truck or pallet truck not working, the battery does not hold charge.",
  "Fotosel önü silinir, deneme sarımı yapılır": "Wipe in front of the photocell, do a test wrap",
- "Gebze Merkez Depo": "Gebze Main Warehouse",
+ "Gebze Ana Dağıtım Merkezi": "Gebze Main Distribution Centre",
  "Gece": "Night",
  "Gece işinin durumu kontrol edilir": "Check the status of the nightly job",
  "Gece rapor işini yeniden çalıştırma": "Rerun the nightly report job",
@@ -2496,5 +2495,10 @@ window.I18N_EN = {
  "“{0}” otomatik çözümünün bakımı devredildi (yeni sahibi {1})": "Maintenance of the automated solution \"{0}\" was handed over (new owner {1})",
  "← Biri yoksa": "← If someone is away",
  "← Kuyruk": "← Queue",
- "← Çağrılarım": "← My calls"
+ "← Çağrılarım": "← My calls",
+ "Teknik İşler ve Bakım": "Technical Services and Maintenance",
+ "BT Destek Uzmanı": "IT Support Specialist",
+ "Bakım Teknisyeni (akü)": "Maintenance Technician (batteries)",
+ "Bakım Teknisyeni (sorter)": "Maintenance Technician (sorter)",
+ "İSG Uzmanı (B sınıfı)": "OHS Specialist (class B)"
 };

@@ -28,7 +28,7 @@ def test_baslat_devralan_onerir_ve_tekrar_acmaz(con):
     d = devir.baslat(con, kid(con, "Murat Özkan"), "2026-12-16", simdi=S)
     assert d["gun_kaldi"] == 21 and d["konular"]
     k = erp(d)
-    assert k["devralan"] == "Emre Çelik" and k["tazeleme"] and k["asama"] == 0
+    assert k["devralan"] == "Emre Tuncer" and k["tazeleme"] and k["asama"] == 0
     assert devir.baslat(con, kid(con, "Murat Özkan"), "2026-12-30", simdi=S)["id"] == d["id"]
     with pytest.raises(ValueError):
         devir.baslat(con, kid(con, "Elif Kaya"), "2026-11-20", simdi=S)
@@ -38,7 +38,7 @@ def test_asamalar_cagriyla_ilerler(con):
     d = devir.baslat(con, kid(con, "Murat Özkan"), "2026-12-16", simdi=S)
     devir.konu_guncelle(con, d["id"], 11, izledi=True)
     assert erp(devir.durum(con, d["id"], S))["asama"] == 1
-    emre = kid(con, "Emre Çelik")
+    emre = kid(con, "Emre Tuncer")
 
     def cagri(n):
         for i in range(n):
@@ -85,7 +85,7 @@ def test_devralan_kritik_konuda_yaninda_ogrenir(con):
     from emanet import devir as dv
     assert not dv.devralanlar(con, 11)
     d = devir.baslat(con, kid(con, "Murat Özkan"), "2026-12-16", simdi=S)
-    assert kid(con, "Emre Çelik") in dv.devralanlar(con, 11)
+    assert kid(con, "Emre Tuncer") in dv.devralanlar(con, 11)
     devir.kapat(con, d["id"])
     assert not dv.devralanlar(con, 11)
 
@@ -93,9 +93,9 @@ def test_devralan_kritik_konuda_yaninda_ogrenir(con):
 def test_tutanak_ve_devralan_birim_kurali(con):
     d = devir.baslat(con, kid(con, "Murat Özkan"), "2026-12-16", simdi=S)
     with pytest.raises(ValueError):
-        devir.konu_guncelle(con, d["id"], 11, devralan_id=kid(con, "Kemal Yılmaz"))   # başka birim
+        devir.konu_guncelle(con, d["id"], 11, devralan_id=kid(con, "Murat Kaya"))   # başka birim
     md = devir.tutanak(con, d["id"], S)
-    assert md.startswith("# Devir tutanağı: Murat Özkan") and "| Devralan | Emre Çelik |" in md and "## Onay" in md
+    assert md.startswith("# Devir tutanağı: Murat Özkan") and "| Devralan | Emre Tuncer |" in md and "## Onay" in md
 
 
 def test_karti_devralan_yazar_ayrilan_duzeltir(con):
@@ -153,15 +153,15 @@ def test_gorusme_bilgi_turu_kosul_ve_dogrulayan(con):
     g = devir.durum(con, d["id"], S)["gorusme"]
     assert g[0]["cevap"] == "Eski düz cevap" and g[0]["kosul"] == "" and g[0]["tur"] == "Yöntem"
     assert [x["tur"] for x in g][2] == "İlişki: kim, ne için"
-    devir.gorusme_kaydet(con, d["id"], 1, "Kuyruğu sil, servisi yeniden başlat", "Yalnız gece vardiyasında", "Emre Çelik")
+    devir.gorusme_kaydet(con, d["id"], 1, "Kuyruğu sil, servisi yeniden başlat", "Yalnız gece vardiyasında", "Emre Tuncer")
     devir.gorusme_kaydet(con, d["id"], 1, "Kuyruğu sil, servisi yeniden başlat.")   # koşul verilmezse eskisi kalır
     s = devir.durum(con, d["id"], S)
-    assert s["gorusme"][1]["kosul"] == "Yalnız gece vardiyasında" and s["gorusme"][1]["dogrulayan"] == "Emre Çelik"
+    assert s["gorusme"][1]["kosul"] == "Yalnız gece vardiyasında" and s["gorusme"][1]["dogrulayan"] == "Emre Tuncer"
     assert s["kapanis"]["dogrulanmamis"] == 1                        # eski cevap doğrulanmadı
     with pytest.raises(ValueError):
         devir.gorusme_kaydet(con, d["id"], 1, "x", "k" * 301)
     md = devir.tutanak(con, d["id"], S)
-    assert "_Bilgi türü: Koşula bağlı püf noktası_" in md and "- Doğrulayan: Emre Çelik" in md
+    assert "_Bilgi türü: Koşula bağlı püf noktası_" in md and "- Doğrulayan: Emre Tuncer" in md
     assert "doğrulanmadı (yalnız ayrılanın beyanı)" in md
 
 

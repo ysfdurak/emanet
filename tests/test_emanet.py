@@ -106,7 +106,7 @@ def test_alt_sorunun_uzmanini_ogrenir(con):
     ag = m.kisi_olasiliklari("Yazıcı çevrimdışı görünüyor, ağdan ulaşılamıyor", k, "gunduz", "Paketleme")
     ribon = m.kisi_olasiliklari("Yazıcı etiketleri boş çıkarıyor, ribon bitmiş", k, "gunduz", "Paketleme")
     assert max(ag, key=ag.get) == pid(con, "Tolga Demir")
-    assert max(ribon, key=ribon.get) == pid(con, "Burak Şahin")
+    assert max(ribon, key=ribon.get) == pid(con, "Kaan Aydemir")
 
 
 def test_vardiyada_olmayan_uzmana_atanmaz(con):
@@ -167,7 +167,7 @@ def test_iki_kaynaktan_oruntuler(con):
     assert dalga["kaynak"] == "Usta" and dalga["en_cok_cozen"]["ad"] == "Elif Kaya"
     sorter = next(r for r in h if r["ad"] == "Sorter arızası")
     assert sorter["kaynak"] == veri_uret.BAKIM_KAYNAGI and sorter["seviye"] == "kirmizi"
-    assert sorter["en_cok_cozen"]["ad"] == "Kemal Yılmaz" and sorter["beyan_sayisi"] > sorter["gercek_sayisi"]
+    assert sorter["en_cok_cozen"]["ad"] == "Murat Kaya" and sorter["beyan_sayisi"] > sorter["gercek_sayisi"]
 
 
 def test_ya_giderse_riski_dusurmez(con):
