@@ -27,7 +27,10 @@ _KAT = json.loads(_KAT[_KAT.index("{"):_KAT.rindex("}") + 1])
 # "Ad Soyad" biçimindeki örnek veri değerlerinden katalogda karşılığı olmayanlar kişi adıdır (rol ve birim adları katalogda)
 KISILER = sorted({x for f in ("katalog.py", "veri_uret.py")
                   for tam in re.findall(rf'"({_AD} {_AD})"', (KOK / "emanet" / f).read_text(encoding="utf-8")) if tam not in _KAT
-                  for x in (tam, tam.split()[0], tam.split()[1])}, key=len, reverse=True)
+                  for x in (tam, tam.split()[0], tam.split()[1])}
+                 # Örnek kişiler ortak evrenden gelir (sablonlar/evren): adları ve ad parçaları özel addır
+                 | {x for k in json.loads((KOK / "emanet" / "evren.json").read_text(encoding="utf-8"))["kisiler"]
+                    for x in (k["ad"], *k["ad"].split())}, key=len, reverse=True)
 # Görünen Türkçe metin: ortak yardımcı (ysfdurak.com/araclar/i18n/gorunen_turkce.js): Türkçe harf ya da katalogdaki Türkçe
 # iletilerde geçip İngilizce karşılıklarda geçmeyen kelime ("gece", "oturum"). translate="no" ve “…” alıntısı sayılmaz.
 GORUNEN_JS = (KOK / "tools" / "i18n" / "gorunen_turkce.js").read_text(encoding="utf-8")
