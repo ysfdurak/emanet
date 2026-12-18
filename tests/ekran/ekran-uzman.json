@@ -1,5 +1,5 @@
 {
- "_not": "Rol başına ekran testi (kullanıcının kararı, 18 Aralık 2026): Destek uzmanı: ekibinin kuyruğu, çağrı aç, cihaz geçmişi, çözüm notları, eğitimim, nasıl çalışır. Yönetici ekranları tests/ekran/ekran.json'da (varsayılan rol). Giriş hazirla adımıyla yapılır ve rol doğrulanır; giriş dakikada 20 ile sınırlı olduğu için ortak_oturum açık.",
+ "_not": "Rol başına ekran testi (kullanıcının kararı, 18 Aralık 2026): Destek uzmanı: ekibinin kuyruğu, çağrı aç, cihaz geçmişi, çözüm notları, eğitimim, nasıl çalışır. Yönetici ekranları tests/ekran/ekran.json'da (varsayılan rol). Giriş hazirla adımıyla yapılır ve rol doğrulanır; giriş dakikada 20 ile sınırlı olduğu için ortak_oturum açık. CI süresi için yalnız bu rolde farklı gelen ekranlar (süzülmüş veri, rolün kendi ekranı) gezilir; aynı bileşenin yönetici hâli ekran.json'da.",
  "diller": {
   "tr": "?lang=tr",
   "en": "?lang=en"
@@ -21,14 +21,6 @@
  "duzen": [
   {
    "sayfa": "#kuyruk",
-   "adimlar": [
-    {
-     "ac_hepsi": 1
-    }
-   ]
-  },
-  {
-   "sayfa": "#cagri",
    "adimlar": [
     {
      "ac_hepsi": 1
@@ -58,27 +50,11 @@
      "ac_hepsi": 1
     }
    ]
-  },
-  {
-   "sayfa": "#nasil",
-   "adimlar": [
-    {
-     "ac_hepsi": 1
-    }
-   ]
   }
  ],
  "dil": [
   {
    "sayfa": "#kuyruk",
-   "adimlar": [
-    {
-     "ac_hepsi": 1
-    }
-   ]
-  },
-  {
-   "sayfa": "#ilerleme",
    "adimlar": [
     {
      "ac_hepsi": 1
