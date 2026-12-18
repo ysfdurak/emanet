@@ -31,7 +31,7 @@ from . import mcp_sunucu
 from .db import DB_YOLU, baglan, meta_al
 from .gercek_ip import gercek_ip
 from . import devir as devir_surec
-from . import cagri_formu, olcum, yonlendirme
+from . import cagri_formu, olcum, yetki, yonlendirme
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 if (WEB / "i18n-en.js").exists():
@@ -54,7 +54,11 @@ OKUMA_SINIRI = int(os.environ.get("EMANET_OKUMA_SINIRI", "3000" if _KURUM else "
 MCP_SINIRI = 60                                                       # IP başına dakikada MCP isteği
 GOVDE_SINIRI = 2_200_000                                              # bayt (genel sınır)
 DOKUM_GOVDE_SINIRI = 6_600_000                                        # bayt (yalnız döküm analizi: 6 MB CSV, ~60.000 satır)
-MCP_ANAHTARLARI = [a.strip() for a in os.environ.get("EMANET_MCP_ANAHTARLARI", "").split(",") if len(a.strip()) >= 24]
+# Biçim: "kullanici_adi:anahtar" (Claude o kişinin rolüyle görür) ya da yalnız "anahtar" (eski biçim: yönetici yetkisi).
+MCP_ANAHTAR_KIM = [(a.strip().rpartition(":")[2], a.strip().rpartition(":")[0].strip().lower())
+                   for a in os.environ.get("EMANET_MCP_ANAHTARLARI", "").split(",")
+                   if len(a.strip().rpartition(":")[2]) >= 24]
+MCP_ANAHTARLARI = [a for a, _ in MCP_ANAHTAR_KIM]
 MCP_ACIK = os.environ.get("EMANET_MCP", "0") == "1"   # varsayılan KAPALI: kurum kurulumu yapay zekâ bağlantısını kendisi açar
 # Herkese açık salt okunur MCP (Claude bağlayıcı dizini için demo sunucusunda açılır; kurumda varsayılan KAPALI).
 # Açıkken anahtarsız /mcp isteği yalnız okuma araçlarını görür; anahtarlı istek bütün araçları görür.
@@ -128,6 +132,11 @@ def _onbellekli(ad: str, hesapla, *arg):
     while len(_sonuclar) > 256:
         _sonuclar.popitem(last=False)
     return sonuc
+
+
+def giris_kipi() -> str:
+    """demo: ziyaretçi rol seçerek şifresiz girer (örnek veri). sifre: kurum ya da kendi verisi; kullanıcı adı ve şifre."""
+    return "demo" if ZIYARETCI_ACIK and not _KURUM and not yerel_mi() else "sifre"
 
 
 def yerel_mi() -> bool:
@@ -261,6 +270,11 @@ if MCP_ACIK and (MCP_ANAHTARLARI or MCP_HERKESE):
 @contextlib.asynccontextmanager
 async def yasam(_: FastAPI):
     gunluk_kontrol()
+    if giris_kipi() == "sifre":
+        with KILIT:
+            uyari = yetki.ilk_yonetici(ana_con)
+        if uyari:
+            log.warning(uyari)
     # Modeli açılışta ısıt: ısıtılmazsa sunucu yeniden başladıktan sonraki ilk ziyaretçi ~3 sn "Yükleniyor…" görür.
     with KILIT:
         try:
@@ -298,7 +312,7 @@ async def beklenmeyen(_: Request, hata: Exception):
 # --- Dış kat: başlıklar, gövde ve hız sınırı, kaynak denetimi, MCP anahtarı, ziyaretçi seçimi ------------
 _pencere: dict[tuple, deque] = defaultdict(deque)
 # Hesap yapan ama veri değiştirmeyen POST uçları: ziyaretçi kopyası açtırmaz
-SALT_OKUMA_POST = {"/api/cagri/oneri", "/api/cagri/onizle", "/api/cagri/oncelik", "/api/ya-giderse", "/api/izin/kontrol", "/api/dokum/analiz"}
+SALT_OKUMA_POST = {"/api/oturum", "/api/cagri/oneri", "/api/cagri/onizle", "/api/cagri/oncelik", "/api/ya-giderse", "/api/izin/kontrol", "/api/dokum/analiz"}
 _ZID = re.compile(r"^[0-9a-f]{32}$")
 
 
@@ -318,7 +332,7 @@ def _ozet(v: str) -> bytes:
     return hashlib.sha256(v.encode()).digest()
 
 
-_MCP_OZETLERI = [_ozet(a) for a in MCP_ANAHTARLARI]
+_MCP_OZETLERI = [(_ozet(a), kim) for a, kim in MCP_ANAHTAR_KIM]
 
 # Geçici yük testi anahtarı (EMANET_YUK_TESTI_ANAHTARI): yalnız tanımlıyken ve X-Yuk-Testi başlığı tutuyorsa istek hız ve
 # günlük kopya sınırlarına girmez (tek IP'den çok kullanıcıyı taklit eden test korumayı değil kapasiteyi ölçsün). Test bitince silinmeli.
@@ -335,13 +349,33 @@ def _yuk_testi_mi(basliklar: dict) -> bool:
     return _YUK_OZETI is not None and bool(v) and hmac.compare_digest(_ozet(v), _YUK_OZETI)
 
 
-def _mcp_yetkili(basliklar: dict, yol: str) -> bool:
-    yetki = basliklar.get("authorization", "")
-    sunulan = yetki[7:].strip() if yetki.lower().startswith("bearer ") else yol[len("/mcp/"):]
+def _mcp_yetkili(basliklar: dict, yol: str) -> str | None:
+    """Anahtar doğruysa bağlı kullanıcı adını ("" = eski biçim, yönetici) döner; yanlışsa None."""
+    yetki_basligi = basliklar.get("authorization", "")
+    sunulan = yetki_basligi[7:].strip() if yetki_basligi.lower().startswith("bearer ") else yol[len("/mcp/"):]
     if not sunulan or not _MCP_OZETLERI:
-        return False
+        return None
     h = _ozet(sunulan)
-    return any(hmac.compare_digest(a, h) for a in _MCP_OZETLERI)
+    bulunan = None
+    for a, kim in _MCP_OZETLERI:   # hepsi karşılaştırılır: süre hangi anahtarın tuttuğunu ele vermez
+        if hmac.compare_digest(a, h):
+            bulunan = kim
+    return bulunan
+
+
+def _oturum(basliklar: dict) -> dict | None:
+    """İsteğin kullanıcısı (imzalı oturum çerezinden). Demo testlerinde EMANET_DEMO_VARSAYILAN_ROL çerezsiz isteğe
+    o rolün demo kullanıcısını verir; yalnız demo kipinde geçerlidir, kurum ve kendi veri kurulumunda yok sayılır."""
+    cerez = SimpleCookie(basliklar.get("cookie", ""))
+    if yetki.CEREZ in cerez:
+        k = yetki.jeton_coz(ana_con, con, cerez[yetki.CEREZ].value)
+        if k:
+            return k
+    rol = os.environ.get("EMANET_DEMO_VARSAYILAN_ROL", "")
+    if rol and giris_kipi() == "demo":
+        r = con.execute("SELECT id FROM kullanici WHERE kullanici_adi=? AND demo=1", (rol,)).fetchone()
+        return yetki.kullanici(con, r["id"]) if r else None
+    return None
 
 
 async def _yanit(send, durum: int, ileti: str, ek=()):
@@ -400,12 +434,18 @@ async def _app(scope, receive, send):
             return await _yanit(send, 429, __('Çok hızlı istek. Bir dakika sonra yeniden deneyin.'), [(b"retry-after", b"60")])
         if mcp_app is None and acik_mcp_app is None:
             return await _yanit(send, 404, __('MCP bu kurulumda kapalı (EMANET_MCP=1 ve EMANET_MCP_ANAHTARLARI gerekli).'))
-        if mcp_app is not None and _mcp_yetkili(basliklar, yol):
-            scope = {**scope, "path": "/mcp", "raw_path": b"/mcp"}
-        elif acik_mcp_app is not None and yol == "/mcp" and not basliklar.get("authorization"):
+        # İstemcinin gönderdiği kimlik başlığı hep silinir; yalnız doğrulanmış anahtarın kullanıcısı yazılır
+        temiz = [(a, d) for a, d in scope["headers"] if a.lower() != yetki.MCP_BASLIK.encode()]
+        kim_adi = _mcp_yetkili(basliklar, yol) if mcp_app is not None else None
+        if kim_adi is not None:
+            scope = {**scope, "path": "/mcp", "raw_path": b"/mcp",
+                     "headers": temiz + [(yetki.MCP_BASLIK.encode(), (kim_adi or "*").encode())]}
+        elif acik_mcp_app is not None and yol == "/mcp" and not basliklar.get("authorization") and giris_kipi() == "demo":
+            # Herkese açık salt okunur bağlantı yalnız örnek veriyle (demo) çalışır; kurum ya da kendi verisinde kapalıdır.
+            scope = {**scope, "headers": temiz}
             # Anahtarsız istek: salt okunur açık sunucu. Yanlış anahtar (başlıkta ya da yolda) 401 alır;
             # anahtarını yanlış yazan kullanıcı sessizce kısıtlı bağlantıya düşmez.
-            scope = {**scope, "path": "/_mcp_acik", "raw_path": b"/_mcp_acik"}
+            scope = {**scope, "path": "/_mcp_acik", "raw_path": b"/_mcp_acik", "headers": temiz}
         else:
             return await _yanit(send, 401, __('Geçerli bir MCP erişim anahtarı gerekli.'))
     elif yol == "/_mcp_acik" or yol.startswith("/_mcp_acik/"):
@@ -421,7 +461,8 @@ async def _app(scope, receive, send):
                 return await _yanit(send, 403, __('Bu istek başka bir siteden geldi.'))
             if not kaynak and basliklar.get("sec-fetch-site") == "cross-site":
                 return await _yanit(send, 403, __('Bu istek başka bir siteden geldi.'))
-            if not yuk and _sinir_asildi("yazma", ip, YAZMA_SINIRI):
+            # Giriş kendi sınırını taşır (dakikada 20 deneme): yazma sınırını tüketmez
+            if not yuk and yol != "/api/oturum" and _sinir_asildi("yazma", ip, YAZMA_SINIRI):
                 return await _yanit(send, 429, __('Çok fazla istek. Bir dakika sonra yeniden deneyin.'), [(b"retry-after", b"60")])
         # Ziyaretçi demosu: yazma isteği ziyaretçinin kendi kopyasına gider
         if ZIYARETCI_ACIK and not yerel_mi():
@@ -445,6 +486,26 @@ async def _app(scope, receive, send):
                     ek_baslik.append((b"set-cookie", (f"emanet_z={zid}; Path=/; Max-Age={Ziyaretciler.OMUR_SN}; HttpOnly; "
                                                       f"SameSite=Lax{'; Secure' if GUVENLI_CEREZ else ''}").encode()))
 
+    kim_jetonu = None
+    if yol.startswith("/api/") and yol not in yetki.ACIK:
+        with KILIT:
+            k = _oturum(basliklar)
+        if k is None:
+            if token is not None:
+                _etkin.reset(token)
+            if kullanilan is not None:
+                with KILIT:
+                    ziyaretciler.birak(kullanilan)
+            return await _yanit(send, 401, __('Oturumun kapandı. Yeniden giriş yap.'), ek_baslik)
+        if not yetki.izinli(yontem, yol, k["rol"]):
+            if token is not None:
+                _etkin.reset(token)
+            if kullanilan is not None:
+                with KILIT:
+                    ziyaretciler.birak(kullanilan)
+            return await _yanit(send, 403, __('Bu ekran ya da işlem senin rolüne açık değil.'), ek_baslik)
+        kim_jetonu = yetki.ayarla(k)
+
     async def basliklarla(mesaj):
         if mesaj["type"] == "http.response.start":
             var = {k.lower() for k, _ in mesaj.get("headers", [])}
@@ -462,6 +523,8 @@ async def _app(scope, receive, send):
     try:
         return await api(scope, receive, basliklarla)
     finally:
+        if kim_jetonu is not None:
+            yetki.geri_al(kim_jetonu)
         if token is not None:
             _etkin.reset(token)
         if kullanilan is not None:
@@ -602,9 +665,166 @@ class PlanIstek(BaseModel):
     kisi_yok: list[tuple[int, int]] = Field(default_factory=list, max_length=500)
 
 
+# ------------------------------------------------------------------ oturum ve kullanıcılar
+
+class OturumIstek(BaseModel):
+    islem: str = Field(pattern="^(demo|giris|cikis)$")
+    rol: str | None = Field(None, pattern="^(talep|uzman|lider|yonetici)$")
+    kullanici_adi: str | None = Field(None, max_length=60)
+    sifre: str | None = Field(None, max_length=200)
+
+
+def _cerezli(govde: dict, jeton: str | None) -> JSONResponse:
+    y = JSONResponse(govde)
+    if jeton:
+        y.set_cookie(yetki.CEREZ, jeton, max_age=yetki.OMUR_SN, httponly=True, samesite="lax", secure=GUVENLI_CEREZ, path="/")
+    else:
+        y.delete_cookie(yetki.CEREZ, path="/")
+    return y
+
+
+@api.get("/api/oturum")
+def oturum_bilgi(request: Request):
+    with KILIT:
+        k = _oturum({k.lower(): v for k, v in request.headers.items()})
+        kip = giris_kipi()
+        uyari = yetki.ilk_yonetici(ana_con) if kip == "sifre" else None
+        roller = [dict(rol=r["rol"], ad=r["ad"], rol_ad=yetki.ROLLER[r["rol"]], acan_birim=r["acan_birim"]) for r in con.execute(
+            "SELECT rol, ad, acan_birim FROM kullanici WHERE demo=1 ORDER BY CASE rol WHEN 'talep' THEN 1 WHEN 'uzman' "
+            "THEN 2 WHEN 'lider' THEN 3 ELSE 4 END")] if kip == "demo" else []
+        return dict(kim=yetki.disariya(k) if k else None, kip=kip, roller=roller, uyari=uyari)
+
+
+@api.post("/api/oturum")
+def oturum(i: OturumIstek, request: Request):
+    if i.islem == "cikis":
+        return _cerezli(dict(kim=None), None)
+    ip = gercek_ip(request.client.host if request.client else "", {k.lower(): v for k, v in request.headers.items()})
+    if _sinir_asildi("giris", ip, 20):
+        raise HTTPException(429, __('Çok fazla giriş denemesi. Bir dakika sonra yeniden deneyin.'))
+    with KILIT:
+        if i.islem == "demo":
+            if giris_kipi() != "demo":
+                raise HTTPException(400, __('Bu kurulumda kullanıcı adı ve şifreyle girilir.'))
+            r = con.execute("SELECT id FROM kullanici WHERE demo=1 AND rol=?", (i.rol or "",)).fetchone()
+        else:
+            r = con.execute("SELECT id, sifre FROM kullanici WHERE kullanici_adi=? AND aktif=1 AND sifre IS NOT NULL",
+                            ((i.kullanici_adi or "").strip().lower(),)).fetchone()
+            if r and not yetki.sifre_dogru(i.sifre or "", r["sifre"]):
+                r = None
+        if not r:
+            raise HTTPException(401, __('Kullanıcı adı ya da şifre yanlış.'))
+        k = yetki.kullanici(con, r["id"])
+        return _cerezli(dict(kim=yetki.disariya(k)), yetki.jeton_uret(ana_con, k))
+
+
+class KullaniciIstek(BaseModel):
+    kullanici_adi: str = Field(min_length=2, max_length=60, pattern=r"^[a-z0-9._-]+$")
+    ad: str = Field(min_length=2, max_length=80)
+    rol: str = Field(pattern="^(talep|uzman|lider|yonetici)$")
+    kisi_id: int | None = None
+    birim_id: int | None = None
+    acan_birim: str | None = Field(None, max_length=60)
+    lokasyon_id: int | None = None
+    sifre: str | None = Field(None, min_length=10, max_length=200)
+    aktif: bool = True
+
+
+@api.get("/api/kullanicilar")
+def kullanicilar():
+    with KILIT:
+        return [dict(r) for r in con.execute(
+            "SELECT u.id, u.kullanici_adi, u.ad, u.rol, u.kisi_id, u.birim_id, u.acan_birim, u.lokasyon_id, u.aktif, u.demo, "
+            "b.ad AS birim, l.ad AS lokasyon FROM kullanici u LEFT JOIN birim b ON b.id=u.birim_id "
+            "LEFT JOIN lokasyon l ON l.id=u.lokasyon_id ORDER BY u.rol, u.ad")]
+
+
+@api.post("/api/kullanicilar")
+def kullanici_kaydet(i: KullaniciIstek):
+    """Kullanıcı ekler ya da (aynı kullanıcı adıyla) günceller. Şifre verilmezse eskisi kalır; yenisi eski oturumları kapatır."""
+    with KILIT:
+        if i.rol in ("uzman", "lider") and not (i.kisi_id or i.birim_id):
+            raise HTTPException(400, __('Destek uzmanı ve ekip lideri için kişi kaydı ya da ekip seçin.'))
+        if i.rol == "talep" and not i.acan_birim:
+            raise HTTPException(400, __('Çağrı açan için bölüm seçin.'))
+        if i.kisi_id and not con.execute("SELECT 1 FROM kisi WHERE id=?", (i.kisi_id,)).fetchone():
+            raise HTTPException(400, __('Kişi bulunamadı'))
+        k = yetki.kim()
+        var = con.execute("SELECT id, sifre FROM kullanici WHERE kullanici_adi=?", (i.kullanici_adi,)).fetchone()
+        if not var and not i.sifre:
+            raise HTTPException(400, __('Yeni kullanıcı için en az 10 karakterlik bir şifre verin.'))
+        if var and k and var["id"] == k["id"] and (i.rol != "yonetici" or not i.aktif):
+            raise HTTPException(400, __('Kendi yöneticiliğini kaldıramazsın; başka bir yönetici yapmalı.'))
+        if var and (i.rol != "yonetici" or not i.aktif) and yetki.son_yonetici_mi(con, i.kullanici_adi):
+            raise HTTPException(400, __('Son yönetici kapatılamaz; önce başka bir yönetici ekleyin.'))
+        if i.lokasyon_id and not con.execute("SELECT 1 FROM lokasyon WHERE id=?", (i.lokasyon_id,)).fetchone():
+            raise HTTPException(400, __('Depo bulunamadı'))
+        sifre = yetki.sifre_ozeti(i.sifre) if i.sifre else (var["sifre"] if var else None)
+        once = dict(con.execute("SELECT * FROM kullanici WHERE kullanici_adi=?", (i.kullanici_adi,)).fetchone() or {}) or None
+        con.execute(
+            "INSERT INTO kullanici(kullanici_adi, ad, rol, kisi_id, birim_id, acan_birim, lokasyon_id, sifre, aktif, demo) "
+            "VALUES(?,?,?,?,?,?,?,?,?,0) ON CONFLICT(kullanici_adi) DO UPDATE SET ad=excluded.ad, rol=excluded.rol, "
+            "kisi_id=excluded.kisi_id, birim_id=excluded.birim_id, acan_birim=excluded.acan_birim, "
+            "lokasyon_id=excluded.lokasyon_id, sifre=excluded.sifre, "
+            "aktif=excluded.aktif, demo=0, oturum_surumu=oturum_surumu + (excluded.sifre IS NOT kullanici.sifre "
+            "OR excluded.aktif != kullanici.aktif OR excluded.rol != kullanici.rol)",
+            (i.kullanici_adi, i.ad.strip(), i.rol, i.kisi_id, i.birim_id, i.acan_birim,
+             i.lokasyon_id if i.rol in ("uzman", "lider") else None, sifre, int(i.aktif)))
+        sonra = dict(con.execute("SELECT * FROM kullanici WHERE kullanici_adi=?", (i.kullanici_adi,)).fetchone())
+        yapan = (k or {}).get("kullanici_adi") or "sistem"
+        if once is None:
+            yetki.kayit(con, yapan, i.kullanici_adi, "eklendi", yetki.fark(con, None, sonra))
+        else:
+            f_ = yetki.fark(con, once, sonra)
+            if f_:
+                yetki.kayit(con, yapan, i.kullanici_adi, "degisti", f_)
+            if once["aktif"] != sonra["aktif"]:
+                yetki.kayit(con, yapan, i.kullanici_adi, "acildi" if sonra["aktif"] else "kapatildi")
+            if i.sifre:
+                yetki.kayit(con, yapan, i.kullanici_adi, "sifre")   # şifrenin kendisi yazılmaz
+        con.commit()
+        return kullanicilar()
+
+
+@api.get("/api/kullanicilar/gecmis")
+def yetki_gecmisi(limit: int = Query(100, ge=1, le=1000)):
+    """Yetki değişikliklerinin kaydı (yalnız yönetici; kural yazılmamış uç olduğu için yetki.izinli varsayılanı)."""
+    with KILIT:
+        return [dict(r) for r in con.execute("SELECT zaman, yapan, hedef, islem, ayrinti FROM yetki_kaydi "
+                                             "ORDER BY id DESC LIMIT ?", (limit,))]
+
+
+def _kim() -> dict:
+    return yetki.kim() or {"rol": "yonetici", "id": 0, "ad": ""}
+
+
+def _cagri_yetki(cagri_id: int, islem: str | None = None) -> None:
+    try:
+        yetki.cagri_denetle(con, _kim(), cagri_id, islem)
+    except PermissionError as e:
+        raise HTTPException(403, __(str(e)))
+
+
+def _kisi_yetki(kisi_id: int) -> None:
+    try:
+        yetki.kisi_denetle(con, _kim(), kisi_id)
+    except PermissionError as e:
+        raise HTTPException(403, __(str(e)))
+
+
+lidere_suz = yetki.lidere_suz(lambda: con)
+
+
+def _devir_yetki(devir_id: int) -> None:
+    r = con.execute("SELECT kisi_id FROM devir WHERE id=?", (devir_id,)).fetchone()
+    if r:
+        _kisi_yetki(r["kisi_id"])
+
+
 # ------------------------------------------------------------------ ortak
 
 @api.get("/api/ozet")
+@lidere_suz
 def ozet():
     with KILIT:
         return _onbellekli("ozet", _ozet_hesapla)
@@ -623,6 +843,14 @@ def _ozet_hesapla():
 @api.get("/api/tanimlar")
 def tanimlar():
     with KILIT:
+        d = _tanimlar()
+    if _kim()["rol"] in ("talep", "uzman"):
+        # Kimin izinde olduğu ve kullanıcı hesap listesi yönetim bilgisidir
+        d.update(izinliler=[], hesaplar=[])
+    return d
+
+
+def _tanimlar():
         return dict(
             birimler=[dict(r) for r in con.execute("SELECT * FROM birim ORDER BY id")],
             kisiler=[dict(r) for r in con.execute(
@@ -673,9 +901,17 @@ def cagri_onizle(i: CagriIstek):
     with KILIT:
         kod = (con.execute("SELECT kod FROM kategori WHERE id=?", (i.kategori_id,)).fetchone() or [None])[0]
         a = cagri_formu.alan_bul(kod, i.cevaplar, i.alan, kurallar=yonlendirme.belirti_kurallari(con))
-        return dict(atama=usta.yonlendir(con, i.kategori_id, vardiya=i.vardiya, metin=i.metin, acan_birim=i.acan_birim,
+        d = dict(atama=usta.yonlendir(con, i.kategori_id, vardiya=i.vardiya, metin=i.metin, acan_birim=i.acan_birim,
                                          lokasyon_id=i.lokasyon_id, alan=a["alan"]), alan=a,
                     yol=usta.yol_goster(con, i.metin, i.kategori_id))
+        if _kim()["rol"] == "talep":
+            # Çağrı açan "kendin dene" adımlarını ve onaylı kartları görür; başkalarının çağrı metni, çözen kişiler
+            # ve modelin kişi sıralaması destek ekibinin iç bilgisidir.
+            y = d.get("yol") or {}
+            d["yol"] = dict(yollar=[dict(adimlar=x.get("adimlar"), kac_kez=x.get("kac_kez")) for x in y.get("yollar") or []],
+                            kartlar=y.get("kartlar") or [], bakilan=y.get("bakilan"))
+            d["atama"] = {a: v for a, v in (d.get("atama") or {}).items() if a in ("ad", "birim", "vardiya", "alan")}
+        return d
 
 
 def _oncelik(kategori_id: int, etki, kapsam, sevkiyat, ne_zaman) -> dict:
@@ -714,8 +950,16 @@ def cagri_ac(i: CagriIstek):
             cihaz, yer, alan = None, i.yer, i.alan
         if i.lokasyon_id and not con.execute("SELECT 1 FROM lokasyon WHERE id=?", (i.lokasyon_id,)).fetchone():
             raise HTTPException(400, __('Tesis bulunamadı'))
-        return usta.cagri_ac(con, i.metin, i.acan_birim, aciliyet, i.kategori_id, i.vardiya, acan_kisi=i.acan_kisi,
-                             yer=yer, ek_bilgi=ek, cihaz=cihaz, lokasyon_id=i.lokasyon_id, alan=alan, alan_notu=alan_notu)
+        k = _kim()
+        acan_birim, acan_kisi = i.acan_birim, i.acan_kisi
+        if k["rol"] == "talep":   # çağrı açan başkası adına açamaz: ad ve bölüm hesabından gelir
+            acan_birim, acan_kisi = k.get("acan_birim") or acan_birim, k["ad"]
+        c = usta.cagri_ac(con, i.metin, acan_birim, aciliyet, i.kategori_id, i.vardiya, acan_kisi=acan_kisi,
+                          yer=yer, ek_bilgi=ek, cihaz=cihaz, lokasyon_id=i.lokasyon_id, alan=alan, alan_notu=alan_notu)
+        if k.get("id") and isinstance(c, dict) and c.get("id"):
+            con.execute("UPDATE cagri SET acan_kullanici_id=? WHERE id=?", (k["id"], c["id"]))
+            con.commit()
+        return c
 
 
 @api.get("/api/cihaz/{no}")
@@ -750,6 +994,7 @@ def cihazlar_ozet():
 
 
 @api.get("/api/olcumler")
+@lidere_suz
 def olcumler(gun: int = Query(30, ge=7, le=180), lokasyon_id: int | None = None):
     """Kapanma süreleri, kişi başı iş yükü, ilk seferde çözme, haftalık akış (istenirse tek tesis)."""
     with KILIT:
@@ -818,16 +1063,28 @@ def cagri_kendin_cozdu(kategori_id: int):
 def cagri_liste(durum: str = "acik", birim_id: int | None = None, kisi_id: int | None = None,
                 kategori_id: int | None = None, limit: int = 50, lokasyon_id: int | None = None):
     with KILIT:
-        return usta.cagrilari_listele(con, durum, birim_id, kisi_id, kategori_id, limit, lokasyon_id)
+        return usta.cagrilari_listele(con, durum, birim_id, kisi_id, kategori_id, limit, lokasyon_id,
+                                      yetki_kosulu=yetki.cagri_kosulu(_kim()))
 
 
 @api.get("/api/cagri/{cagri_id}")
 def cagri_detay(cagri_id: int):
     with KILIT:
+        _cagri_yetki(cagri_id)
         try:
-            return usta.cagri_detay(con, cagri_id)
+            d = usta.cagri_detay(con, cagri_id)
+            if _kim()["rol"] == "talep":
+                d = {a: v for a, v in d.items() if a in TALEP_DETAY}
+            return d
         except ValueError as e:
             raise HTTPException(404, str(e))
+
+
+# Çağrı açanın kendi çağrısında gördükleri: durum, kimde, ne zaman ve ona gelen mesajlar. Yönlendirme gerekçesi,
+# benzer çağrılar, aktarım ve model ayrıntısı destek ekibinin iç bilgisidir.
+TALEP_DETAY = {"id", "metin", "acan_birim", "acan_kisi", "aciliyet", "durum", "asama", "acilis", "kapanis", "kategori",
+               "kategori_kod", "birim", "atanan", "cozen", "yer", "cihaz", "lokasyon", "teyit", "mesajlar", "olaylar",
+               "cozum_notu", "sure_dk", "ek_bilgi", "alan"}
 
 
 class SoruIstek(BaseModel):
@@ -837,6 +1094,7 @@ class SoruIstek(BaseModel):
 @api.post("/api/cagri/{cagri_id}/isleme-al")
 def cagri_isleme_al(cagri_id: int):
     with KILIT:
+        _cagri_yetki(cagri_id, "islem")
         try:
             return usta.isleme_al(con, cagri_id)
         except ValueError as e:
@@ -847,6 +1105,7 @@ def cagri_isleme_al(cagri_id: int):
 def cagri_soru(cagri_id: int, i: SoruIstek):
     """Çözen kişi açana soru sorar; durum Bilgi bekleniyor olur, cevapla İşlemde'ye döner."""
     with KILIT:
+        _cagri_yetki(cagri_id, "islem")
         try:
             return usta.soru_sor(con, cagri_id, i.soru)
         except ValueError as e:
@@ -876,6 +1135,7 @@ class KuralIstek(BaseModel):
 def cagri_aktar(cagri_id: int, i: AktarIstek):
     """'Bu benim işim değil': doğru ekibe ileri; ikinci aktarım ya da 'bilmiyorum' BT müdürüne."""
     with KILIT:
+        _cagri_yetki(cagri_id, "islem")
         try:
             return yonlendirme.aktar(con, cagri_id, i.neden, None if i.alan == "bilmiyorum" else i.alan,
                                      i.kategori_id, i.aciklama)
@@ -886,6 +1146,7 @@ def cagri_aktar(cagri_id: int, i: AktarIstek):
 @api.post("/api/cagri/{cagri_id}/mudur-karari")
 def cagri_mudur_karari(cagri_id: int, i: MudurIstek):
     with KILIT:
+        _cagri_yetki(cagri_id, "islem")
         try:
             return yonlendirme.mudur_karari(con, cagri_id, i.kisi_id, i.alan)
         except ValueError as e:
@@ -908,12 +1169,14 @@ def kural_karari(i: KuralIstek):
 @api.post("/api/cagri/{cagri_id}/yeniden-ata")
 def cagri_yeniden_ata(cagri_id: int, i: YenidenAtaIstek):
     with KILIT:
+        _cagri_yetki(cagri_id, "islem")
         return usta.yeniden_ata(con, cagri_id, i.kategori_id, i.kisi_id, i.vardiya, i.aciklama)
 
 
 @api.post("/api/cagri/{cagri_id}/kapat")
 def cagri_kapat(cagri_id: int, i: KapatIstek):
     with KILIT:
+        _cagri_yetki(cagri_id, "islem")
         return usta.cagri_kapat(con, cagri_id, None, i.sure_dk, i.cozum_notu, i.karta_donustur, i.baslik, i.kok_neden)
 
 
@@ -972,6 +1235,10 @@ def otomasyon_senaryo(i: SenaryoIstek):
 @api.post("/api/mesaj/{mesaj_id}/cevap")
 def mesaj_cevap(mesaj_id: int, i: CevapIstek):
     with KILIT:
+        try:
+            yetki.mesaj_denetle(con, _kim(), mesaj_id)
+        except PermissionError as e:
+            raise HTTPException(403, __(str(e)))
         return otomasyon.cevapla(con, mesaj_id, i.cevap)
 
 
@@ -996,6 +1263,7 @@ def isten_cikis(i: CikisIstek):
 # ------------------------------------------------------------------ Emanet
 
 @api.get("/api/risk")
+@lidere_suz
 def risk_listesi():
     with KILIT:
         return _onbellekli("risk", _risk_hesapla)
@@ -1035,6 +1303,9 @@ def risk_csv():
     import io
     with KILIT:
         h = risk.risk_haritasi(con)
+        k = _kim()
+        if k["rol"] == "lider":
+            h = [r for r in h if r["birim_id"] == k.get("ekip")]
     b = io.StringIO()
     w = csv.writer(b, delimiter=";")
     w.writerow([__('Konu'), __('Birim'), __('Kaynak'), __('Kritiklik'), __('Puan'), __('Seviye'), __('En çok çözen'), __('Payı'), __('Bilen sayısı'),
@@ -1050,12 +1321,14 @@ def risk_csv():
 
 
 @api.get("/api/risk/seyri")
+@lidere_suz
 def risk_seyri():
     with KILIT:
         return takip.risk_seyri(con)
 
 
 @api.get("/api/risk/firsatlar")
+@lidere_suz
 def risk_firsatlar():
     with KILIT:
         return takip.otomasyon_firsatlari(con)
@@ -1064,22 +1337,28 @@ def risk_firsatlar():
 @api.post("/api/izin/kontrol")
 def izin_kontrol(i: IzinIstek):
     with KILIT:
+        _kisi_yetki(i.kisi_id)
         return takip.izin_kontrol(con, i.kisi_id, i.baslangic, i.bitis)
 
 
 @api.post("/api/izin/kaydet")
 def izin_kaydet(i: IzinIstek):
     with KILIT:
+        _kisi_yetki(i.kisi_id)
         return takip.izin_kaydet(con, i.kisi_id, i.baslangic, i.bitis)
 
 
 @api.post("/api/izin/{izin_id}/sil")
 def izin_sil(izin_id: int):
     with KILIT:
+        r = con.execute("SELECT kisi_id FROM musaitlik WHERE id=?", (izin_id,)).fetchone()
+        if r:
+            _kisi_yetki(r["kisi_id"])
         return takip.izin_sil(con, izin_id)
 
 
 @api.get("/api/izinler")
+@lidere_suz
 def izinler():
     with KILIT:
         return [dict(r) for r in con.execute(
@@ -1088,6 +1367,7 @@ def izinler():
 
 
 @api.get("/api/plan/takip")
+@lidere_suz
 def plan_takip():
     with KILIT:
         return takip.plan_takibi(con)
@@ -1102,12 +1382,14 @@ def plan_simule():
 @api.get("/api/devir/{kisi_id}")
 def devir(kisi_id: int):
     with KILIT:
+        _kisi_yetki(kisi_id)
         return takip.devir_dosyasi(con, kisi_id)
 
 
 @api.get("/api/devir/{kisi_id}/indir")
 def devir_md(kisi_id: int):
     with KILIT:
+        _kisi_yetki(kisi_id)
         d = takip.devir_dosyasi(con, kisi_id)
     ad = d["kisi"]["ad"].lower().replace(" ", "-")
     return PlainTextResponse(d["markdown"], media_type="text/markdown; charset=utf-8",
@@ -1117,6 +1399,7 @@ def devir_md(kisi_id: int):
 @api.post("/api/ya-giderse")
 def ya_giderse(i: YaGiderseIstek):
     with KILIT:
+        _kisi_yetki(i.kisi_id)
         return risk.ya_giderse(con, i.kisi_id, i.gun, i.dakika_maliyeti)
 
 
@@ -1133,7 +1416,11 @@ def _plan_ve_takvim(i: PlanIstek) -> dict:
 
 
 @api.post("/api/egitim-plani")
+@lidere_suz
 def egitim_plani(i: PlanIstek):
+    if i.kaydet and _kim()["rol"] != "yonetici":
+        # Eğitim bütçesi bütün ekipler arasında paylaştırılır: planı kaydetmek yöneticinin kararıdır
+        raise HTTPException(403, __('Planı kaydetmek yöneticiye açık; ekibinin satırlarını görebilirsin.'))
     return _plan_ve_takvim(i)
 
 
@@ -1169,6 +1456,7 @@ class DevirSinirIstek(BaseModel):
 
 
 @api.get("/api/devir-sureci")
+@lidere_suz
 def devir_listesi():
     with KILIT:
         return devir_surec.acik_devirler(con)
@@ -1177,18 +1465,21 @@ def devir_listesi():
 @api.post("/api/devir-sureci")
 def devir_baslat(i: DevirIstek):
     with KILIT:
+        _kisi_yetki(i.kisi_id)
         return devir_surec.baslat(con, i.kisi_id, i.cikis_tarihi, i.haftalik_sinir)
 
 
 @api.get("/api/devir-sureci/{devir_id}")
 def devir_durum(devir_id: int):
     with KILIT:
+        _devir_yetki(devir_id)
         return devir_surec.durum(con, devir_id)
 
 
 @api.post("/api/devir-sureci/{devir_id}/konu/{kategori_id}")
 def devir_konu(devir_id: int, kategori_id: int, i: DevirKonuIstek):
     with KILIT:
+        _devir_yetki(devir_id)
         devir_surec.konu_guncelle(con, devir_id, kategori_id, i.devralan_id, i.izledi)
         return devir_surec.durum(con, devir_id)
 
@@ -1196,6 +1487,7 @@ def devir_konu(devir_id: int, kategori_id: int, i: DevirKonuIstek):
 @api.post("/api/devir-sureci/{devir_id}/madde/{kod}")
 def devir_madde(devir_id: int, kod: str, i: DevirMaddeIstek):
     with KILIT:
+        _devir_yetki(devir_id)
         devir_surec.madde_isaretle(con, devir_id, kod, i.yapildi)
         return devir_surec.durum(con, devir_id)
 
@@ -1203,6 +1495,7 @@ def devir_madde(devir_id: int, kod: str, i: DevirMaddeIstek):
 @api.post("/api/devir-sureci/{devir_id}/gorusme/{soru_no}")
 def devir_gorusme(devir_id: int, soru_no: int, i: DevirGorusmeIstek):
     with KILIT:
+        _devir_yetki(devir_id)
         devir_surec.gorusme_kaydet(con, devir_id, soru_no, i.cevap, i.kosul, i.dogrulayan)
         return devir_surec.durum(con, devir_id)
 
@@ -1210,6 +1503,7 @@ def devir_gorusme(devir_id: int, soru_no: int, i: DevirGorusmeIstek):
 @api.post("/api/devir-sureci/{devir_id}/sahip")
 def devir_sahip(devir_id: int, i: DevirSahipIstek):
     with KILIT:
+        _devir_yetki(devir_id)
         devir_surec.sahip_degistir(con, devir_id, i.recete_kod, i.yeni_sahip_id)
         return devir_surec.durum(con, devir_id)
 
@@ -1217,6 +1511,7 @@ def devir_sahip(devir_id: int, i: DevirSahipIstek):
 @api.post("/api/devir-sureci/{devir_id}/sinir")
 def devir_sinir(devir_id: int, i: DevirSinirIstek):
     with KILIT:
+        _devir_yetki(devir_id)
         devir_surec.haftalik_sinir_ayarla(con, devir_id, i.saat, i.devralan_saat)
         return devir_surec.durum(con, devir_id)
 
@@ -1225,6 +1520,7 @@ def devir_sinir(devir_id: int, i: DevirSinirIstek):
 def devir_kapat(devir_id: int):
     """Devri tamamla = kişi ayrıldı: tek akış. Kişi pasif olur, açık çağrıları yeniden yönlendirilir."""
     with KILIT:
+        _devir_yetki(devir_id)
         d = con.execute("SELECT kisi_id, cikis_tarihi FROM devir WHERE id=? AND durum='acik'", (devir_id,)).fetchone()
         if not d:
             raise HTTPException(404, __('Açık devir bulunamadı'))
@@ -1235,6 +1531,7 @@ def devir_kapat(devir_id: int):
 def devir_ilerlet(devir_id: int):
     """DEMO: devri iki hafta ilerletir."""
     with KILIT:
+        _devir_yetki(devir_id)
         r = devir_surec.ilerlet_demo(con, devir_id)
         return {**r, "devir": devir_surec.durum(con, devir_id)}
 
@@ -1242,6 +1539,7 @@ def devir_ilerlet(devir_id: int):
 @api.get("/api/devir-sureci/{devir_id}/tutanak.md")
 def devir_tutanak(devir_id: int):
     with KILIT:
+        _devir_yetki(devir_id)
         md = devir_surec.tutanak(con, devir_id)
     return PlainTextResponse(md, media_type="text/markdown; charset=utf-8",
                              headers={"Content-Disposition": f'attachment; filename="devir-tutanagi-{devir_id}.md"'})
@@ -1291,6 +1589,8 @@ def egitim_takvimi_csv(butce_saat: int = 60, yontem: str = "optimum", haftalik_s
                   gunluk_oturum=gunluk_oturum, calisma_gunu=calisma_gunu, baslangic=baslangic,
                   hafta_sinir=d.get("hafta_sinir", {}), kisi_yok=d.get("kisi_yok", []))
     t = _plan_ve_takvim(i)["takvim"]
+    with KILIT:
+        t = yetki.lider_suz(con, yetki.kim(), t)   # lider yalnız ekibinin oturumlarını alır
     b = io.StringIO()
     w = csv.writer(b, delimiter=";")
     w.writerow([__('Hafta'), __('Tarih'), __('Gün'), __('Konu'), __('Ne yapılacak'), __('Veren'), __('Alan'), __('Süre (saat)'), __('Oturum'), __('Oturumun gündemi')])
@@ -1304,6 +1604,7 @@ def egitim_takvimi_csv(butce_saat: int = 60, yontem: str = "optimum", haftalik_s
 
 
 @api.get("/api/tek-kisiye-kalanlar")
+@lidere_suz
 def tek_kisi(gun_sayisi: int = 7):
     with KILIT:
         return _onbellekli("tek_kisi", lambda g: risk.tek_kisiye_kalanlar(con, g), gun_sayisi)
@@ -1339,6 +1640,7 @@ def dokum_analiz(i: DokumIstek):
 # ------------------------------------------------------------------ Değişimler
 
 @api.get("/api/degisim")
+@lidere_suz
 def degisim_ozet():
     with KILIT:
         return dict(gecisler=degisim.gecisler(con), yeni_personel=degisim.yeni_personel(con),
@@ -1379,6 +1681,7 @@ def personel_simule():
 @api.get("/api/personel/{kisi_id}/alisma")
 def personel_alisma(kisi_id: int):
     with KILIT:
+        _kisi_yetki(kisi_id)
         return degisim.ise_alisma(con, kisi_id)
 
 

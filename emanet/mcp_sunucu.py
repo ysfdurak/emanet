@@ -19,7 +19,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from . import degisim, egitim, ogrenme, otomasyon, risk, takip, takvim, usta
 from .db import baglan
 from . import devir as devir_surec
-from . import cagri_formu, olcum, yonlendirme
+from . import cagri_formu, olcum, yetki, yonlendirme
 
 sunucu = MCPServer(
     name="Emanet",
@@ -95,16 +95,55 @@ def arac(f):
     isaret = ToolAnnotations(title=baslik, read_only_hint=salt_okuma, destructive_hint=False,
                              idempotent_hint=salt_okuma, open_world_hint=False)
 
+    import inspect
+    from mcp.server.mcpserver import Context
+
     @functools.wraps(f)
-    def sarmal(*a, **k):
+    def sarmal(*a, ctx: Context | None = None, **k):
+        # Yetki (18 Aralık 2026): anahtar bir kullanıcıya bağlıysa araç o kişinin rolüyle çalışır.
+        # Başlık yoksa (yerel stdio, herkese açık demo) ya da "*" ise (eski biçim anahtar) kısıt yoktur.
+        ad = (_basliklar(ctx) or {}).get(yetki.MCP_BASLIK, "")
+        k_ = None
+        if ad and ad != "*":
+            with KILIT:
+                k_ = yetki.mcp_kullanicisi(baglanti(), ad)
+            if not k_:
+                raise ToolError(__('Bu MCP anahtarının kullanıcısı yok ya da hesabı kapalı.'))
+            if k_["rol"] not in yetki.ARAC_ROLLERI.get(f.__name__, {yetki.Y}):
+                raise ToolError(__('Bu araç senin rolüne açık değil.'))
+        jeton = yetki.ayarla(k_)
         try:
-            return f(*a, **k)
-        except ValueError as e:
+            sonuc = f(*a, **k)
+            if k_ and k_["rol"] == yetki.L:
+                with KILIT:
+                    sonuc = yetki.lider_suz(baglanti(), k_, sonuc)
+            return sonuc
+        except (ValueError, PermissionError) as e:
             raise ToolError(str(e)) from e
+        finally:
+            yetki.geri_al(jeton)
+    imza = inspect.signature(f)
+    sarmal.__signature__ = imza.replace(parameters=[*imza.parameters.values(), inspect.Parameter(
+        "ctx", inspect.Parameter.KEYWORD_ONLY, default=None, annotation=Context | None)])
+    sarmal.__annotations__ = {**f.__annotations__, "ctx": Context | None}
+    del sarmal.__wrapped__   # şema imzadan (ctx dahil) okunsun
     sunucu.tool(title=baslik, annotations=isaret)(sarmal)
     if salt_okuma:
         acik_sunucu.tool(title=baslik, annotations=isaret)(sarmal)
     return sarmal
+
+
+def _basliklar(ctx) -> dict | None:
+    try:
+        return {a.lower(): v for a, v in (ctx.headers or {}).items()} if ctx is not None else None
+    except (ValueError, AttributeError):
+        return None
+
+
+def _cagri_yetki(con, cagri_id: int, islem: str | None = None) -> None:
+    k = yetki.kim()
+    if k:
+        yetki.cagri_denetle(con, k, cagri_id, islem)
 
 
 def baglanti():
@@ -120,8 +159,16 @@ def baglanti_ayarla(con) -> None:
     _con = con
 
 
-def _kisi_bul(con, kisi: str) -> int:
-    """Kişiyi numarası veya adının bir parçasıyla bulur."""
+def _kisi_bul(con, kisi: str, denetle: bool = True) -> int:
+    """Kişiyi numarası veya adının bir parçasıyla bulur; kullanıcının o kişiyi görme yetkisi yoksa hata verir."""
+    i = _kisi_ara(con, kisi)
+    k = yetki.kim()
+    if denetle and k:
+        yetki.kisi_denetle(con, k, i)
+    return i
+
+
+def _kisi_ara(con, kisi: str) -> int:
     if str(kisi).isdigit():
         return int(kisi)
     satirlar = con.execute("SELECT id, ad FROM kisi WHERE aktif=1").fetchall()
@@ -133,7 +180,7 @@ def _kisi_bul(con, kisi: str) -> int:
 
 
 def _sade_cagri(c: dict) -> dict:
-    d = {k: c.get(k) for k in ("id", "metin", "kategori", "birim", "aciliyet", "durum", "atanan",
+    d = {k: c.get(k) for k in ("id", "metin", "acan_kisi", "kategori", "birim", "aciliyet", "durum", "atanan",
                                "cozen", "acilis", "kapanis", "sure_dk", "guven", "yer", "cihaz", "lokasyon", "alan")}
     d["asama"] = usta.ASAMA_AD.get(c.get("asama"), c.get("asama"))
     return d
@@ -204,8 +251,14 @@ def cagri_ac(metin: str, acan_birim: str = "Depolama", aciliyet: int = 2, vardiy
         elif cihaz:
             lok = (cagri_formu.cihaz_kaydi(con, cihaz) or {}).get("lokasyon_id")
         alan = cagri_formu.alan_bul(k["kod"], cevap, kurallar=yonlendirme.belirti_kurallari(con))["alan"]   # belirtiye göre ekip
+        kim = yetki.kim()
+        if kim and kim["rol"] == yetki.T:   # çağrı açan başkası adına açamaz
+            acan_birim, acan_kisi = kim.get("acan_birim") or acan_birim, kim["ad"]
         c = usta.cagri_ac(con, metin, acan_birim, aciliyet, kid, vardiya=vardiya, acan_kisi=acan_kisi, yer=yer,
                           ek_bilgi=ek, cihaz=cihaz, lokasyon_id=lok, alan=alan)
+        if kim:
+            con.execute("UPDATE cagri SET acan_kullanici_id=? WHERE id=?", (kim["id"], c["id"]))
+            con.commit()
         sorulmayan = [dict(kod=s["kod"], soru=s["soru"], secenekler=s.get("secenekler"), zorunlu=bool(s.get("zorunlu")))
                       for s in cagri_formu.sorular(k["kod"]) if s["kod"] not in cevap]
     o = c.get("otomasyon")
@@ -231,9 +284,11 @@ def cagrilari_listele(durum: str = "acik", birim: str | None = None, kisi: str |
         if birim:
             r = con.execute("SELECT id FROM birim WHERE lower(ad) LIKE ?", (f"%{birim.lower()}%",)).fetchone()
             birim_id = r["id"] if r else -1
-        kisi_id = _kisi_bul(con, kisi) if kisi else None
+        kisi_id = _kisi_bul(con, kisi, denetle=False) if kisi else None
+        k = yetki.kim()
         return [_sade_cagri(c) for c in usta.cagrilari_listele(
-            con, durum if durum in ("acik", "kapali") or durum in usta.ASAMA_AD else None, birim_id, kisi_id, limit=limit)]
+            con, durum if durum in ("acik", "kapali") or durum in usta.ASAMA_AD else None, birim_id, kisi_id, limit=limit,
+            yetki_kosulu=yetki.cagri_kosulu(k) if k else None)]
 
 
 @arac
@@ -268,6 +323,7 @@ def cagri_aktar(cagri_id: int, neden: str, alan: str | None = None, konu: str | 
     ya da "bilmiyorum" BT müdürüne gider (top oynatma kuralı)."""
     with KILIT:
         con = baglanti()
+        _cagri_yetki(con, cagri_id, "islem")
         kid = _konu_bul(con, konu) if konu else None
         c = yonlendirme.aktar(con, cagri_id, neden, None if alan == "bilmiyorum" else alan, kid, aciklama)
     return dict(_sade_cagri(c), gecmis=[o["aciklama"] for o in c["olaylar"] if o["tur"] in ("aktarildi", "sistem")])
@@ -280,6 +336,7 @@ def cagri_islem(cagri_id: int, islem: str, soru: str | None = None) -> dict:
     açan biliniyorsa durum "Çözüldü, onay bekleniyor" olur, onaylayınca Kapalı, 3 gün cevap yoksa kendiliğinden kapanır."""
     with KILIT:
         con = baglanti()
+        _cagri_yetki(con, cagri_id, "islem")
         if islem == "isleme_al":
             c = usta.isleme_al(con, cagri_id)
         elif islem == "soru":
@@ -294,6 +351,7 @@ def cagriyi_kapat(cagri_id: int, cozum_notu: str, karta_donustur: bool = False, 
     """Açık bir Usta çağrısını kapatır. cozum_notu: nasıl çözüldü, her adım ayrı satırda. Not, modelin
     "nasıl çözüldü" hafızasına girer. karta_donustur=True ise konunun yazılı çözüm kartı da olur."""
     with KILIT:
+        _cagri_yetki(baglanti(), cagri_id, "islem")
         c = usta.cagri_kapat(baglanti(), cagri_id, cozum_notu=cozum_notu, karta_donustur=karta_donustur, kok_neden=kok_neden)
     return dict(cagri=_sade_cagri(c), kart_id=c["kart_id"])
 
@@ -325,6 +383,8 @@ def mesaja_cevap_ver(mesaj_id: int, cevap: str) -> dict:
     """Bekleyen bir Teams mesajına (talep edenin ya da yöneticinin yerine) cevap verir; otomasyon kaldığı
     yerden devam eder. cevap seçeneklerden biri olmalı (serbest metin kabul eden sorularda en az 3 harf)."""
     with KILIT:
+        if yetki.kim():
+            yetki.mesaj_denetle(baglanti(), yetki.kim(), mesaj_id)
         r = otomasyon.cevapla(baglanti(), mesaj_id, cevap)
     return dict(durum=r.get("durum"), son_adimlar=[g["metin"] for g in r.get("gunluk", [])[-4:]])
 
@@ -395,7 +455,7 @@ def risk_haritasi(sadece: str = "hepsi", birim: str | None = None) -> dict:
     if sadece in ("kirmizi", "sari", "seyrek"):
         h = [r for r in h if r["seviye"] == sadece]
     return dict(ozet=tum_ozet, veri=veri, konular=[dict(
-        kategori_id=r["kategori_id"], ad=r["ad"], birim=r["birim"], kaynak=r["kaynak"], puan=r["puan"], seviye=r["seviye"],
+        kategori_id=r["kategori_id"], ad=r["ad"], birim=r["birim"], birim_id=r["birim_id"], kaynak=r["kaynak"], puan=r["puan"], seviye=r["seviye"],
         nedenler=r["nedenler"], azaltanlar=r["azaltanlar"], en_cok_cozen=r["en_cok_cozen"], yetkinler=r["yetkinler"],
         kagit_uzerinde_yetkin=r["beyan_sayisi"], gercekte_yetkin=r["gercek_sayisi"],
         yeni_konu=r["yeni_konu"], puan_gecici=r["gecici"]) for r in h])

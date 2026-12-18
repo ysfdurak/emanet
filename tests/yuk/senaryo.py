@@ -18,8 +18,15 @@ METINLER = [
 ]
 
 
+# Senaryo rolü → uygulama rolü (yetki, 18 Aralık 2026): çağrı açan yalnız kendi çağrılarını, çözen ekibinin kuyruğunu görür.
+UYGULAMA_ROLU = {"acan": "talep", "cozen": "uzman", "yonetici": "yonetici"}
+
+
 def basla(sayfa, adres, rol):
     sayfa.goto(adres)
+    sayfa.wait_for_selector("[data-rol], #nav button[data-alan]")
+    if sayfa.query_selector("[data-rol]"):
+        sayfa.click(f"[data-rol={UYGULAMA_ROLU[rol]}]")
     sayfa.wait_for_selector("#nav button[data-alan]")
 
 
@@ -88,12 +95,13 @@ def egitim(sayfa):
     menu(sayfa, "egitim")
 
 
+# Çağrı açan "Bugün"ü değil kendi çağrılarını izler; çözen ölçüleri değil kuyruğu (yetki, 18 Aralık 2026).
 # Sahadaki oran (Aralık 2026, alan uzmanı gözüyle): depo çalışanı vardiyada bir-iki çağrı açar, arada açtığının durumuna
 # bakar; eski senaryoda her 3-12 sn'de bir çağrı açılıyordu (1000 kişide dakikada binlerce çağrı, gerçek bir depoda
 # günde birkaç yüz). Çözen masadadır, sık bakar; yönetici günde birkaç kez.
 ADIMLAR = {
-    "acan": [("cagri_ac", cagri_ac), ("bugun", bugun), ("bugun", bugun), ("bugun", bugun)],
-    "cozen": [("kuyruk", kuyruk), ("cozum_notlari", cozum_notlari), ("olculer", olculer)],
+    "acan": [("cagri_ac", cagri_ac), ("kuyruk", kuyruk), ("kuyruk", kuyruk), ("kuyruk", kuyruk)],
+    "cozen": [("kuyruk", kuyruk), ("cozum_notlari", cozum_notlari), ("kuyruk", kuyruk)],
     "yonetici": [("risk", risk), ("biri_yoksa", biri_yoksa), ("egitim", egitim), ("bugun", bugun)],
 }
 

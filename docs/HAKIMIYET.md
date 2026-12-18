@@ -463,6 +463,65 @@ Sorular:
 15b. İki ziyaretçi neden birbirinin çağrısını görmez, ama ikisi de aynı modeli kullanabilir?
 15c. Kullanıcı yanıt gelmeden başka ekrana geçerse eski yanıt neden yeni ekranı ezmez?
 
+## 7b. Kim neyi görür, ne yapar (yetki.py, 18 Aralık 2026)
+
+**Sorun:** İlk sürümde giriş yoktu. Çağrı açan kişi kendini değil bölümünü seçiyordu; menüden bütün kuyruğu, risk
+haritasını ve kişi bazlı ölçüleri açabiliyordu. Demoda zararsızdı; şirkette herkes herkesin çağrısını ve "işi tek
+kişiye bağlı" etiketini görürdü. Bunu teknik test değil, ürün sahibinin saha sorusu buldu: "Çağrı açan çalışan bütün
+listeyi değil, yalnız kendi çağrılarını görmeli."
+
+**Karar (ürün sahibi):** BT dışındaki herkes, bölüm şefi dahil, yalnız kendi çağrısını görür. Destek uzmanı ekibinin
+kuyruğunu görür ama yalnız kendine atananda işlem yapar (yoksa boşta duran çağrıyı kimse üstlenemezdi). Kişiyi
+değerlendiren ekranlar (risk, ölçüler) ekip liderine (kendi ekibi) ve yöneticiye açıktır.
+
+**Nasıl çalışır:**
+
+```
+istek → api.py dış kat (_app)
+        ├─ oturum çerezi (emanet_o) → yetki.jeton_coz: imza (HMAC-SHA256), süre, oturum_surumu
+        ├─ yok → 401 · rol bu uca açık değil → 403   (yetki.KURALLAR: yöntem + yol deseni + roller)
+        └─ uç fonksiyonu → satır denetimi
+              GET /api/cagri          → cagri_kosulu: SQL'e eklenir (LIMIT'ten önce)
+              GET /api/cagri/{id}     → cagri_denetle: kendi mi / ekibinde mi
+              POST /api/cagri/{id}/…  → cagri_denetle(islem): uzman yalnız kendine atanan
+              risk, ölçüler, devir    → lidere_suz: birim_id / kisi_id taşıyan satırlar ekibe süzülür
+```
+
+| Karar | Neden | Seçilmeyen yol |
+|---|---|---|
+| Kural sunucuda, menü yalnız kolaylık | Menüden gizlenen ekran adresle (`#risk`) ya da istekle yine açılırdı | Yalnız arayüzde gizlemek |
+| Listede olmayan uç yalnız yöneticiye | Yeni uç kuralı yazılmadan eklenirse herkese değil, en dar role açılır (varsayılan ret) | Varsayılan izin |
+| Liste süzgeci SQL'de | Sonradan süzülse 50 satırlık sınır başkalarının çağrılarıyla dolar, kendi çağrısı görünmezdi | Python'da süzmek |
+| Çağrı açanın adı hesaptan | Formdaki "açan" kutusu başkası adına çağrı açtırırdı (sahada olamaz) | Kutudaki değeri kaydetmek |
+| `oturum_surumu` | Şifre değişince ya da hesap kapatılınca eski çerezler hemen düşer | Yalnız süre dolunca düşmek |
+| Kullanıcı tablosu sıfırlamada silinmez | Kurumda döküm yeniden içe aktarılınca hesaplar kalmalı | Her içe aktarmada yeniden kurmak |
+
+**Yan kapılar (aynı gün eklendi):** Ekranı kapatmak yetmedi; veri üç yerden daha çıkıyordu.
+
+| Kapı | Sorun | Çözüm |
+|---|---|---|
+| Çağrı açarken önizleme | "Geçmişte nasıl çözüldü" başkalarının çağrı metnini ve çözen kişiyi gönderiyordu | Çağrı açana yalnız adımlar ve onaylı kartlar gider |
+| Eğitim takvimi CSV | Lider bütün ekiplerin oturumlarını indiriyordu | Dosya da `lider_suz`'dan geçer (öğreten/öğrenen ekibinde mi) |
+| MCP (Claude) | Anahtarlı bağlantı tam yetkiliydi | Anahtar kullanıcıya bağlanır (`ad:anahtar`); dış kat kullanıcı adını `x-emanet-kim` başlığına yazar (istemcinin gönderdiği silinir), araç sarmalayıcısı rolü ve satırları aynı kurallarla denetler |
+
+**Depo ve hesabın ömrü:** Uzman ve lidere depo (`lokasyon_id`) verilirse yalnız o deponun çağrı ve kişilerini görür;
+deposu belirtilmemiş çağrı herkese görünür (tek depolu kurulum). Herkes açtığı çağrıyı rolü değişse de görür.
+`degisim.kisi_ayrildi` kişiye bağlı hesabı kapatır; `oturum_surumu` arttığı için çerez hemen geçersizleşir.
+Son yönetici kapatılamaz; şifre unutulursa sunucuda `python -m emanet.yetki sifre admin`.
+
+**Yetki geçmişi:** `yetki_kaydi` tablosu kim kime hangi rolü verdi, hangi hesabı kapattı, kimin şifresi değişti, kim
+işten ayrıldı diye kapandı sorularını cevaplar. Yalnız eklenir (düzenleme ve silme ucu yok), sıfırlamada silinmez,
+şifrenin kendisi yazılmaz. Kullanıcılar ekranının altında görünür; uç `GET /api/kullanicilar/gecmis` yalnız yöneticiye.
+
+**Kendine sor:** MCP'de kimliği neden istemcinin gönderdiği bir başlıktan değil, anahtardan çıkarıyoruz? (İpucu:
+başlığı herkes yazabilir; anahtarı yalnız sahibi bilir.)
+
+**Bilinen sınır:** Lider süzgeci satırları süzer, şirket geneli toplamlar (ör. "toplam çağrı") yerinde kalır.
+Herkese açık salt okunur MCP bağlantısı yalnız sentetik demo verisini görür; anahtarlı MCP tam yetkilidir.
+
+**Kendine sor:** Çağrı açan, kendi çağrısının ayrıntısında yönlendirme gerekçesini ve "en benzer çağrılar"ı neden
+görmüyor? (İpucu: benzer çağrılar başkalarının yazdığı metinlerdir.)
+
 ## 8. MCP (mcp_sunucu.py)
 
 MCP, Claude gibi bir yapay zekânın bir programın fonksiyonlarını araç olarak çağırmasını sağlayan
