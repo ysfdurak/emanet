@@ -196,3 +196,51 @@ def test_api_hatasini_yutan_catch_eskidi_yi_geri_firlatir():
         if "Eskidi" not in govde and "return" not in govde:
             sorunlu.append(kaynak.count("\n", 0, m.start()) + 1)
     assert not sorunlu, f"Eskidi'yi yutan catch (satır): {sorunlu}"
+
+
+def _rolle_gir(s, rol):
+    s.evaluate("async rol => (await fetch('/api/oturum', {method: 'POST', headers: {'Content-Type': 'application/json'},"
+               " body: JSON.stringify({islem: 'demo', rol})})).status", rol)
+    s.reload()
+    s.wait_for_selector("#nav button[data-alan]")
+
+
+def test_cagri_acan_konuyu_kendi_secince_hata_yok(sayfa):
+    """Ön test (18 Aralık 2026): çağrı açana giden önizlemede kişi sıralaması ve çözen adları yok (iç bilgi); atama ve
+    "geçmişte nasıl çözüldü" kartı bu alanları okuyup "Cannot read properties of undefined (reading 'map')" veriyordu.
+    Kime gideceği ve çözüm adımları boş kalıyordu."""
+    _rolle_gir(sayfa, "talep")
+    sayfa.goto(sayfa.url.split("#")[0] + "#cagri")
+    sayfa.wait_for_selector("#metin")
+    sayfa.fill("#metin", "bir sorun var bakar mısınız")
+    sayfa.wait_for_selector("#oneri [data-kat]", timeout=15000)
+    sayfa.click("#oneri [data-kat]")
+    sayfa.wait_for_function("() => document.querySelector('#atama') && document.querySelector('#atama').innerText.trim()")
+    sayfa.wait_for_timeout(800)
+    assert sayfa.hatalar == []
+    assert "sıralaması" not in sayfa.inner_text("#atama"), "çağrı açana modelin kişi sıralaması gösterilmez"
+
+
+def test_lider_izin_ekraninda_yalniz_kendi_ekibi(sayfa):
+    """Ön test (18 Aralık 2026): İzin ekranı bütün çalışanları listeliyor, varsayılan kişi başka ekipten geliyordu:
+    açılır açılmaz 403 ve yakalanmamış hata."""
+    _rolle_gir(sayfa, "lider")
+    sayfa.goto(sayfa.url.split("#")[0] + "#izin")
+    sayfa.wait_for_selector("#ik")
+    sayfa.wait_for_timeout(1500)
+    assert sayfa.hatalar == []
+    gruplar = sayfa.eval_on_selector_all("#ik optgroup", "g => g.map(x => x.label)")
+    assert gruplar == ["BT Destek"], gruplar
+
+
+def test_bosluksuz_uzun_cagri_metni_ekrani_tasirmaz(sayfa):
+    """Hoyrat test (18 Aralık 2026): bir kişinin yazdığı 590 harflik tek sözcük, herkesin kuyruğunu ve çağrı ekranını
+    390 px telefonda 5900 px genişletiyordu (aynı hata Kalkan'da: hata defteri "Bir kişinin uzun yazısı")."""
+    cid = sayfa.evaluate("async () => (await (await fetch('/api/cagri', {method: 'POST', headers: {'Content-Type': "
+                         "'application/json'}, body: JSON.stringify({metin: 'B'.repeat(590), aciliyet: 3, kategori_id: 1})})).json()).id")
+    for yol in ("#kuyruk", f"#detay/{cid}"):
+        sayfa.goto(sayfa.url.split("#")[0] + yol)
+        sayfa.wait_for_function("() => document.body.innerText.includes('BBBBBBBBBB')", timeout=15000)
+        genislik = sayfa.evaluate("() => document.documentElement.scrollWidth")
+        assert genislik <= 392, (yol, genislik)
+    assert sayfa.hatalar == []

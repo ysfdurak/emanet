@@ -132,7 +132,7 @@ def izin_kaydet(con: sqlite3.Connection, kisi_id: int, baslangic, bitis, tur: st
         raise ValueError(__('Bitiş, başlangıçtan önce olamaz'))
     if (bit - bas).days > 60:   # kontrol() ile aynı sınır: denetlenemeyen izin sessizce kaydedilmez
         raise ValueError(__('60 günden uzun yokluk için “Ayrılık ya da uzun süre yok” bölümünü kullanın'))
-    if not con.execute("SELECT 1 FROM kisi WHERE id=?", (kisi_id,)).fetchone():
+    if not con.execute("SELECT 1 FROM kisi WHERE id=? AND aktif=1", (kisi_id,)).fetchone():   # ayrılana izin yazılmaz
         raise ValueError(__('Kişi bulunamadı'))
     if con.execute("SELECT 1 FROM musaitlik WHERE kisi_id=? AND baslangic<=? AND bitis>=?",
                    (kisi_id, bas.isoformat(), bit.isoformat())).fetchone():
@@ -437,9 +437,13 @@ def sayi_tr(x: float) -> str:
     return f"{x:g}".replace(".", ",")
 
 
-def dikkat(con: sqlite3.Connection, simdi: datetime | None = None) -> list[dict]:
+def dikkat(con: sqlite3.Connection, simdi: datetime | None = None, ekip: int | None = None,
+           kisiler: set[int] | None = None) -> list[dict]:
     """Yöneticinin bugün bakması gerekenler, önem sırasıyla. Her madde: seviye (kirmizi|sari|mavi),
-    metin, gidilecek sayfa ve sayfaya verilecek değer."""
+    metin, gidilecek sayfa ve sayfaya verilecek değer.
+    ekip/kisiler verilirse (ekip lideri) konu ve kişi maddeleri yalnız o ekibinkilerdir (18 Aralık kuralı)."""
+    ekipte = lambda birim_id: ekip is None or birim_id == ekip
+    kisisi = lambda kisi_id: kisiler is None or kisi_id in kisiler
     from . import degisim
     simdi = simdi or datetime.now()
     liste = []
@@ -456,13 +460,16 @@ def dikkat(con: sqlite3.Connection, simdi: datetime | None = None) -> list[dict]
             liste.append(dict(seviye="sari", metin=__('Otomasyonun sahibi yok: {0}. Bozulursa düzeltecek kişi belli değil.', [r['ad']]),
                               sayfa="otomasyon"))
     for g in degisim.gecisler(con, simdi):
+        if not ekipte(g["birim_id"]):
+            continue
         if g["yeni_konu"] and g["yeni_konu"]["erken_uyari"]:
             en = g["yeni_konu"]["en_cok"]
             liste.append(dict(seviye="kirmizi", metin=__('Yeni sistemde bilgi tek kişide toplanıyor: {0}, çağrıların {1} {2} çözüyor.', [g['yeni_ad'], yuzde(en['pay'], 'ini'), en['ad']]), sayfa="degisim"))
         elif g["gun"] < 0:
             liste.append(dict(seviye="mavi", metin=__('{0} gün sonra sistem geçişi: {1}. Geçiş adaylarını hazırlayın.', [-g['gun'], g['yeni_ad']]),
                               sayfa="degisim"))
-    harita = risk.risk_haritasi(con, simdi)
+    harita = [r for r in risk.risk_haritasi(con, simdi) if ekipte(r["birim_id"])]
+    ekip_konulari = {r["kategori_id"] for r in harita}
     # Eğitim süreleri kullanıcıdan gelir; riskli bir konunun süresi girilmediyse plan tahminle hesaplar
     onaysiz = {r["id"] for r in con.execute("SELECT id FROM kategori WHERE sure_onay=0 AND emeklilik IS NULL")}
     riskli_suresiz = [r["ad"] for r in harita if r["seviye"] in ("kirmizi", "sari") and r["kategori_id"] in onaysiz]
@@ -499,8 +506,9 @@ def dikkat(con: sqlite3.Connection, simdi: datetime | None = None) -> list[dict]
     if vb:
         liste.append(dict(seviye="sari", metin=__('Son 30 günde {0} çağrıları toplam {1} saat bilen birinin vardiyasını bekledi (çağrı başına {2} saat). Başka vardiyada bu işi bilen yetiştirin.', [vb['ad'], sayi_tr(vb['bekleme_saat']), sayi_tr(round(vb['bekleme_cagri_basi_dk'] / 60, 1))]), sayfa="plan"))
     tk = risk.tek_kisiye_kalanlar(con, 7, simdi)
-    yedeksiz = [k for k in tk["konular"] if k["durum"] == "yedeksiz"]
-    tek = [k for k in tk["konular"] if k["durum"] == "tek kişi" and k["kritiklik"] == 3]
+    tkk = [k for k in tk["konular"] if ekip is None or k["kategori_id"] in ekip_konulari]
+    yedeksiz = [k for k in tkk if k["durum"] == "yedeksiz"]
+    tek = [k for k in tkk if k["durum"] == "tek kişi" and k["kritiklik"] == 3]
     if yedeksiz:
         liste.append(dict(seviye="kirmizi", metin=__('Önümüzdeki 7 günde izinler yüzünden yedeksiz: {0}{1}', [", ".join(k["ad"] for k in yedeksiz[:3]), ("…" if len(yedeksiz) > 3 else "")]), sayfa="izin"))
     if tek:
@@ -517,11 +525,15 @@ def dikkat(con: sqlite3.Connection, simdi: datetime | None = None) -> list[dict]
     if tutmayan and yas >= 14:
         liste.append(dict(seviye="sari", metin=__('Eğitim planında {0} adım ilerlemiyor.', [len(tutmayan)]), sayfa="plan"))
     for p in degisim.yeni_personel(con, simdi):
+        if not kisisi(p["kisi"]["id"]):
+            continue
         if p["kisi"]["gun"] is not None and p["kisi"]["gun"] >= 30 and p["toplam_cozum"] == 0:
             liste.append(dict(seviye="sari", metin=__('{0} {1} gündür ekipte ama hiç çağrı çözmedi.', [p['kisi']['ad'], p['kisi']['gun']]),
                               sayfa="degisim"))
     from . import devir
     for dv in devir.acik_devirler(con):
+        if not kisisi(dv["kisi_id"]):
+            continue
         d = devir.durum(con, dv["id"], simdi)
         acik_konu = d["ozet"]["konu"] - d["ozet"]["tamam"]
         if any(u["seviye"] == "kirmizi" for u in d["uyarilar"]):

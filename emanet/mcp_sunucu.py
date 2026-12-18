@@ -262,6 +262,9 @@ def cagri_ac(metin: str, acan_birim: str = "Depolama", aciliyet: int = 2, vardiy
         sorulmayan = [dict(kod=s["kod"], soru=s["soru"], secenekler=s.get("secenekler"), zorunlu=bool(s.get("zorunlu")))
                       for s in cagri_formu.sorular(k["kod"]) if s["kod"] not in cevap]
     o = c.get("otomasyon")
+    if kim and kim["rol"] == yetki.T:   # web'deki gibi: çözen kişiler ve modelin kişi sıralaması destek ekibinin iç bilgisi
+        c["atama"] = dict(c["atama"], siralama=[])
+        c["yol"] = dict(c["yol"], yollar=[dict(g, kisiler=[]) for g in c["yol"]["yollar"]])
     return dict(otomasyon=(dict(recete=o["recete"], durum=o["durum"], son_adim=o["gunluk"][-1]["metin"],
                                 bekleyen_mesajlar=[dict(id=m["id"], kime=m["kime"], metin=m["metin"], secenekler=m["secenekler"])
                                                    for m in o["mesajlar"] if m["cevap"] is None and m["tur"] in ("soru", "onay")])
@@ -369,13 +372,14 @@ def otomasyon_durumu() -> dict:
     """Otomasyonun özeti, cevap bekleyen Teams mesajları (soru, onay, kapanış teyidi) ve son çalışmalar."""
     with KILIT:
         con = baglanti()
+        suz = lambda satirlar: yetki.otomasyona_suz(con, yetki.kim(), satirlar)   # lider: yalnız ekibinin çağrıları
         return dict(ozet=otomasyon.ozet(con),
                     bekleyen_mesajlar=[dict(id=m["id"], kime=m["kime"], rol=m["rol"], tur=m["tur"], metin=m["metin"],
-                                            secenekler=m["secenekler"], serbest_metin=bool(m["serbest"]))
-                                       for m in otomasyon.mesajlar(con, bekleyen=True, limit=20)],
+                                            secenekler=m["secenekler"], serbest_metin=bool(m["serbest"]), cagri_id=m["cagri_id"])
+                                       for m in suz(otomasyon.mesajlar(con, bekleyen=True, limit=20))],
                     son_calismalar=[dict(id=o["id"], recete=o["recete"], kisi=o["kisi"], durum=o["durum"],
                                          cagri_id=o["cagri_id"], son=o["gunluk"][-1]["metin"] if o["gunluk"] else None)
-                                    for o in otomasyon.son_calismalar(con, 10)])
+                                    for o in suz(otomasyon.son_calismalar(con, 10))])
 
 
 @arac
