@@ -33,6 +33,18 @@ CREATE TABLE IF NOT EXISTS kullanici (
     lokasyon_id    INTEGER          -- depo ayrımı: verilirse uzman ve lider yalnız o depoyu görür
 );
 
+-- Yetki değişikliklerinin kaydı: kim kime hangi rolü verdi, hangi hesabı kapattı, şifreyi kim değiştirdi.
+-- Silinmez, düzenlenmez (TABLOLAR'da yok). Şifrenin kendisi yazılmaz, yalnız "değişti" bilgisi.
+CREATE TABLE IF NOT EXISTS yetki_kaydi (
+    id            INTEGER PRIMARY KEY,
+    zaman         TEXT NOT NULL,
+    yapan         TEXT NOT NULL,      -- kullanıcı adı ya da "sistem" (ayrılış, ilk kurulum, sunucu komutu)
+    hedef         TEXT NOT NULL,      -- değişen hesabın kullanıcı adı
+    islem         TEXT NOT NULL,      -- eklendi | degisti | kapatildi | acildi | sifre | ayrildi | ilk_yonetici | kurtarma
+    ayrinti       TEXT NOT NULL DEFAULT ''   -- "rol: uzman → lider; depo: - → Gebze" gibi düz metin
+);
+CREATE INDEX IF NOT EXISTS ix_yetki_kaydi_zaman ON yetki_kaydi(zaman);
+
 CREATE TABLE IF NOT EXISTS meta (
     anahtar TEXT PRIMARY KEY,
     deger   TEXT NOT NULL

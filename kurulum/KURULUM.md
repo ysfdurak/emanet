@@ -60,6 +60,7 @@ Kişiyi değerlendiren ekranlar (risk haritası, kişi bazlı ölçüler) yalnı
 - **Birden çok depo:** Daha fazla → Kullanıcılar'da uzman ve lidere depo seçilirse yalnız o deponun çağrılarını ve kişilerini görür. Seçilmezse bütün depoları görür.
 - **İşten ayrılan:** Biri ayrıldı diye kaydedilince ona bağlı hesap kapanır ve açık oturumu düşer. Açtığı çağrılar ve kayıtları kalır.
 - **Son yönetici** kapatılamaz ve rolü değiştirilemez.
+- **Yetki geçmişi:** Kullanıcılar ekranının altında kim kime hangi rolü verdi, hangi hesabı kapattı listelenir. Kayıt silinmez, şifre yazılmaz.
 - **Yönetici şifresini unutursa:** `docker compose exec emanet python -m emanet.yetki sifre admin` (sunucuda; yeni şifreyi iki kez sorar, hesabı da açar).
 - **Claude bağlantısı (MCP) açılacaksa** her anahtarı bir kullanıcıya bağlayın: `EMANET_MCP_ANAHTARLARI=ayse.bt:ANAHTAR`. Claude o kişinin rolüyle çalışır. Ters vekilde ek bir parola zorunlu değildir; kurum isterse yine konabilir (4. bölüm).
 

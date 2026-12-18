@@ -1448,8 +1448,10 @@ CIZ.ilerleme = async () => {
   $("#ana").innerHTML = '<h2>' + __('Eğitimim') + '</h2><p class="alt">' + __('Hangi konularda yetkin sayıldığın ve yetkinliğe ne kaldığı. Bu ilerleme kapattığın çağrılardan kendiliğinden ölçülür.') + '</p>' + alismaKart(a);
 };
 
+const YETKI_ISLEM = {eklendi: __('eklendi'), degisti: __('değişti'), kapatildi: __('kapatıldı'), acildi: __('açıldı'), sifre: __('şifre'),
+  ayrildi: __('işten ayrıldı'), ilk_yonetici: __('ilk yönetici'), kurtarma: __('şifre kurtarma')};
 CIZ.kullanicilar = async () => {
-  const L = await api("kullanicilar");
+  const [L, G] = await Promise.all([api("kullanicilar"), api("kullanicilar/gecmis?limit=50")]);
   const birimSec = '<select id="ub"><option value="">-</option>' + T.birimler.map(b => `<option value="${kacHam(b.id)}">${kac(b.ad)}</option>`).join("") + '</select>';
   const kisiSec = '<select id="up"><option value="">-</option>' + T.kisiler.map(p => `<option value="${kacHam(p.id)}">${kac(p.ad)} · ${kac(p.birim)}</option>`).join("") + '</select>';
   const depoSec = '<select id="ul"><option value="">' + __('Bütün depolar') + '</option>' + (T.lokasyonlar || []).map(l => `<option value="${kacHam(l.id)}">${kac(l.ad)}</option>`).join("") + '</select>';
@@ -1466,7 +1468,10 @@ CIZ.kullanicilar = async () => {
     '<div id="u-depo"><label for="ul">' + __('Depo') + '</label>' + depoSec + '</div>' +
     '<div><label for="us">' + __('Şifre (en az 10 karakter; boş bırakılırsa değişmez)') + '</label><input id="us" type="password" autocomplete="new-password" maxlength="200"></div>' +
     '<div><label style="display:flex;gap:.5rem;align-items:center;margin-top:1.6rem"><input type="checkbox" id="uak" checked style="width:auto"> ' + __('Hesap açık') + '</label></div>' +
-    '</div><p><button class="dugme" id="ukaydet">' + __('Kaydet') + '</button></p></div>';
+    '</div><p><button class="dugme" id="ukaydet">' + __('Kaydet') + '</button></p></div>' +
+    '<div class="kart"><h3>' + __('Yetki geçmişi') + '</h3><p class="kucuk">' + __('Kim kime hangi rolü verdi, hangi hesabı kapattı. Kayıt silinmez ve düzenlenmez; şifrenin kendisi yazılmaz.') + '</p>' +
+    (G.length ? '<ul class="liste">' + G.map(g => `<li><span class="kucuk" style="min-width:6.5rem">${tarih(g.zaman)}</span><div class="govde"><b translate="no">${kacHam(g.hedef)}</b> · ${kac(YETKI_ISLEM[g.islem] || g.islem)}${g.ayrinti ? ` <span class="kucuk">· <span translate="no">${kac(g.ayrinti)}</span></span>` : ""}<div class="kucuk">${__('Yapan')}: <span translate="no">${kacHam(g.yapan)}</span></div></div></li>`).join("") + '</ul>'
+      : '<p class="kucuk">' + __('Henüz kayıt yok.') + '</p>') + '</div>';
   const alanlar = () => { const r = $("#ur").value; $("#u-acan").hidden = r !== "talep"; $("#u-kisi").hidden = $("#u-birim").hidden = $("#u-depo").hidden = !["uzman", "lider"].includes(r); };
   $("#ur").onchange = alanlar; alanlar();
   $("#ana").onclick = e => {

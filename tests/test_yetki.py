@@ -232,6 +232,15 @@ def test_depo_ayrimi_ve_ayrilan_hesap(gir):
     c.post("/api/kullanicilar", json={"kullanici_adi": "tek.yonetici", "ad": "Tek", "rol": "yonetici", "sifre": "cok-uzun-sifre-3"})
     r = c.post("/api/kullanicilar", json={"kullanici_adi": "tek.yonetici", "ad": "Tek", "rol": "talep", "acan_birim": "Sevkiyat"})
     assert r.status_code == 400 and "Son yönetici" in r.json()["detail"]
+    # Her yetki değişikliği kayda geçer: kim, kime, ne; şifrenin kendisi yazılmaz
+    g = c.get("/api/kullanicilar/gecmis").json()
+    islem = {(x["hedef"], x["islem"]) for x in g}
+    assert ("gebze.lider", "eklendi") in islem and ("gebze.lider", "ayrildi") in islem and ("tek.yonetici", "eklendi") in islem
+    ekle = next(x for x in g if x["hedef"] == "gebze.lider" and x["islem"] == "eklendi")
+    assert ekle["yapan"] == "yonetici" and "Ekip lideri" in ekle["ayrinti"] and "cok-uzun" not in str(g)
+    c.post("/api/kullanicilar", json={"kullanici_adi": "tek.yonetici", "ad": "Tek", "rol": "yonetici", "sifre": "yeni-uzun-sifre-4"})
+    assert c.get("/api/kullanicilar/gecmis?limit=1").json()[0]["islem"] == "sifre"
+    assert d.get("/api/kullanicilar/gecmis").status_code in (401, 403)
 
 
 def test_cagri_acan_onizlemede_baskalarinin_cagrisini_almaz(gir):

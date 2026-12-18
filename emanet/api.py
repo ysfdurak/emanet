@@ -760,6 +760,7 @@ def kullanici_kaydet(i: KullaniciIstek):
         if i.lokasyon_id and not con.execute("SELECT 1 FROM lokasyon WHERE id=?", (i.lokasyon_id,)).fetchone():
             raise HTTPException(400, __('Depo bulunamadı'))
         sifre = yetki.sifre_ozeti(i.sifre) if i.sifre else (var["sifre"] if var else None)
+        once = dict(con.execute("SELECT * FROM kullanici WHERE kullanici_adi=?", (i.kullanici_adi,)).fetchone() or {}) or None
         con.execute(
             "INSERT INTO kullanici(kullanici_adi, ad, rol, kisi_id, birim_id, acan_birim, lokasyon_id, sifre, aktif, demo) "
             "VALUES(?,?,?,?,?,?,?,?,?,0) ON CONFLICT(kullanici_adi) DO UPDATE SET ad=excluded.ad, rol=excluded.rol, "
@@ -769,8 +770,28 @@ def kullanici_kaydet(i: KullaniciIstek):
             "OR excluded.aktif != kullanici.aktif OR excluded.rol != kullanici.rol)",
             (i.kullanici_adi, i.ad.strip(), i.rol, i.kisi_id, i.birim_id, i.acan_birim,
              i.lokasyon_id if i.rol in ("uzman", "lider") else None, sifre, int(i.aktif)))
+        sonra = dict(con.execute("SELECT * FROM kullanici WHERE kullanici_adi=?", (i.kullanici_adi,)).fetchone())
+        yapan = (k or {}).get("kullanici_adi") or "sistem"
+        if once is None:
+            yetki.kayit(con, yapan, i.kullanici_adi, "eklendi", yetki.fark(con, None, sonra))
+        else:
+            f_ = yetki.fark(con, once, sonra)
+            if f_:
+                yetki.kayit(con, yapan, i.kullanici_adi, "degisti", f_)
+            if once["aktif"] != sonra["aktif"]:
+                yetki.kayit(con, yapan, i.kullanici_adi, "acildi" if sonra["aktif"] else "kapatildi")
+            if i.sifre:
+                yetki.kayit(con, yapan, i.kullanici_adi, "sifre")   # şifrenin kendisi yazılmaz
         con.commit()
         return kullanicilar()
+
+
+@api.get("/api/kullanicilar/gecmis")
+def yetki_gecmisi(limit: int = Query(100, ge=1, le=1000)):
+    """Yetki değişikliklerinin kaydı (yalnız yönetici; kural yazılmamış uç olduğu için yetki.izinli varsayılanı)."""
+    with KILIT:
+        return [dict(r) for r in con.execute("SELECT zaman, yapan, hedef, islem, ayrinti FROM yetki_kaydi "
+                                             "ORDER BY id DESC LIMIT ?", (limit,))]
 
 
 def _kim() -> dict:

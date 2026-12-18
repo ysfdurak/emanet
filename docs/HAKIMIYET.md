@@ -509,6 +509,10 @@ deposu belirtilmemiş çağrı herkese görünür (tek depolu kurulum). Herkes a
 `degisim.kisi_ayrildi` kişiye bağlı hesabı kapatır; `oturum_surumu` arttığı için çerez hemen geçersizleşir.
 Son yönetici kapatılamaz; şifre unutulursa sunucuda `python -m emanet.yetki sifre admin`.
 
+**Yetki geçmişi:** `yetki_kaydi` tablosu kim kime hangi rolü verdi, hangi hesabı kapattı, kimin şifresi değişti, kim
+işten ayrıldı diye kapandı sorularını cevaplar. Yalnız eklenir (düzenleme ve silme ucu yok), sıfırlamada silinmez,
+şifrenin kendisi yazılmaz. Kullanıcılar ekranının altında görünür; uç `GET /api/kullanicilar/gecmis` yalnız yöneticiye.
+
 **Kendine sor:** MCP'de kimliği neden istemcinin gönderdiği bir başlıktan değil, anahtardan çıkarıyoruz? (İpucu:
 başlığı herkes yazabilir; anahtarı yalnız sahibi bilir.)
 

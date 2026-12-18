@@ -272,6 +272,36 @@ def lidere_suz(con_al):
     return sar
 
 
+def kayit(con: sqlite3.Connection, yapan: str, hedef: str, islem: str, ayrinti: str = "") -> None:
+    """Yetki değişikliğini kayda yazar (yalnız ekler; düzenleme ve silme yok)."""
+    from datetime import datetime
+    con.execute("INSERT INTO yetki_kaydi(zaman, yapan, hedef, islem, ayrinti) VALUES(?,?,?,?,?)",
+                (datetime.now().isoformat(timespec="seconds"), yapan or "sistem", hedef, islem, ayrinti[:500]))
+
+
+ALAN_ADLARI = {"ad": "ad", "rol": "rol", "kisi_id": "kişi", "birim_id": "ekip", "acan_birim": "bölüm", "lokasyon_id": "depo"}
+
+
+def fark(con: sqlite3.Connection, once: dict | None, sonra: dict) -> str:
+    """İki hesap hâli arasındaki farkı insan diliyle yazar (adlar numara yerine)."""
+    def ad(alan, v):
+        if v in (None, ""):
+            return "-"
+        tablo = {"kisi_id": "kisi", "birim_id": "birim", "lokasyon_id": "lokasyon"}.get(alan)
+        if tablo:
+            r = con.execute(f"SELECT ad FROM {tablo} WHERE id=?", (v,)).fetchone()
+            return r[0] if r else str(v)
+        return ROLLER.get(v, str(v)) if alan == "rol" else str(v)
+    parca = []
+    for alan, etiket in ALAN_ADLARI.items():
+        a, b = (once or {}).get(alan), sonra.get(alan)
+        if once is None and b in (None, ""):
+            continue
+        if once is None or a != b:
+            parca.append(f"{etiket}: {ad(alan, a) + ' → ' if once is not None else ''}{ad(alan, b)}")
+    return "; ".join(parca)
+
+
 def son_yonetici_mi(con: sqlite3.Connection, kullanici_adi: str) -> bool:
     """Bu hesap kurumun son açık (demo olmayan) yöneticisi mi? Kapatılırsa kimse kullanıcı yönetemez."""
     r = con.execute("SELECT COUNT(*) FROM kullanici WHERE rol='yonetici' AND aktif=1 AND demo=0 AND kullanici_adi<>?",
@@ -283,6 +313,9 @@ def son_yonetici_mi(con: sqlite3.Connection, kullanici_adi: str) -> bool:
 
 def ayrilan_hesaplari_kapat(con: sqlite3.Connection, kisi_id: int) -> int:
     """Kişi işten ayrılınca ona bağlı hesap kapanır ve açık oturumları düşer. Açtığı çağrılar ve kayıtları kalır."""
+    adlar = [r[0] for r in con.execute("SELECT kullanici_adi FROM kullanici WHERE kisi_id=? AND aktif=1", (kisi_id,))]
+    for a in adlar:
+        kayit(con, "sistem", a, "ayrildi", "kişi işten ayrıldı olarak kaydedildi; hesap kapandı")
     return con.execute("UPDATE kullanici SET aktif=0, oturum_surumu=oturum_surumu+1 WHERE kisi_id=? AND aktif=1",
                        (kisi_id,)).rowcount
 
@@ -347,6 +380,7 @@ def ilk_yonetici(con: sqlite3.Connection) -> str | None:
     con.execute("INSERT INTO kullanici(kullanici_adi, ad, rol, sifre, demo) VALUES('admin','Sistem yöneticisi','yonetici',?,0) "
                 "ON CONFLICT(kullanici_adi) DO UPDATE SET rol='yonetici', aktif=1, sifre=excluded.sifre, demo=0, "
                 "oturum_surumu=oturum_surumu+1", (sifre_ozeti(sifre),))
+    kayit(con, "sistem", "admin", "ilk_yonetici", "EMANET_ILK_SIFRE ile açıldı")
     con.commit()
     return None
 
@@ -366,6 +400,8 @@ def _komut() -> None:
     con = baglan()
     n = con.execute("UPDATE kullanici SET sifre=?, aktif=1, oturum_surumu=oturum_surumu+1 WHERE kullanici_adi=?",
                     (sifre_ozeti(s1), ad)).rowcount
+    if n:
+        kayit(con, "sistem", ad, "kurtarma", "sunucuda şifre kurtarma komutu; hesap açıldı")
     con.commit()
     raise SystemExit(f"{ad}: şifre değişti, hesap açık." if n else f"{ad} adlı kullanıcı yok.")
 
