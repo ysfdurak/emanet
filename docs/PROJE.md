@@ -297,7 +297,7 @@ artırma uyarısı kalktı. Bedeli: devralanın yükü artar (11 → 13 saat); a
 **Devralanın ayrı haftalık sınırı.** Ayrılan ve devralan aynı sınırı paylaşıyordu; oysa devralanın da günlük
 işi var. Artık ikisi ayrı (`devir.devralan_sinir`, varsayılan 4; takvimde `kisi_sinir`). Takvim yetişmiyorsa
 öneri sırası: önce ayrılanın saati, yetmezse devralanınki, o da yetmezse ikisi birden (en fazla 20).
-Ekran süreyi kimin belirlediğini söyler: "Süreyi Emre Çelik belirliyor: 13 saat, haftada 4 saatle en az 4 hafta."
+Ekran süreyi kimin belirlediğini söyler: "Süreyi Emre Tuncer belirliyor: 13 saat, haftada 4 saatle en az 4 hafta."
 
 **Çağrı formu, kullanıcı gözüyle ikinci bakış:** telefonda ikinci aşama 1027. pikselden başlıyordu; sorular
 açıldığında kullanıcı fark etmiyordu. Metin yazılınca örnek cümleler gizleniyor (ikinci aşama ~800 px'e çıktı)
@@ -486,7 +486,7 @@ bakar**a göre ayırmaktı. Yeni yapı:
   konu*. Bilgi eksikse aktarılmaz; açana soru sorulur (Bilgi bekleniyor).
 - **Geri değil ileri:** doğru ekipte vardiyadaki en uygun kişiye gider; gönderen aday olmaz (`yonlendir(haric=)`),
   açana "yanlış seçmişsin" denmez.
-- **Top oynatma kuralı:** ikinci aktarım ya da "Bilmiyorum" → **BT müdürü** (demo: Levent Arıkan; `kisi.koordinator=1`,
+- **Top oynatma kuralı:** ikinci aktarım ya da "Bilmiyorum" → **BT müdürü** (demo: Ayşe Çelik; `kisi.koordinator=1`,
   ona çağrı atanmaz). Müdürün kişi seçmesi son karardır, aktarım sayılmaz. Bugün: "N çağrı kararını bekliyor".
 - **Süre adaleti:** yanlış ekipte geçen süre "yönlendirme kaybı" olarak ayrı gösterilir; çözenin süresi son
   aktarımdan başlar.
@@ -713,7 +713,7 @@ Bulunan ve düzeltilen üç takılma:
    üç satırda tekrar ediyor, her satırda konunun *son* puanı (100 → 22) yazıyordu. Okuyan "bu tek adım
    mı 22'ye indiriyor?" diye kalıyordu. Artık başta düz cümleyle **"Bu plan ne diyor?"** özeti var,
    adımlar **konu konu** toplanıyor (`planKonulari`) ve her adım cümle olarak yazılıyor (`planCumlesi`:
-   "Murat Özkan, eskiden bu işi yapan Emre Çelik kişisinin bilgisini tazeler"). Türkçe ek için ondalık
+   "Murat Özkan, eskiden bu işi yapan Emre Tuncer kişisinin bilgisini tazeler"). Türkçe ek için ondalık
    sayıda virgülden sonraki kısma bakan `sek()` eklendi ("25,2'den").
 6. **Bildirim telefonda gözden kaçtı:** sonuç kutusunda "Hesaplandı: saat" yazıyor ve kutu kısa bir süre
    sarı vurgulanıyor; geri bildirim artık yalnız alttaki bildirime bağlı değil.

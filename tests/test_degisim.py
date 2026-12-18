@@ -43,7 +43,7 @@ def test_turkce_ekler():
 def test_gecis_eski_konuyu_kapatir_yeniyi_acar(con):
     eski = kid(con, "RAPOR")
     acik_once = con.execute("SELECT COUNT(*) FROM cagri WHERE kategori_id=? AND durum='acik'", (eski,)).fetchone()[0]
-    r = degisim.gecis_kaydet(con, "Power BI rapor hatası", BUGUN, eski, [pid(con, "Emre Çelik")])
+    r = degisim.gecis_kaydet(con, "Power BI rapor hatası", BUGUN, eski, [pid(con, "Emre Tuncer")])
     assert konu(con, "Rapor ve küp yenilenmiyor") is None
     yeni = konu(con, "Power BI rapor hatası")
     assert yeni and yeni["yeni_konu"] and yeni["gecici"]
@@ -69,7 +69,7 @@ def test_gecis_simule_erken_uyari_ve_gecis_adaylari(con):
     degisim.gecis_simule_et(con)
     g = degisim.gecisler(con)[0]
     assert g["yeni_konu"]["erken_uyari"] and not g["gecici"]
-    assert g["cozenler"][0]["ad"] == "Emre Çelik" and g["cozenler"][0]["pay"] >= 0.6
+    assert g["cozenler"][0]["ad"] == "Emre Tuncer" and g["cozenler"][0]["pay"] >= 0.6
     assert any("tek kişide" in n for n in g["nedenler"])
     assert g["gecis_adaylari"] and g["yapilacak"]
     with pytest.raises(ValueError):

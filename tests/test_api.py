@@ -87,7 +87,10 @@ def test_mcp_araclari(c):
         "degisimler", "ise_alisma", "gecis_kaydet", "konu_sureleri", "konu_suresi_ayarla", "egitim_icerigi", "devir_baslat", "devir_durumu", "cihaz_gecmisi", "cagri_islem", "cagri_olculeri", "cagri_aktar"}
     r = mcp(c, "degisimler", {})
     assert not r.get("isError") and "otomasyon_sagligi" in r["content"][0]["text"]
+    # Evrende iki Elif var (Elif Kaya, WMS; Elif Şahin, İSG): kısa ad belirsizdir, araç tam adı ister.
     r = mcp(c, "ya_giderse", {"kisi": "Elif", "gun": 14})
+    assert r.get("isError") and "Elif Kaya" in r["content"][0]["text"] and "Elif Şahin" in r["content"][0]["text"]
+    r = mcp(c, "ya_giderse", {"kisi": "Elif Kaya", "gun": 14})
     assert not r.get("isError") and "Sipariş dalgası" in r["content"][0]["text"]
     r = mcp(c, "nasil_cozuldu", {"sorun": "Yazıcı çevrimdışı görünüyor"})
     assert not r.get("isError") and "gecmiste_nasil_cozuldu" in r["content"][0]["text"]

@@ -81,7 +81,7 @@ RECETELER = [
                     ["Yazıcı sürücüsünü yeniden yükle", "Test etiketi basıldı mı?", 0.5],
                     ["Yazıcıyı uzaktan yeniden başlat", "Yazıcı çevrimiçi ve test etiketi basıldı mı?", 0.4]],
          geri_alma="Gerekmez"),
-    dict(kod="RAPOR", sahip="Emre Çelik", ad="Gece rapor işini yeniden çalıştırma", tur="onarim", seviye="otomatik",
+    dict(kod="RAPOR", sahip="Emre Tuncer", ad="Gece rapor işini yeniden çalıştırma", tur="onarim", seviye="otomatik",
          kategori_kod="RAPOR", ifadeler=["gelmedi", "yenilenme", "güncel değil", "dünkü", "açılmıyor", "veri kaynağı"],
          aciklama="Gelmeyen ya da güncel olmayan raporlarda veri yükleme işini yeniden çalıştırır.",
          arac="Zamanlanmış iş yöneticisi", manuel_dk=30,

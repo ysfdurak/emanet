@@ -159,13 +159,13 @@ def gecis_simule_et(con: sqlite3.Connection, gun: int = 40, tohum: int = 11) -> 
     """DEMO: 'gun' gün önce eski rapor küpünden Power BI'a geçilmiş gibi veriyi düzenler.
 
     Geçiş kaydedilir, o günden sonraki rapor çağrıları yeni konuya taşınır ve metinleri yeni sisteme
-    uyarlanır. Çözenler yeniden dağıtılır: kurulumu yapan anahtar kullanıcı (Emre Çelik) çağrıların
+    uyarlanır. Çözenler yeniden dağıtılır: kurulumu yapan anahtar kullanıcı (Emre Tuncer) çağrıların
     çoğunu çözer. Gerçek geçişlerde de ilk haftalar böyle geçer; erken uyarının yakalaması gereken budur.
     """
     if con.execute("SELECT 1 FROM meta WHERE anahtar='gecis_simule'").fetchone():
         raise ValueError(__('Geçiş zaten simüle edildi. Veriyi sıfırlayarak yeniden deneyebilirsiniz.'))
     eski = con.execute("SELECT * FROM kategori WHERE kod='RAPOR'").fetchone()
-    emre = con.execute("SELECT id FROM kisi WHERE ad='Emre Çelik'").fetchone()
+    emre = con.execute("SELECT id FROM kisi WHERE ad='Emre Tuncer'").fetchone()
     if not eski or not emre or eski["emeklilik"]:
         raise ValueError(__('Demo verisinde rapor konusu bulunamadı'))
     rnd = random.Random(tohum)

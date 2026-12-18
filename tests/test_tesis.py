@@ -72,7 +72,7 @@ def test_toplu_ariza_tesis_bazinda(con):
 def test_olcum_ve_bugun_tesis(con):
     o = olcum.cagri_olculeri(con, 30)
     # Yukarıdaki testlerden biri tesissiz çağrı açar: o da kendi satırında görünür, toplam tutar
-    assert {t["ad"] for t in o["tesisler"]} - {"Tesisi yazılmamış"} == {"Gebze Merkez Depo", "Tuzla Aktarma Deposu", "İzmir Bölge Deposu"}
+    assert {t["ad"] for t in o["tesisler"]} - {"Tesisi yazılmamış"} == {"Gebze Ana Dağıtım Merkezi", "Tuzla Aktarma Deposu", "İzmir Bölge Deposu"}
     assert sum(t["acik"] for t in o["tesisler"]) == o["ozet"]["acik"]
     assert sum(t["kapanan"] for t in o["tesisler"]) == o["ozet"]["kapanan"]
     tuzla = olcum.cagri_olculeri(con, 30, lokasyon_id=lok(con, "Tuzla"))

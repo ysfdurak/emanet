@@ -55,24 +55,24 @@ def test_izin_kontrolu_yedeksiz_konu(con):
 
 
 def test_izin_kontrolu_alternatif_tarih(con):
-    # Kemal Yılmaz 12 gün izinde: Serkan'ın şimdiki izni sorter'ı yedeksiz bırakır, sonrası daha uygun
-    k = takip.izin_kontrol(con, pid(con, "Serkan Doğan"), BUGUN, BUGUN + timedelta(days=6))
+    # Murat Kaya 12 gün izinde: Serkan'ın şimdiki izni sorter'ı yedeksiz bırakır, sonrası daha uygun
+    k = takip.izin_kontrol(con, pid(con, "Serkan Aydın"), BUGUN, BUGUN + timedelta(days=6))
     assert any(x["ad"] == "Sorter arızası" and x["durum"] == "yedeksiz" for x in k["konular"])
     assert k["alternatif"] and k["alternatif"]["sorun_puani"] < k["sorun_puani"]
 
 
 def test_izin_kaydi_sonraki_kontrolu_etkiler(con):
     a, b = BUGUN + timedelta(days=20), BUGUN + timedelta(days=25)
-    takip.izin_kaydet(con, pid(con, "Burak Şahin"), a, b)
+    takip.izin_kaydet(con, pid(con, "Kaan Aydemir"), a, b)
     k = takip.izin_kontrol(con, pid(con, "Selin Koç"), a, b)
-    assert "Burak Şahin" in [i["ad"] for i in k["cakisan_izinler"]]
+    assert "Kaan Aydemir" in [i["ad"] for i in k["cakisan_izinler"]]
     with pytest.raises(ValueError):
         takip.izin_kontrol(con, pid(con, "Selin Koç"), b, a)
 
 
 def test_pratigi_kalmayan_yedek(con):
     r = puan(con, "ERP entegrasyon hatası")
-    assert "Emre Çelik" in [e["ad"] for e in r["pratigi_kalmayan"]]
+    assert "Emre Tuncer" in [e["ad"] for e in r["pratigi_kalmayan"]]
     assert any("Pratiği kalmamış" in n for n in r["nedenler"])
 
 

@@ -6,7 +6,7 @@ en uygun kişiyi seçer ve sorunun daha önce nasıl çözüldüğünü gösteri
 sisteminden içe aktarılan teknik arıza dökümünü birlikte okuyup "kim giderse ne kırılır" haritasını
 çıkarır ve çapraz eğitim planı önerir.
 
-Veriler kurgusaldır: Yıldız Ev & Yaşam adlı hayali bir deponun 28 kişisi, 14 sistemsel ve 14 teknik
+Veriler kurgusaldır: Yıldız Ev & Yaşam adlı hayali şirketin (portföyün ortak demo evreni, `emanet/evren.json`; kaynak ysfdurak.com/sablonlar/evren) 28 kişisi, 14 sistemsel ve 14 teknik
 konusu, altı aylık yaklaşık 900 Usta çağrısı ve 650 kayıtlık bir bakım dökümü bir üreticiyle oluşturulur.
 
 ## Ne yapar
