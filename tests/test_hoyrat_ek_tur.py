@@ -45,3 +45,20 @@ def test_uzun_cihaz_numarasi_soylenir_tasmaz(sayfa, adres):  # noqa: F811
     assert not hatalar, hatalar
     assert "çok uzun" in sayfa.locator("#cgecmis").inner_text()
     assert sayfa.evaluate("document.documentElement.scrollWidth - innerWidth") <= 1
+
+
+def test_api_hatasi_ekranda_soylenir_sayfa_hatasi_birakmaz(sayfa, adres):  # noqa: F811
+    """Hoyrat lider koşusu: #degisim'de bağlantı kesikken, #genel'de uzun cihaz numarasıyla api() iletiyi gösteriyor ama
+    yakalanmayan hata konsola düşüyordu (yakalamayı unutan her ekran için ortak koruma)."""
+    hatalar = []
+    sayfa.on("pageerror", lambda e: hatalar.append(str(e)))
+    sayfa.goto(adres + "#genel")
+    sayfa.wait_for_selector("#durum", state="attached")
+    sayfa.evaluate("() => { api('cihaz/' + 'W'.repeat(40)); }")
+    sayfa.wait_for_timeout(1000)
+    assert "çok uzun" in sayfa.locator("#durum").inner_text()
+    sayfa.context.set_offline(True)
+    sayfa.evaluate("() => { api('degisim'); }")
+    sayfa.wait_for_timeout(1000)
+    sayfa.context.set_offline(False)
+    assert not hatalar, hatalar

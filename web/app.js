@@ -102,7 +102,10 @@ const durum = {sayfa: "genel"};
  */
 let gezinti = 0;
 class Eskidi extends Error {}
-window.addEventListener("unhandledrejection", e => { if (e.reason instanceof Eskidi) e.preventDefault(); });
+/* api() iletiyi zaten ekranda söyledi (bildir): yakalanmadıysa sayfa hatası sayılmaz (ek tur, hoyrat 19 Aralık 2026:
+   bağlantı yokken ya da sunucu reddedince iletiler görünüyor, ardından yakalanmamış hata konsola düşüyordu). */
+class Bildirildi extends Error {}
+window.addEventListener("unhandledrejection", e => { if (e.reason instanceof Eskidi || e.reason instanceof Bildirildi) e.preventDefault(); });
 /* fetch ağ hatasında tarayıcının ham iletisiyle düşer ("Failed to fetch", "Load failed"): kullanıcıya Türkçesi gösterilir. */
 const BAGLANTI_OKU = __('Sunucuya ulaşılamıyor. İnternet bağlantını kontrol edip sayfayı yenile.');
 const BAGLANTI_YAZ = __('Bağlantı yok, işlem kaydedilmedi. Bağlantı gelince tekrar dene; yazdıkların silinmedi.');
@@ -117,7 +120,7 @@ async function api(yol, govde, {okuma = false} = {}) {
   } catch {
     if (no !== gezinti && !kayit) throw new Eskidi();
     const m = kayit ? BAGLANTI_YAZ : BAGLANTI_OKU;
-    bildir(m); throw new Error(m);
+    bildir(m); throw new Bildirildi(m);
   }
   const v = await y.json().catch(() => ({}));
   if (y.status === 401 && yol !== "oturum") { KIM = null; girisEkrani(__('Oturumun kapandı. Yeniden giriş yap.')); throw new Eskidi(); }
@@ -126,7 +129,7 @@ async function api(yol, govde, {okuma = false} = {}) {
     // Kayıt hatası ekran değişse de söylenir (kullanıcı kaydettiğini sanmasın); okuma hatası eski ekranınsa söylenmez.
     if (kayit || no === gezinti) bildir(m);
     if (no !== gezinti) throw new Eskidi(m);
-    throw new Error(m);
+    throw new Bildirildi(m);
   }
   if (no !== gezinti) throw new Eskidi();
   return v;
