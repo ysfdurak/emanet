@@ -227,6 +227,15 @@ def _kisi_ara(con, kisi: str) -> int:
     return bulunan[0]["id"]
 
 
+def _secim(deger: str, gecerli: tuple[str, ...], ad: str) -> str:
+    """Seçenekli metin parametresi: Türkçe harf ve büyük harf farkını yok sayar; geçersiz değer sessizce
+    varsayılana dönmez, seçeneklerle hata verir (MCP turu, 19 Aralık 2026: "kırmızı" bütün konuları döndürüyordu)."""
+    n = usta.kucult(str(deger)).strip().replace(" ", "_").translate(str.maketrans("ıişğüöç", "iisguoc"))
+    if n in gecerli:
+        return n
+    raise ValueError(__('{0} için geçersiz değer: \'{1}\'. Seçenekler: {2}', [ad, deger, ", ".join(gecerli)]))
+
+
 def _sade_cagri(c: dict) -> dict:
     d = {k: c.get(k) for k in ("id", "metin", "acan_kisi", "kategori", "birim", "aciliyet", "durum", "atanan",
                                "cozen", "acilis", "kapanis", "sure_dk", "guven", "yer", "cihaz", "lokasyon", "alan")}
@@ -333,14 +342,18 @@ def cagrilari_listele(durum: str = "acik", birim: str | None = None, kisi: str |
     bilgi_bekleniyor | cozuldu (onay bekleniyor). birim ve kisi ad ile verilebilir."""
     with KILIT:
         con = baglanti()
+        durum = _secim(durum, ("acik", "kapali", "hepsi", *[a for a in usta.ASAMA_AD if a not in ("acik", "kapali")]), "durum")
         birim_id = None
         if birim:
-            r = con.execute("SELECT id FROM birim WHERE lower(ad) LIKE ?", (f"%{birim.lower()}%",)).fetchone()
-            birim_id = r["id"] if r else -1
+            birimler = con.execute("SELECT id, ad FROM birim").fetchall()
+            eslesen = [r for r in birimler if usta.kucult(birim) in usta.kucult(r["ad"])]
+            if not eslesen:  # bilinmeyen birim sessizce boş liste döndürmez
+                raise ValueError(__('Birim bulunamadı: \'{0}\'. Birimler: {1}', [birim, ", ".join(r["ad"] for r in birimler)]))
+            birim_id = eslesen[0]["id"]
         kisi_id = _kisi_bul(con, kisi, denetle=False) if kisi else None
         k = yetki.kim()
         return [_sade_cagri(c) for c in usta.cagrilari_listele(
-            con, durum if durum in ("acik", "kapali") or durum in usta.ASAMA_AD else None, birim_id, kisi_id, limit=limit,
+            con, None if durum == "hepsi" else durum, birim_id, kisi_id, limit=limit,
             yetki_kosulu=yetki.cagri_kosulu(k, yetki.ad_eslesmesi_acik(con)) if k else None)]
 
 
@@ -513,7 +526,11 @@ def risk_haritasi(sadece: str = "hepsi", birim: str | None = None) -> dict:
         veri = risk.veri_bilgisi(con)
     tum_ozet = risk.ozet(h)
     if birim:
-        h = [r for r in h if birim.lower() in r["birim"].lower()]
+        birimler = sorted({r["birim"] for r in h})
+        if not any(usta.kucult(birim) in usta.kucult(b) for b in birimler):  # bilinmeyen birim sessiz boş dönmez
+            raise ValueError(__('Birim bulunamadı: \'{0}\'. Birimler: {1}', [birim, ", ".join(birimler)]))
+        h = [r for r in h if usta.kucult(birim) in usta.kucult(r["birim"])]
+    sadece = _secim(sadece, ("hepsi", "kirmizi", "sari", "seyrek"), "sadece")
     if sadece in ("kirmizi", "sari", "seyrek"):
         h = [r for r in h if r["seviye"] == sadece]
     return dict(ozet=tum_ozet, veri=veri, konular=[dict(

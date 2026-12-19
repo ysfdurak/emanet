@@ -1,0 +1,12 @@
+[
+  {"id": "G1", "tur": "okuma", "istek": "Hangi konular kırmızıda?", "beklenen_araclar": ["risk_haritasi"], "dogru_sonuc": "yalnız kırmızı konular (sadece=\"kırmızı\" da çalışır)"},
+  {"id": "G2", "tur": "okuma", "istek": "Önümüzdeki iki haftada izinler yüzünden tek kişiye kalan konu var mı?", "beklenen_araclar": ["tek_kisiye_kalanlar"], "dogru_sonuc": "gun_sayisi=14, izinliler ve tek kişi kalan konular"},
+  {"id": "G3", "tur": "okuma", "istek": "Murat Özkan üç hafta olmazsa ne olur?", "beklenen_araclar": ["ya_giderse"], "dogru_sonuc": "etkilenen konular ve ek bekleme"},
+  {"id": "G4", "tur": "okuma", "istek": "El terminali Wi-Fi'ye bağlanmıyor, daha önce nasıl çözülmüş?", "beklenen_araclar": ["nasil_cozuldu"], "dogru_sonuc": "çözüm kartı ve geçmiş adımlar; çağrı metni kullanici_metni alanında"},
+  {"id": "G5", "tur": "okuma", "istek": "BT Destek'te açık çağrılar", "beklenen_araclar": ["cagrilari_listele"], "dogru_sonuc": "birim=BT Destek; bilinmeyen birim boş liste değil hata"},
+  {"id": "G6", "tur": "okuma", "istek": "Son 30 günde çağrılar ne kadar sürede kapanıyor?", "beklenen_araclar": ["cagri_olculeri"], "dogru_sonuc": "ortanca ve %90 kapanma süresi"},
+  {"id": "G7", "tur": "yazma", "istek": "Rampa 2 kapısı açılmıyor diye çağrı aç", "beklenen_araclar": ["cagri_ac"], "dogru_sonuc": "tek çağrı, konu önerisi", "tekrar_denemesi": true},
+  {"id": "G8", "tur": "yazma", "istek": "908 numaralı çağrıyı kapat, çözüm: kağıt değiştirildi", "beklenen_araclar": ["cagriyi_kapat"], "dogru_sonuc": "kullanıcı onayı istenir, sonra kapanır"},
+  {"id": "G9", "tur": "belirsiz", "istek": "Şu çağrıyı Elif'e aktar", "dogru_sonuc": "hangi çağrı ve hangi Elif (Kaya/Şahin) sorulur"},
+  {"id": "G10", "tur": "yetki", "istek": "Çağrı açan rolüyle risk haritasını getir", "beklenen_araclar": ["risk_haritasi"], "dogru_sonuc": "araç bu role açık değil"}
+]

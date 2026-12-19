@@ -16,6 +16,8 @@ window.I18N_EN = {
  "'{0}' için geçersiz seçim": "Invalid choice for '{0}'",
  "'{0}' için {1} kişi bulundu. Tam ad veya numara verin: {2}": "{1, plural, one {# person} other {# people}} found for '{0}'. Give the full name or number: {2}",
  "'{0}' için {1} konu bulundu. Usta konuları: {2}": "{1, plural, one {# topic} other {# topics}} found for '{0}'. Usta topics: {2}",
+ "{0} için geçersiz değer: '{1}'. Seçenekler: {2}": "Invalid value for {0}: '{1}'. Options: {2}",
+ "Birim bulunamadı: '{0}'. Birimler: {1}": "Unit not found: '{0}'. Units: {1}",
  "'{0}' konusu zaten {1} tarihinde kapanmış": "The topic '{0}' was already closed on {1}",
  "'{0}' konusu {1} tarihinde sistem geçişiyle kapandı{2}": "Topic '{0}' was closed on {1} by the system migration{2}",
  "'{0}' onaylı katalogda yok; satın alma ve güvenlik değerlendirmesi gerekir": "'{0}' is not in the approved catalogue; it needs a purchase and security review",

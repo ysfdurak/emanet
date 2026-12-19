@@ -1,0 +1,17 @@
+"""MCP turu (ön test 4c, 19 Aralık 2026): seçenekli parametre Türkçe harfle de çalışır, geçersiz değer
+sessizce varsayılana dönmez ("kırmızı" bütün konuları döndürüyordu)."""
+import pytest
+
+from emanet.mcp_sunucu import _secim
+
+
+def test_turkce_harf_ve_buyuk_harf_kabul_edilir():
+    assert _secim("kırmızı", ("hepsi", "kirmizi", "sari", "seyrek"), "sadece") == "kirmizi"
+    assert _secim("SARI", ("hepsi", "kirmizi", "sari", "seyrek"), "sadece") == "sari"
+    assert _secim("bilgi bekleniyor", ("acik", "bilgi_bekleniyor"), "durum") == "bilgi_bekleniyor"
+    assert _secim("açık", ("acik", "kapali"), "durum") == "acik"
+
+
+def test_gecersiz_deger_seceneklerle_hata_verir():
+    with pytest.raises(ValueError, match="Seçenekler: hepsi, kirmizi"):
+        _secim("turuncu", ("hepsi", "kirmizi", "sari", "seyrek"), "sadece")
