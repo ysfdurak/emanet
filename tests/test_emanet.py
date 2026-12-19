@@ -61,6 +61,18 @@ def test_ice_aktarma_eksik_sutun():
         ice_aktar.oku("tarih;konu\n2026-11-01;x\n")
 
 
+def test_dokumde_tek_hoyrat_satir_butun_dosyayi_dusurmez():
+    """Ek tur (19 Aralık 2026): 0001 yılı ya da 1e308 süreli tek satır bütün dökümü "Sayı çok büyük." ile reddediyordu;
+    NaN süre atlanan satırlarda İngilizce Python iletisiyle ("cannot convert float NaN to integer") yazılıyordu."""
+    iyi = "".join(f"2026-11-{1 + i % 28:02d} 09:00;Bakım;Konveyör durması;Ali;30\n" for i in range(20))
+    hoyrat = ("0001-01-01 08:00;Bakım;Konveyör durması;Ali;30\n2026-11-03 08:00;Bakım;Konveyör durması;Ali;1e308\n"
+              "2026-11-04 08:00;Bakım;Konveyör durması;Ali;NaN\n2026-11-05 08:00;Bakım;Konveyör durması;Ali;inf\n")
+    r = ice_aktar.analiz_et("tarih;birim;konu;cozen;sure_dk\n" + hoyrat + iyi)
+    y = r["yukleme"]
+    assert y["satir"] == 20 and y["hatali"] == 4, y
+    assert not any("cannot" in n or "float" in n for n in y["atlanan"]), y["atlanan"]
+
+
 def test_dokum_analizi_kaydetmez(con):
     once = con.execute("SELECT COUNT(*) FROM cagri").fetchone()[0]
     r = ice_aktar.analiz_et(veri_uret.bakim_dokumu_csv(BUGUN))

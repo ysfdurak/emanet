@@ -16,6 +16,7 @@ from .i18n import __
 
 import bisect
 import csv
+import math
 import io
 import re
 import sqlite3
@@ -54,7 +55,9 @@ def oku(metin: str) -> tuple[list[dict], list[str], dict]:
     if not ({"sure_dk", "kapanis"} & set(okuyucu.fieldnames)):
         eksik.append(__('sure_dk ya da kapanis'))
     if eksik:
-        raise ValueError(__('Eksik sütun: {0}. Gerekenler: tarih, birim, konu, cozen ve sure_dk ya da kapanis. Bulunan sütunlar: {1}', [", ".join(eksik), ", ".join(okuyucu.fieldnames)]))
+        # Bulunan sütunlar kısaltılır: CSV olmayan dosyada "sütun adı" yüzlerce bozuk harftir (ek tur, 19 Aralık 2026)
+        bulunan = [a if len(a) <= 40 else a[:39] + "…" for a in okuyucu.fieldnames[:20]] + (["…"] if len(okuyucu.fieldnames) > 20 else [])
+        raise ValueError(__('Eksik sütun: {0}. Gerekenler: tarih, birim, konu, cozen ve sure_dk ya da kapanis. Bulunan sütunlar: {1}', [", ".join(eksik), ", ".join(bulunan)]))
     satirlar, hatalar, nedenler = [], [], Counter()
     for i, r in enumerate(okuyucu, start=2):
         if i - 1 > EN_FAZLA_SATIR:
@@ -77,6 +80,14 @@ def oku(metin: str) -> tuple[list[dict], list[str], dict]:
                 dk = (tarih_oku(r["kapanis"]) - s["tarih"]).total_seconds() / 60
             else:
                 raise ValueError(__('süre boş'))
+            # Tek hoyrat hücre bütün dökümü düşürmesin (ek tur, 19 Aralık 2026): sayı olmayan, bir yıldan uzun süre ve
+            # 1970'ten eski tarih satır olarak atlanır
+            if not math.isfinite(dk):
+                raise ValueError(__('süre sayı değil'))
+            if dk > 525_600:
+                raise ValueError(__('süre bir yıldan uzun'))
+            if s["tarih"].year < 1970:
+                raise ValueError(__('tarih 1970’ten eski'))
             if dk < 0:
                 raise ValueError(__('kapanış açılıştan önce') if bos_mu(r.get("sure_dk")) else __('süre eksi'))
             s["sure_dk"] = max(1, round(dk))     # aynı dakikada çözülen (ör. otomatik kapanan) çağrı 1 dk sayılır
@@ -88,7 +99,7 @@ def oku(metin: str) -> tuple[list[dict], list[str], dict]:
             s["ogrenme_saati"] = int(float(o)) if o else None
             s["talimat_var"] = (r.get("talimat_var") or "").strip().lower() in ("1", "evet", "var", "true")
             satirlar.append(s)
-        except (ValueError, TypeError, KeyError) as e:
+        except (ValueError, TypeError, KeyError, OverflowError) as e:
             nedenler[re.sub(r"'.*'", "'…'", str(e))] += 1
             if len(hatalar) < 10:
                 hatalar.append(__('Satır {0}: {1}', [i, e]))

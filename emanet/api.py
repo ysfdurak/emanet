@@ -888,6 +888,11 @@ def tanimlar():
         # Müdür kararı seçicisinde "bugün izinli" yazar; seçilirse gerekçe istenir (18 Aralık)
         with KILIT:
             d["izinli_bugun"] = {str(a): b for a, b in usta.izinliler(con, date.today().isoformat()).items()}
+            if k["rol"] == yetki.L:
+                # Lider yalnız kendi ekibinin izin ve raporunu görür (ek tur, 19 Aralık 2026)
+                ekip = yetki.ekip_kisileri(con, k)
+                d["izinliler"] = yetki.lider_suz(con, k, d["izinliler"])
+                d["izinli_bugun"] = {a: b for a, b in d["izinli_bugun"].items() if int(a) in ekip}
     return d
 
 

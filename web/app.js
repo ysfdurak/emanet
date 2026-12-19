@@ -102,7 +102,10 @@ const durum = {sayfa: "genel"};
  */
 let gezinti = 0;
 class Eskidi extends Error {}
-window.addEventListener("unhandledrejection", e => { if (e.reason instanceof Eskidi) e.preventDefault(); });
+/* api() iletiyi zaten ekranda söyledi (bildir): yakalanmadıysa sayfa hatası sayılmaz (ek tur, hoyrat 19 Aralık 2026:
+   bağlantı yokken ya da sunucu reddedince iletiler görünüyor, ardından yakalanmamış hata konsola düşüyordu). */
+class Bildirildi extends Error {}
+window.addEventListener("unhandledrejection", e => { if (e.reason instanceof Eskidi || e.reason instanceof Bildirildi) e.preventDefault(); });
 /* fetch ağ hatasında tarayıcının ham iletisiyle düşer ("Failed to fetch", "Load failed"): kullanıcıya Türkçesi gösterilir. */
 const BAGLANTI_OKU = __('Sunucuya ulaşılamıyor. İnternet bağlantını kontrol edip sayfayı yenile.');
 const BAGLANTI_YAZ = __('Bağlantı yok, işlem kaydedilmedi. Bağlantı gelince tekrar dene; yazdıkların silinmedi.');
@@ -117,7 +120,7 @@ async function api(yol, govde, {okuma = false} = {}) {
   } catch {
     if (no !== gezinti && !kayit) throw new Eskidi();
     const m = kayit ? BAGLANTI_YAZ : BAGLANTI_OKU;
-    bildir(m); throw new Error(m);
+    bildir(m); throw new Bildirildi(m);
   }
   const v = await y.json().catch(() => ({}));
   if (y.status === 401 && yol !== "oturum") { KIM = null; girisEkrani(__('Oturumun kapandı. Yeniden giriş yap.')); throw new Eskidi(); }
@@ -126,7 +129,7 @@ async function api(yol, govde, {okuma = false} = {}) {
     // Kayıt hatası ekran değişse de söylenir (kullanıcı kaydettiğini sanmasın); okuma hatası eski ekranınsa söylenmez.
     if (kayit || no === gezinti) bildir(m);
     if (no !== gezinti) throw new Eskidi(m);
-    throw new Error(m);
+    throw new Bildirildi(m);
   }
   if (no !== gezinti) throw new Eskidi();
   return v;
@@ -363,7 +366,7 @@ CIZ.cagri = async (veri) => {
     if (!secili) { F = null; $("#asama2").innerHTML = ('<h3>' + __('2. Birkaç soru') + '</h3><p class="kucuk">' + (metin.value.trim().length < 5 ? __('Sorunu yazınca konusuna göre sorular burada açılır.') : __('Önce konuyu seç; sorular konuya göre açılır.')) + '</p>'); return; }
     if (F && F.kategori_id === secili) return;
     const q = new URLSearchParams({metin: metin.value.trim().slice(0, 2000)}); if ($("#lok")) q.set("lokasyon_id", $("#lok").value);
-    const f = await api(`cagri/form/${secili}?${q}`);
+    let f; try { f = await api(`cagri/form/${secili}?${q}`); } catch (e) { if (!(e instanceof Eskidi) && $("#asama2")) $("#asama2").innerHTML = '<h3>' + __('2. Birkaç soru') + '</h3><div class="not uyari">' + kac(e.message) + '</div>'; throw new Eskidi(); }
 
     F = {form: f, kategori_id: secili, cevaplar: {}, etki: null, kapsam: null, ne_zaman: null, sevkiyat: false}; sonAlan = null;
     $("#asama2").innerHTML = ('<h3>' + __('2. Birkaç soru') + ' <span class="kucuk">· ' + kac(f.kategori) + '</span></h3>\n      ' + (f.kendin_dene.length ? ('<div class="not"><b>' + __('Açmadan önce bir dakika dene:') + '</b><ol class="gundem" id="kdadim">' + f.kendin_dene.map(a => `<li>${kac(a)}</li>`).join("") + '</ol>\n        <button type="button" class="dugme kucuk ikincil" id="kc">' + __('Bununla çözüldü, çağrı açmıyorum') + '</button>' + (f.kendin_cozdu ? (' <span class="kucuk">' + __('Bu adımlarla {0} kez çağrı açmaya gerek kalmadı.', [f.kendin_cozdu]) + '</span>') : "") + '</div>') : "") + '\n      ' + (f.otomatik_cozum ? ('<p class="kucuk">' + __('Bu konuda otomatik çözüm var ({0}): çağrıyı açınca sistem önce kendisi dener, olmazsa kişiye düşer.', [kac(f.otomatik_cozum)]) + '</p>') : "") + '\n      <div id="benzer"></div>\n      ' + (f.talep ? "" : ('<label for="yer">Nerede?</label><input id="yer" list="yerler" maxlength="60" placeholder="' + __a('örn. paketleme hattı 2') + '" autocomplete="off">\n      <datalist id="yerler">' + f.yerler.map(y => `<option value="${kacHam(y)}">`).join("") + '</datalist>')) + '\n      ' + f.sorular.map(s => s.tur === "secim"
@@ -406,7 +409,8 @@ CIZ.cagri = async (veri) => {
     $("#ekip").innerHTML = a.alan ? (__('Gideceği ekip:') + ' <b>' + kac(ad) + '</b> <span class="kucuk">· ' + (a.kaynak === "belirti" ? __('cevabına göre{0}', [calan && calan !== a.alan ? (' ' + __('(seçtiğin {0} yerine)', [kac((T.alanlar.find(x => x.kod === calan) || {}).ad)])) : ""]) : a.kaynak === "secim" ? __('seçtiğin alan') : __('konunun alanı')) + '</span>') : "";
     if (a.alan !== sonAlan) {   // ekip değişince atama önizlemesi de değişir
       sonAlan = a.alan;
-      const o = await api("cagri/onizle", {...parametre(), kategori_id: F.kategori_id, alan: a.alan, cevaplar: F.cevaplar}, {okuma: true});
+      // Önizleme arka planda gelir: bağlantı yoksa sessizce düşmez, form yerinde kalır (ek tur, hoyrat 19 Aralık 2026)
+      let o; try { o = await api("cagri/onizle", {...parametre(), kategori_id: F.kategori_id, alan: a.alan, cevaplar: F.cevaplar}, {okuma: true}); } catch (e) { sonAlan = null; if (!(e instanceof Eskidi) && $("#atama")) $("#atama").textContent = e.message; return; }
       $("#atama").innerHTML = atamaKart(o.atama);
     }
   }
@@ -451,7 +455,7 @@ CIZ.cagri = async (veri) => {
     const ek = F ? eksikZorunlu() : [];
     if ($("#eksik")) $("#eksik").textContent = ek.length ? __('Gerekli: {0}', [ek.map(s => s.soru).join(", ")]) : "";
     if (!hazir()) return;
-    const o = await api("cagri/oncelik", {kategori_id: F.kategori_id, etki: F.etki, kapsam: F.kapsam, sevkiyat: F.sevkiyat, ne_zaman: F.ne_zaman}, {okuma: true});
+    let o; try { o = await api("cagri/oncelik", {kategori_id: F.kategori_id, etki: F.etki, kapsam: F.kapsam, sevkiyat: F.sevkiyat, ne_zaman: F.ne_zaman}, {okuma: true}); } catch (e) { if (!(e instanceof Eskidi) && $("#oncelik")) $("#oncelik").textContent = e.message; return; }
     $("#oncelik").innerHTML = (__('Öncelik: {0}', [rozet(o.seviye === 3 ? "kirmizi" : o.seviye === 2 ? "sari" : "gri", o.ad)]) + ' <span class="kucuk">' + kac(o.gerekce) + '</span>');
   }
   async function oner() {
@@ -486,8 +490,10 @@ CIZ.cagri = async (veri) => {
   }
   async function konuSec(id) {
     if (!canli()) return;
-    secili = id; manuel = true; await ikinciAsama(); soruladaGec();
-    const o = await api("cagri/onizle", {...parametre(), kategori_id: id}, {okuma: true});
+    secili = id; manuel = true;
+    try { await ikinciAsama(); } catch (e) { if (e instanceof Eskidi) return; throw e; }
+    soruladaGec();
+    let o; try { o = await api("cagri/onizle", {...parametre(), kategori_id: id}, {okuma: true}); } catch (e) { if (!(e instanceof Eskidi) && $("#atama")) $("#atama").textContent = e.message; return; }
     $("#atama").innerHTML = atamaKart(o.atama); $("#yan").innerHTML = yolKart(o.yol);
     if (F && F.kategori_id === secili) { sonAlan = null; ekipGuncelle(); }
   }
@@ -572,7 +578,12 @@ CIZ.cihaz = async (no) => {
   const [T2, O] = yonetim ? await Promise.all([api("cihazlar/tekrarlayan"), api("cihazlar/ozet")]) : [[], {cihaz_sayisi: 0, kayitsiz: 0, modeller: []}];
   $("#ana").innerHTML = ('<h2>' + __('Cihaz geçmişi') + '</h2>\n    <p class="alt">' + __('Yazıcı ve el terminali çağrıları etiket numarasıyla açılır. Aynı cihaz sık arızalanıyorsa her seferinde onarmak yerine değişim konuşulur.') + '</p>\n    <div class="kart"><div class="sira"><div><label for="cno">' + __('Cihaz numarası') + '</label><input id="cno" maxlength="30" placeholder="' + __a('örn. YZ-07') + '" value="' + kacHam(no || "") + '"></div>\n      <div style="flex:0 0 auto;align-self:flex-end"><button class="dugme" id="cbak">' + __('Geçmişi göster') + '</button></div></div></div>\n    <div id="cgecmis"></div>\n    <div class="kart"><h3>' + __('Son 30 günde tekrar tekrar arızalananlar') + '</h3>' + (T2.length ? `<ul class="liste">${T2.map(c => ('<li>' + rozet("sari", __('{0} çağrı', [c.cagri])) + '<div class="govde"><b>' + kac(c.no) + '</b> <span class="kucuk">' + kac(c.model || "") + (c.yer ? " · " + kac(c.yer) : "") + '</span></div>\n      <button class="dugme kucuk ikincil" data-cno="' + kacHam(c.no) + '">' + __('Geçmiş') + '</button></li>')).join("")}</ul>` : ('<p class="kucuk">' + __('Son 30 günde 3 ve üzeri çağrısı olan cihaz yok.') + '</p>')) + '</div>\n    <div class="kart"><h3>' + __('Modele göre (son 90 gün)') + '</h3>\n      <p class="kucuk">' + __('Envanterde {0} aktif cihaz. Cihaz çok olunca tek tek değil modele bakılır: cihaz başına çağrı türün ortalamasının iki katıysa sorun cihazda değil modelde olabilir (sürücü, ribon tipi, pil).', [O.cihaz_sayisi]) + '</p>\n      <div class="tablo-sar"><table><thead><tr><th>' + __('Model') + '</th><th class="sayi">' + __('Cihaz') + '</th><th class="sayi">' + __('Çağrı') + '</th><th class="sayi">' + __('Cihaz başı') + '</th></tr></thead><tbody>\n      ' + O.modeller.map(m => `<tr><td>${kac(m.model || __('(model yok)'))} <span class="kucuk">${m.tur === "yazici" ? __('yazıcı') : m.tur === "terminal" ? "terminal" : kac(m.tur)}</span>${m.dikkat ? " " + rozet("sari", __('Model sorunu?')) : ""}</td><td class="sayi">${m.cihaz}</td><td class="sayi">${m.cagri}</td><td class="sayi">${sy(m.cihaz_basi)}</td></tr>`).join("") + '</tbody></table></div></div>\n    ' + (O.kayitsiz.length ? ('<div class="kart"><h3>' + __('Envanterde olmayan numaralar') + '</h3><p class="kucuk">' + __('Çağrıda yazıldı ama envanterde yok: yazım hatası ya da envantere girmemiş yeni cihaz. Envanteri güncelleyin.') + '</p>\n      <ul class="liste">' + O.kayitsiz.map(k => ('<li><div class="govde"><b>' + kac(k.no) + '</b> <span class="kucuk">' + __('{0} çağrı · son {1}', [k.cagri, tarih(k.son)]) + '</span></div><button class="dugme kucuk ikincil" data-cno="' + kacHam(k.no) + '">' + __('Geçmiş') + '</button></li>')).join("") + '</ul></div>') : "") + '\n    <details class="kart"><summary><b>' + __('Envanteri içe aktar') + '</b> <span class="kucuk">' + __('· demirbaş sisteminden CSV') + '</span></summary>\n      <p class="kucuk">' + __('Sütunlar: {0}no{1} (gerekli), {0}tür{1}, {0}model{1}, {0}tesis{1}, {0}yer{1}, {0}seri no{1}, {0}durum{1}. Ayraç virgül, noktalı virgül ya da sekme. Var olan numara güncellenir. Numara tek biçime gelir (yz 7 → YZ-07).', ['<code>', '</code>']) + '</p>\n      <label for="envcsv">' + __('CSV içeriği') + '</label><textarea id="envcsv" rows="5" placeholder="' + __a('no;tür;model;yer&#10;YZ-13;yazıcı;Zebra ZT410;sevkiyat rampası 7') + '"></textarea>\n      <label class="satir"><input type="checkbox" id="envtam"> ' + __('Bu tam liste: listede olmayan cihazları hurdaya ayır') + '</label>\n      <p><button class="dugme kucuk" id="envyukle">' + __('İçe aktar') + '</button> <span id="envsonuc" class="kucuk" aria-live="polite"></span></p></details>');
   if (!yonetim) { let x = $("#cgecmis").nextElementSibling; while (x) { const s = x.nextElementSibling; x.remove(); x = s; } }
-  const bak = async n => { if (!n.trim()) return; $("#cno").value = n; $("#cgecmis").innerHTML = cihazKart(await api("cihaz/" + encodeURIComponent(n.trim()))); };
+  // Adresle gelen numara alanın 30 harf sınırını aşabilir; sunucunun reddi ekranda söylenir (ek tur, hoyrat 19 Aralık 2026)
+  const bak = async n => {
+    if (!n.trim()) return; $("#cno").value = n;
+    let k; try { k = await api("cihaz/" + encodeURIComponent(n.trim())); } catch (e) { if (!(e instanceof Eskidi) && $("#cgecmis")) $("#cgecmis").innerHTML = '<div class="not uyari">' + kac(e.message) + '</div>'; return; }
+    if ($("#cgecmis")) $("#cgecmis").innerHTML = cihazKart(k);
+  };
   $("#ana").onclick = e => {
     if (e.target.id === "cbak") return bak($("#cno").value);
     if (e.target.id === "envyukle") {
@@ -587,7 +598,7 @@ CIZ.cihaz = async (no) => {
         return;
       }
       api("cihazlar/envanter", g)
-        .then(async s => { bildir(__('Envanter: {0} eklendi, {1} güncellendi{2}.', [s.eklenen, s.guncellenen, s.hurdaya ? __(', {0} hurdaya ayrıldı', [s.hurdaya]) : ""])); await CIZ.cihaz($("#cno").value);
+        .then(async s => { bildir(__('Envanter: {0} eklendi, {1} güncellendi{2}.', [s.eklenen, s.guncellenen, s.hurdaya ? __(', {0} hurdaya ayrıldı', [s.hurdaya]) : ""])); if ($("#cno")) await CIZ.cihaz($("#cno").value);
           if (s.hatalar.length) $("#cgecmis").innerHTML = ('<div class="not uyari">' + s.hatalar.map(kac).join("<br>") + '</div>'); })
         .catch(hata);
       return;
@@ -862,7 +873,7 @@ CIZ.otomasyon = async (veri) => {
 
 /* ---------------------------------------------------------------- Kartlar */
 CIZ.kartlar = async () => {
-  $("#ana").innerHTML = ('<h2>' + __('Çözüm kütüphanesi') + '</h2><p class="alt">' + __('Yazılı çözüm kartları. Kartı olmayan konularda Usta, çağrılara düşülen notlardan yol gösterir; not da yoksa bilgi yalnızca kişilerde durur.') + '</p>\n    <div class="kart"><label for="q">' + __('Kartlarda ara') + '</label><input id="q" placeholder="' + __a('Örn. ribon, adres, şifre') + '">\n      <div class="cipler" role="group" aria-label="' + __a('Ekip') + '" style="margin-top:.5rem">' + T.alanlar.map(a => `<button type="button" class="cip" data-ksuz="${kacHam(a.kod)}" aria-pressed="false">${kac(a.ad)}</button>`).join("") + '</div></div><div id="kk"></div>');
+  $("#ana").innerHTML = ('<h2>' + __('Çözüm kütüphanesi') + '</h2><p class="alt">' + __('Yazılı çözüm kartları. Kartı olmayan konularda Usta, çağrılara düşülen notlardan yol gösterir; not da yoksa bilgi yalnızca kişilerde durur.') + '</p>\n    <div class="kart"><label for="q">' + __('Kartlarda ara') + '</label><input id="q" maxlength="100" placeholder="' + __a('Örn. ribon, adres, şifre') + '">\n      <div class="cipler" role="group" aria-label="' + __a('Ekip') + '" style="margin-top:.5rem">' + T.alanlar.map(a => `<button type="button" class="cip" data-ksuz="${kacHam(a.kod)}" aria-pressed="false">${kac(a.ad)}</button>`).join("") + '</div></div><div id="kk"></div>');
   let kalan = null;   // ekip süzgeci (data-alan menüye, data-kalan kural düğmelerine ayrılmış)
   $("#ana").onclick = e => {
     const b = e.target.closest("[data-ksuz]"); if (!b) return;
@@ -871,7 +882,7 @@ CIZ.kartlar = async () => {
   };
   async function yukle() {
     const q = new URLSearchParams(); if ($("#q").value) q.set("q", $("#q").value); if (kalan) q.set("alan", kalan);
-    const k = await api(`kartlar?${q}`);
+    let k; try { k = await api(`kartlar?${q}`); } catch (e) { if (!(e instanceof Eskidi) && $("#kk")) $("#kk").innerHTML = '<div class="not uyari">' + kac(e.message) + '</div>'; return; }
     $("#kk").innerHTML = ('<div class="iki genis"><div>' + (k.kartlar.map(c => ('<div class="kart"><b>' + kac(c.baslik) + '</b> ' + rozet("mavi", c.kategori) + adimlar(c.adimlar) + '\n      <div class="kucuk">' + (c.kok_neden ? __('Kök neden: {0} · Yazan: {1} · {2} çağrıda kullanıldı', [kac(c.kok_neden), kac(c.yazan || "-"), c.kullanim]) : __('Yazan: {0} · {1} çağrıda kullanıldı', [kac(c.yazan || "-"), c.kullanim])) + '</div></div>')).join("") || ('<div class="kart kucuk">' + __('Eşleşen kart yok.') + '</div>')) + '</div>\n      <div class="kart"><h3>' + __('Kartı olmayan konular') + '</h3><ul class="liste">' + k.kartsiz_kategoriler.map(c => ('<li>' + rozet(c.kritiklik === 3 ? "kirmizi" : c.kritiklik === 2 ? "sari" : "gri", __('Kritiklik {0}', [c.kritiklik])) + '<div class="govde">' + kac(c.ad) + '<div class="kucuk">' + __('{0} · {1} çağrının {2} tanesinde çözüm notu var', [kac(c.birim), c.toplam, c.notlu]) + '</div></div></li>')).join("") + '</ul></div></div>');
   }
   let b; $("#q").oninput = () => { clearTimeout(b); b = setTimeout(yukle, 300); }; yukle();
@@ -1428,7 +1439,16 @@ CIZ.ekibim = async () => {
     const y = r.yukleme;
     $("#ds").innerHTML = ('\n      <div class="not">' + __('{0} kayıt okundu{1} · {2} konu, {3} kişi · analiz aralığı {4}', [y.satir.toLocaleString("tr-TR"), y.hatali ? __(', {0} satır atlandı', [y.hatali.toLocaleString("tr-TR")]) : "", y.yeni_konu, y.yeni_kisi, kac(r.pencere)]) + '</div>\n      ' + (Object.keys(y.atlanan || {}).length ? ('<p class="kucuk">' + __('Atlanan satırlar: {0}', [Object.entries(y.atlanan).map(([n, a]) => `${kac(n)} (${a.toLocaleString("tr-TR")})`).join(" · ")]) + '</p>') : "") + '\n      ' + (y.notlar || []).map(n => `<p class="kucuk">${kac(n)}</p>`).join("") + '\n      <div class="izgara"><div class="olcu"><b style="color:var(--kirmizi)">' + r.ozet.kirmizi + '</b><span>' + __('Yüksek') + '</span></div><div class="olcu"><b style="color:var(--sari)">' + r.ozet.sari + '</b><span>' + __('Orta') + '</span></div><div class="olcu"><b style="color:var(--yesil)">' + r.ozet.yesil + '</b><span>' + __('Düşük') + '</span></div><div class="olcu"><b>' + r.ozet.seyrek + '</b><span>' + __('Az veri') + '</span></div></div>\n      ' + (r.ozet.seyrek ? ('<p class="kucuk">' + __('{0} konu bu dönemde 5\'ten az çözüldüğü için puana girmedi (çoğu bir gruba yanlışlıkla düşüp orada kapanan çağrılardır).', [r.ozet.seyrek]) + '</p>') : "") + '\n      ' + riskListe(r.konular.slice(0, 12), false));
   }
-  $("#df").onchange = async e => { const f = e.target.files[0]; if (!f) return; if (f.size > 6e6) { bildir(__('Dosya 6 MB’tan büyük. Son 6 ayı ya da gereken sütunları (tarih, birim, konu, çözen, süre) dışa aktarın.')); return; } $("#dt").value = (await f.text()).slice(0, 6e6); };
+  /* Türkçe Excel'in "CSV (virgülle ayrılmış)" kaydı Windows-1254'tür: UTF-8 değilse o kodlamayla okunur (ek tur, 19 Aralık 2026:
+     "Bakım" "Bak�m" olarak analiz ediliyordu). İçinde boş bayt olan dosya (Excel, zip, resim) metin değildir: alana yazılmaz. */
+  $("#df").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    if (f.size > 6e6) { bildir(__('Dosya 6 MB’tan büyük. Son 6 ayı ya da gereken sütunları (tarih, birim, konu, çözen, süre) dışa aktarın.')); return; }
+    const b = new Uint8Array(await f.arrayBuffer());
+    if (b.subarray(0, 8192).includes(0)) { e.target.value = ""; bildir(__('Bu dosya CSV metni değil (Excel, zip ya da resim olabilir). Excel’de “Farklı kaydet → CSV” ile kaydedip yeniden seç.')); return; }
+    let t; try { t = new TextDecoder("utf-8", {fatal: true}).decode(b); } catch { t = new TextDecoder("windows-1254").decode(b); }
+    $("#dt").value = t.slice(0, 6e6);
+  };
   $("#da").onclick = () => { const v = $("#dt").value.trim(); if (v.length < 10) { bildir(__('Önce bir döküm seç ya da yapıştır.')); return; } analiz(v); };
   $("#do").onclick = async () => {
     let t;

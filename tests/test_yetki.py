@@ -114,6 +114,45 @@ def test_ekip_lideri_yalniz_kendi_ekibini_gorur(gir):
         assert c.post(yol, json={}).status_code == 403, yol
 
 
+def test_lider_baska_ekibin_izin_ve_raporunu_gormez(gir):
+    """Ek tur (19 Aralık 2026): lider "tek kişiye kalanlar" ve tanımlar ucunda bütün depoların izin ve rapor kayıtlarını
+    (kim, hangi tarihler, izin mi rapor mu) görüyordu; satırlarda kişi/ekip numarası olmadığı için ekip süzgeci işlemiyordu."""
+    from datetime import date, timedelta
+    bt = _bt()
+    baska = api.con.execute("SELECT id FROM kisi WHERE birim_id<>? AND aktif=1 ORDER BY id LIMIT 1", (bt,)).fetchone()[0]
+    ekipten = api.con.execute("SELECT id FROM kisi WHERE birim_id=? AND aktif=1 ORDER BY id DESC LIMIT 1", (bt,)).fetchone()[0]
+    bugun, sonra = date.today().isoformat(), (date.today() + timedelta(days=3)).isoformat()
+    for kid in (baska, ekipten):
+        api.con.execute("INSERT INTO musaitlik(kisi_id, baslangic, bitis, tur) VALUES(?,?,?,'rapor')", (kid, bugun, sonra))
+    api.con.commit()
+    try:
+        adlar = {kid: api.con.execute("SELECT ad FROM kisi WHERE id=?", (kid,)).fetchone()[0] for kid in (baska, ekipten)}
+        c, _ = gir("lider")
+        tek = c.get("/api/tek-kisiye-kalanlar?gun_sayisi=59").json()
+        gorulen = {i["ad"] for i in tek["izinliler"]}
+        assert adlar[baska] not in gorulen and adlar[ekipten] in gorulen, gorulen
+        assert {k["birim"] for k in tek["konular"]} <= {"BT Destek"}, tek["konular"]
+        t = c.get("/api/tanimlar").json()
+        assert adlar[baska] not in {i["ad"] for i in t["izinliler"]}, t["izinliler"]
+        assert str(baska) not in t["izinli_bugun"] and str(ekipten) in t["izinli_bugun"], t["izinli_bugun"]
+        y, _ = gir("yonetici")
+        assert adlar[baska] in {i["ad"] for i in y.get("/api/tek-kisiye-kalanlar?gun_sayisi=58").json()["izinliler"]}
+    finally:
+        api.con.execute("DELETE FROM musaitlik WHERE tur='rapor' AND baslangic=? AND bitis=? AND kisi_id IN (?,?)", (bugun, sonra, baska, ekipten))
+        api.con.commit()
+
+
+def test_lider_risk_seyrinde_yalniz_ekibinin_konularini_izler(gir):
+    """Ek tur (19 Aralık 2026): risk haritası lidere ekibiyle süzülüyordu, risk seyrinin "izlenen konular" listesi ise
+    bütün ekiplerin en riskli konularını gösteriyordu (satırda ekip numarası yoktu)."""
+    c, _ = gir("lider")
+    izlenen = c.get("/api/risk/seyri").json()["izlenen"]
+    bt = _bt()
+    assert all(i.get("birim_id") == bt for i in izlenen), izlenen
+    y, _ = gir("yonetici")
+    assert any(i.get("birim_id") != bt for i in y.get("/api/risk/seyri").json()["izlenen"])
+
+
 def test_yonetici_kullanici_ekler_ve_sifreyle_girilir(gir, monkeypatch):
     c, _ = gir("yonetici")
     assert c.get("/api/risk").status_code == 200

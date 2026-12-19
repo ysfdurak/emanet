@@ -680,12 +680,13 @@ def tek_kisiye_kalanlar(con: sqlite3.Connection, gun_sayisi: int = 7, simdi: dat
         giden = [p for p in yetkin if p in izinli]
         if giden and len(kalan) <= 1:
             konular.append(dict(
-                kategori_id=k["id"], ad=k["ad"], birim=k["birim"], kritiklik=k["kritiklik"],
+                kategori_id=k["id"], ad=k["ad"], birim=k["birim"], birim_id=k["birim_id"], kritiklik=k["kritiklik"],
                 kart_var=bool(k["kart_var"]),
                 izindeki_yetkinler=[v["kisiler"][p]["ad"] for p in giden],
                 kalan_yetkinler=[v["kisiler"][p]["ad"] for p in kalan],
                 durum="yedeksiz" if not kalan else 'tek kişi'))
     konular.sort(key=lambda x: (x["durum"] != "yedeksiz", -x["kritiklik"]))
     return dict(baslangic=bas, bitis=bit,
-                izinliler=[dict(ad=i["ad"], baslangic=i["baslangic"], bitis=i["bitis"], tur=i["tur"])
+                # kisi_id: liderin ekip süzgeci (yetki.ekibe_suz) satırı tanısın; yoksa başka ekibin izni ve raporu görünür
+                izinliler=[dict(kisi_id=i["kisi_id"], ad=i["ad"], baslangic=i["baslangic"], bitis=i["bitis"], tur=i["tur"])
                            for i in izinli.values()], konular=konular)

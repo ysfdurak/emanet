@@ -66,7 +66,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .liste>li:first-child{border-top:0}
 .liste .govde{flex:1;min-width:0}
 .kucuk{font-size:.82rem;color:var(--soluk)}
-.not{border-left:3px solid var(--vurgu);background:var(--vurgu-acik);padding:.6rem .8rem;border-radius:0 8px 8px 0;margin:.7rem 0}
+.not{border-left:3px solid var(--vurgu);background:var(--vurgu-acik);padding:.6rem .8rem;border-radius:0 8px 8px 0;margin:.7rem 0;overflow-wrap:anywhere}
 .uyari{border-left-color:var(--sari);background:var(--sari-z)}
 .tablo-sar{overflow-x:auto;margin:0 -1rem;padding:0 1rem}
 table{border-collapse:collapse;width:100%;font-size:.86rem}
@@ -223,3 +223,4 @@ details.devam>summary{cursor:pointer;padding:.5rem 0;font-weight:600;color:var(-
 /* Kullanıcının yazdığı metin (çağrı metni, not, mesaj): boşluksuz uzun sözcük ekranı yana taşırmasın. Ön test (18 Aralık 2026):
    590 harflik tek sözcük kuyruğu ve çağrı ekranını 390 px telefonda 5900 px genişletiyordu. */
 [translate="no"],.govde,.liste li{overflow-wrap:anywhere;min-width:0}
+h2,h3{overflow-wrap:anywhere}
