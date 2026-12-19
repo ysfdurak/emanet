@@ -33,6 +33,16 @@ CREATE TABLE IF NOT EXISTS kullanici (
     lokasyon_id    INTEGER          -- depo ayrımı: verilirse uzman ve lider yalnız o depoyu görür
 );
 
+-- Açık oturumlar (19 Aralık 2026 kullanıcı kararı: çıkış yalnız o cihazı kapatır). Jeton imzalıdır ama tek başına
+-- yetmez: içindeki oturum kimliğinin özeti burada olmalı. Çıkış yalnız o satırı siler; kopyalanmış jeton çıkıştan sonra
+-- çalışmaz, kişinin öteki cihazları açık kalır. Şifre değişimi ve hesabı kapatma oturum_surumu ile hepsini düşürür.
+-- Demo sıfırlamasında silinmez (TABLOLAR'da yok); süresi dolanlar girişte silinir.
+CREATE TABLE IF NOT EXISTS oturum (
+    ozet          TEXT PRIMARY KEY,   -- oturum kimliğinin SHA-256 özeti (kimliğin kendisi saklanmaz)
+    kullanici_id  INTEGER NOT NULL,
+    bitis         INTEGER NOT NULL    -- Unix saniye
+);
+
 -- Yetki değişikliklerinin kaydı: kim kime hangi rolü verdi, hangi hesabı kapattı, şifreyi kim değiştirdi.
 -- Silinmez, düzenlenmez (TABLOLAR'da yok). Şifrenin kendisi yazılmaz, yalnız "değişti" bilgisi.
 CREATE TABLE IF NOT EXISTS yetki_kaydi (

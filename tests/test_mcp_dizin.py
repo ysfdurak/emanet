@@ -37,7 +37,8 @@ def test_her_aracta_baslik_ve_isaret_var():
     for a in araclar:
         assert a.title and a.annotations and a.annotations.title == a.title
         assert a.annotations.read_only_hint is m.ARACLAR[a.name][1]
-        assert a.annotations.destructive_hint is False
+        # Çağrı kapatan, aktaran ve mesaja cevap veren araçlar yıkıcı işaretli (19 Aralık 2026 kullanıcı kararı)
+        assert a.annotations.destructive_hint is (a.name in m.YIKICI)
 
 
 def test_acik_sunucu_yalniz_okuma_araclari():

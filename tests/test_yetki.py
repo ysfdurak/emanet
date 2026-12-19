@@ -301,26 +301,44 @@ def test_cagri_acan_onizlemede_baskalarinin_cagrisini_almaz(gir):
     assert r["yol"]["yollar"] and r["yol"]["yollar"][0]["adimlar"], "kendin dene adımları kalır"
 
 
-def test_cikis_eski_oturumu_gecersiz_kilar_demo_rolunu_etkilemez(gir):
+def test_cikis_yalniz_o_cihazi_kapatir_kopyalanmis_jeton_calismaz(gir):
     """Tur 2 (19 Aralık 2026, kötü niyet testi): oturum jetonu imzalı ve sunucuda tutulmuyor; çıkış yalnız tarayıcıdaki
     çerezi siliyordu. Kopyalanmış (paylaşılan depo bilgisayarı, ağ kaydı) jeton çıkıştan sonra 12 saat çalışıyordu.
-    Şifreli hesapta çıkış oturum sürümünü artırır: o kişinin bütün açık oturumları kapanır. Demo rol hesapları bütün
-    ziyaretçilerde ortak olduğu için onlarda sürüm artmaz (bir ziyaretçinin çıkışı ötekileri düşürmesin)."""
+    Kullanıcı kararı (19 Aralık 2026, B): oturumlar sunucuda tek tek tutulur, çıkış yalnız o cihazı kapatır. Kişinin
+    telefondaki oturumu açık kalır; kopyalanmış jeton çalışmaz. Şifre değişimi bütün oturumları kapatmaya devam eder."""
     c, _ = gir("yonetici")
     assert c.post("/api/kullanicilar", json={"kullanici_adi": "cikis.deneme", "ad": "Çıkış Deneme", "rol": "talep",
                                              "acan_birim": "Sevkiyat", "sifre": "cok-uzun-sifre-3"}).status_code == 200
-    d = TestClient(api.app, base_url="https://testserver")
-    d.cookies.set("emanet_z", c.cookies.get("emanet_z"))
-    assert d.post("/api/oturum", json={"islem": "giris", "kullanici_adi": "cikis.deneme", "sifre": "cok-uzun-sifre-3"}).status_code == 200
-    eski = d.cookies.get("emanet_o")
-    assert d.get("/api/cagri").status_code == 200
-    assert d.post("/api/oturum", json={"islem": "cikis"}).status_code == 200
+
+    def cihaz():
+        d = TestClient(api.app, base_url="https://testserver")
+        d.cookies.set("emanet_z", c.cookies.get("emanet_z"))
+        assert d.post("/api/oturum", json={"islem": "giris", "kullanici_adi": "cikis.deneme",
+                                           "sifre": "cok-uzun-sifre-3"}).status_code == 200
+        return d
+
+    bilgisayar, telefon = cihaz(), cihaz()
+    eski = bilgisayar.cookies.get("emanet_o")
+    assert bilgisayar.get("/api/cagri").status_code == 200
+    assert bilgisayar.post("/api/oturum", json={"islem": "cikis"}).status_code == 200
     saldirgan = TestClient(api.app, base_url="https://testserver")
     saldirgan.cookies.set("emanet_z", c.cookies.get("emanet_z"))
     saldirgan.cookies.set("emanet_o", eski)
     assert saldirgan.get("/api/cagri").status_code == 401, "çıkıştan sonra kopyalanmış jeton çalışmaz"
+    assert telefon.get("/api/cagri").status_code == 200, "çıkış kişinin öteki cihazını kapatmaz"
+    # İmzası bozuk ya da başka kişinin oturum kimliğini taşıyan jetonla çıkış başkasının oturumunu kapatamaz
+    tel = telefon.cookies.get("emanet_o")
+    uid, bitis, surum, sid, _ = tel.split(".")
+    sahte = TestClient(api.app, base_url="https://testserver")
+    sahte.cookies.set("emanet_o", f"{uid}.{bitis}.{surum}.{sid}.{'0' * 64}")
+    assert sahte.post("/api/oturum", json={"islem": "cikis"}).status_code == 200
+    assert telefon.get("/api/cagri").status_code == 200, "imzasız jetonla çıkış öteki oturumu kapatmaz"
     # Demo rolünde çıkış başka ziyaretçinin aynı roldeki oturumunu düşürmez
     a, _ = gir("lider")
     b, _ = gir("lider")
+    a_eski = a.cookies.get("emanet_o")
     assert a.post("/api/oturum", json={"islem": "cikis"}).status_code == 200
     assert b.get("/api/risk").status_code == 200
+    kopya = TestClient(api.app, base_url="https://testserver")
+    kopya.cookies.set("emanet_o", a_eski)
+    assert kopya.get("/api/risk").status_code == 401, "demo rolünde de kopyalanmış jeton çıkıştan sonra çalışmaz"

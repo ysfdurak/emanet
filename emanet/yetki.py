@@ -119,25 +119,57 @@ def _anahtar(ana: sqlite3.Connection) -> bytes:
     return a.encode()
 
 
+def _oturum_ozeti(sid: str) -> str:
+    return hashlib.sha256(sid.encode()).hexdigest()
+
+
 def jeton_uret(ana: sqlite3.Connection, k: dict) -> str:
-    bitis = int(time.time()) + OMUR_SN
-    govde = f"{k['id']}.{bitis}.{k['oturum_surumu']}"
+    """Yeni oturum: sunucuda tek satır (oturum tablosu) ve imzalı jeton. Her giriş ayrı oturumdur (her cihaz)."""
+    simdi = int(time.time())
+    bitis = simdi + OMUR_SN
+    sid = secrets.token_hex(16)
+    ana.execute("DELETE FROM oturum WHERE bitis<?", (simdi,))
+    ana.execute("INSERT INTO oturum (ozet, kullanici_id, bitis) VALUES (?,?,?)", (_oturum_ozeti(sid), k["id"], bitis))
+    ana.commit()
+    govde = f"{k['id']}.{bitis}.{k['oturum_surumu']}.{sid}"
     return govde + "." + hmac.new(_anahtar(ana), govde.encode(), "sha256").hexdigest()
 
 
-def jeton_coz(ana: sqlite3.Connection, con: sqlite3.Connection, jeton: str) -> dict | None:
+def _jeton_parcalari(ana: sqlite3.Connection, jeton: str) -> tuple[int, int, str, str] | None:
     try:
-        uid, bitis, surum, imza = jeton.split(".")
-        govde = f"{uid}.{bitis}.{surum}"
+        uid, bitis, surum, sid, imza = jeton.split(".")
+        govde = f"{uid}.{bitis}.{surum}.{sid}"
         if not hmac.compare_digest(imza, hmac.new(_anahtar(ana), govde.encode(), "sha256").hexdigest()):
             return None
-        if int(bitis) < time.time():
+        return int(uid), int(bitis), surum, sid
+    except (ValueError, TypeError):
+        return None
+
+
+def jeton_coz(ana: sqlite3.Connection, con: sqlite3.Connection, jeton: str) -> dict | None:
+    p = _jeton_parcalari(ana, jeton)
+    if not p or p[1] < time.time():
+        return None
+    uid, _, surum, sid = p
+    try:
+        # Oturum sunucuda açık mı (çıkışla silinir)? Eski biçim (oturum kimliksiz) jeton yeniden giriş ister.
+        if not ana.execute("SELECT 1 FROM oturum WHERE ozet=? AND kullanici_id=?", (_oturum_ozeti(sid), uid)).fetchone():
             return None
-        k = kullanici(con, int(uid))
-    except (ValueError, sqlite3.Error):
+        k = kullanici(con, uid)
+    except sqlite3.Error:
         return None
     # Şifre değişince ya da kullanıcı kapatılınca eski oturumlar geçersiz olur.
     return k if k and k["aktif"] and str(k["oturum_surumu"]) == surum else None
+
+
+def oturumu_kapat(ana: sqlite3.Connection, jeton: str) -> bool:
+    """Çıkış: yalnız bu jetonun oturumunu siler (kişinin öteki cihazları açık kalır). İmzasız jeton yok sayılır."""
+    p = _jeton_parcalari(ana, jeton)
+    if not p:
+        return False
+    n = ana.execute("DELETE FROM oturum WHERE ozet=? AND kullanici_id=?", (_oturum_ozeti(p[3]), p[0])).rowcount
+    ana.commit()
+    return bool(n)
 
 
 def kullanici(con: sqlite3.Connection, uid: int) -> dict | None:
@@ -164,16 +196,28 @@ def disariya(k: dict) -> dict:
 
 # ------------------------------------------------------------------ satır denetimleri
 
-def _sahibi_mi(k: dict, c) -> bool:
+def ad_eslesmesi_acik(con: sqlite3.Connection) -> bool:
+    """Hesaptan önce açılmış (döküm, eski) çağrı adı ve bölümü tutan çalışana mı görünür? Yönetici eski çağrıları
+    "Eski çağrıları hesaplara bağla" ekranıyla bir kez bağlayıp ad eşleşmesini kapatır (19 Aralık 2026 kullanıcı
+    kararı B): aynı bölümde aynı adlı iki çalışan birbirinin eski çağrılarını görüyordu. Kapanınca sahiplik yalnız
+    hesap kimliğine dayanır."""
+    from .db import meta_al
+    return meta_al(con, "ad_eslesmesi") != "kapali"
+
+
+def _sahibi_mi(k: dict, c, ad_ile: bool = True) -> bool:
     if c["acan_kullanici_id"] is not None:
         return c["acan_kullanici_id"] == k["id"]
-    # Kullanıcı hesabından önce (döküm, eski kayıt) açılmış çağrı: adı ve bölümü tutan çalışanındır.
-    return bool(c["acan_kisi"]) and c["acan_kisi"] == k["ad"] and (not k.get("acan_birim") or c["acan_birim"] == k["acan_birim"])
+    # Kullanıcı hesabından önce (döküm, eski kayıt) açılmış çağrı: ad eşleşmesi açıksa adı ve bölümü tutan çalışanındır.
+    return ad_ile and bool(c["acan_kisi"]) and c["acan_kisi"] == k["ad"] and (
+        not k.get("acan_birim") or c["acan_birim"] == k["acan_birim"])
 
 
-def cagri_kosulu(k: dict) -> tuple[str, list]:
-    """Çağrı listesine eklenecek SQL koşulu (c = cagri, k = kategori)."""
+def cagri_kosulu(k: dict, ad_ile: bool = True) -> tuple[str, list]:
+    """Çağrı listesine eklenecek SQL koşulu (c = cagri, k = kategori). ad_ile: ad_eslesmesi_acik(con)."""
     if k["rol"] == T:
+        if not ad_ile:
+            return "(c.acan_kullanici_id=?)", [k["id"]]
         return ("(c.acan_kullanici_id=? OR (c.acan_kullanici_id IS NULL AND c.acan_kisi=?" +
                 (" AND c.acan_birim=?" if k.get("acan_birim") else "") + "))",
                 [k["id"], k["ad"]] + ([k["acan_birim"]] if k.get("acan_birim") else []))
@@ -193,7 +237,7 @@ def cagri_denetle(con: sqlite3.Connection, k: dict, cagri_id: int, islem: str | 
     depoda = not k.get("lokasyon_id") or c["lokasyon_id"] in (None, k["lokasyon_id"])
     ekipte = (c["birim_id"] == k.get("ekip") and depoda) or bool(k.get("kisi_id") and c["atanan_kisi_id"] == k["kisi_id"])
     if islem is None:
-        ok = _sahibi_mi(k, c) or (k["rol"] != T and ekipte)
+        ok = _sahibi_mi(k, c, ad_eslesmesi_acik(con)) or (k["rol"] != T and ekipte)
     elif k["rol"] == U:
         ok = bool(k.get("kisi_id")) and c["atanan_kisi_id"] == k["kisi_id"]
     else:
@@ -248,7 +292,7 @@ def onay_durumu(con: sqlite3.Connection, cagri_id: int | None) -> str | None:
     sefler = [dict(r) for r in con.execute(
         "SELECT id, ad, acan_birim FROM kullanici WHERE rol='talep' AND bolum_sefi=1 AND aktif=1 AND acan_birim=?",
         (c["acan_birim"] or "",))]
-    if any(_sahibi_mi(s, c) for s in sefler):
+    if any(_sahibi_mi(s, c, ad_eslesmesi_acik(con)) for s in sefler):
         return "sef_kendi"
     return "sef" if sefler else "sef_yok"
 
@@ -271,7 +315,7 @@ def _onay_denetle(con: sqlite3.Connection, k: dict, cagri_id: int | None) -> str
     if not c:
         raise PermissionError(__('Bu mesaja cevap verme yetkin yok.'))
     durum = onay_durumu(con, cagri_id)
-    if _sahibi_mi(k, c):
+    if _sahibi_mi(k, c, ad_eslesmesi_acik(con)):
         raise PermissionError(__('Kendi talebini onaylayamazsın; onayı sistem yöneticisi verir.') if durum == "sef_kendi"
                               else __('Kendi talebini onaylayamazsın.'))
     if durum in YONETICI_ONAYI:
@@ -494,6 +538,50 @@ def lidere_suz(con_al):
             return lider_suz(con_al(), kim(), f(*a, **kw))
         return ic
     return sar
+
+
+# ------------------------------------------------------------------ eski çağrıları hesaplara bağlama
+
+def eslestirme_listesi(con: sqlite3.Connection) -> dict:
+    """Hesaba bağlanmamış eski çağrılar (ad + bölüm grupları) ve bağlanabilecek çağrı açan hesapları. Öneri: aynı adlı
+    ve aynı bölümlü (ya da bölümsüz) tek hesap varsa o; birden çok ya da hiç yoksa yönetici seçer."""
+    hesaplar = [dict(r) for r in con.execute(
+        "SELECT id, ad, kullanici_adi, acan_birim FROM kullanici WHERE rol='talep' AND aktif=1 ORDER BY ad, id")]
+    gruplar = []
+    for r in con.execute("SELECT acan_kisi AS ad, acan_birim AS birim, COUNT(*) AS sayi, MAX(acilis) AS son FROM cagri "
+                         "WHERE acan_kullanici_id IS NULL AND COALESCE(acan_kisi,'')<>'' GROUP BY 1, 2 "
+                         "ORDER BY 3 DESC, 1 LIMIT 500"):
+        aday = [h for h in hesaplar if h["ad"] == r["ad"] and (not h["acan_birim"] or h["acan_birim"] == r["birim"])]
+        gruplar.append(dict(r, oneri_id=aday[0]["id"] if len(aday) == 1 else None, aday_sayisi=len(aday)))
+    return dict(ad_eslesmesi=ad_eslesmesi_acik(con), gruplar=gruplar, hesaplar=hesaplar)
+
+
+def eslestir(con: sqlite3.Connection, yapan: str, eslesmeler: list[dict]) -> int:
+    """Seçilen grupları hesaba bağlar (yalnız henüz bağlanmamış çağrılar); her bağlama yetki geçmişine yazılır."""
+    toplam = 0
+    for e in eslesmeler:
+        h = con.execute("SELECT id, kullanici_adi FROM kullanici WHERE id=? AND rol='talep' AND aktif=1",
+                        (e["kullanici_id"],)).fetchone()
+        if not h:
+            raise ValueError(__('Eski çağrılar yalnız açık bir çağrı açan hesabına bağlanır.'))
+        n = con.execute("UPDATE cagri SET acan_kullanici_id=? WHERE acan_kullanici_id IS NULL AND acan_kisi=? "
+                        "AND COALESCE(acan_birim,'')=COALESCE(?,'')", (h["id"], e["ad"], e.get("birim"))).rowcount
+        if n:
+            kayit(con, yapan, h["kullanici_adi"], "eslestirme", f"{n} eski çağrı: {e['ad']} · {e.get('birim') or '-'}")
+            toplam += n
+    con.commit()
+    return toplam
+
+
+def ad_eslesmesini_kapat(con: sqlite3.Connection, yapan: str) -> int:
+    """Ad eşleşmesini kapatır; bağlanmadan kalan eski çağrı sayısını döner (onlar yalnız ekip ve yöneticiye görünür)."""
+    from .db import meta_yaz
+    kalan = con.execute("SELECT COUNT(*) FROM cagri WHERE acan_kullanici_id IS NULL AND COALESCE(acan_kisi,'')<>''"
+                        ).fetchone()[0]
+    meta_yaz(con, "ad_eslesmesi", "kapali")
+    kayit(con, yapan, "-", "ad_eslesmesi_kapandi", f"bağlanmadan kalan eski çağrı: {kalan}")
+    con.commit()
+    return kalan
 
 
 def kayit(con: sqlite3.Connection, yapan: str, hedef: str, islem: str, ayrinti: str = "") -> None:
