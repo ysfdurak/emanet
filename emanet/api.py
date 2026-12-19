@@ -140,8 +140,11 @@ def giris_kipi() -> str:
 
 
 def yerel_mi() -> bool:
-    """Kendi verisiyle kurulmuş (python -m emanet.yerel) veritabanı mı? O zaman demo verisi üretilmez."""
-    return meta_al(ana_con, "mod") == "yerel"
+    """Kendi verisiyle kurulmuş (python -m emanet.yerel) veritabanı mı? O zaman demo verisi üretilmez.
+    Ana bağlantı yalnız KILIT altında kullanılır: ara katman bunu kilitsiz çağırıyordu, aynı anda başka bir iş parçacığı
+    aynı bağlantıda oturum anahtarını okurken sorgular karıştı ve oturumlar düştü (gece yük testi, 19 Aralık 2026)."""
+    with KILIT:
+        return meta_al(ana_con, "mod") == "yerel"
 
 
 class Ziyaretciler:
