@@ -5,6 +5,7 @@ Ağırlıklar (alan uzmanı gözüyle): depo çalışanları ve şefler gün boy
 ekranına arada bir bakar. Menü düğmeleriyle gezilir (kullanıcı gibi).
 Çalıştırma: python ../ysfdurak.com/sablonlar/kurum-paketi/yuk/tarayici.py --senaryo tests/yuk/senaryo.py ...
 """
+import os
 import random
 
 ROLLER = {"acan": 6, "cozen": 2, "yonetici": 1}
@@ -24,9 +25,19 @@ UYGULAMA_ROLU = {"acan": "talep", "cozen": "uzman", "yonetici": "yonetici"}
 
 def basla(sayfa, adres, rol):
     sayfa.goto(adres)
-    sayfa.wait_for_selector("[data-rol], #nav button[data-alan]")
+    sayfa.wait_for_selector("[data-rol], #nav button[data-alan], #girisform")
     if sayfa.query_selector("[data-rol]"):
         sayfa.click(f"[data-rol={UYGULAMA_ROLU[rol]}]")
+    elif sayfa.query_selector("#girisform"):
+        # Kurum kipi (EMANET_ZIYARETCI=0): kullanıcı adı ve şifreyle giriş. Hesapları yük testi kabında
+        # tools/yuk_kurum_tohum.py açar (yuk-<rol>); şifre YUK_EMANET_SIFRE (19 Aralık 2026: senaryo bu ekranı
+        # bilmediği için kurum kaydı yalnız statik dosyalardan oluşuyordu).
+        sifre = os.environ.get("YUK_EMANET_SIFRE")
+        if not sifre:
+            raise RuntimeError("Kurum kipinde giriş ekranı: YUK_EMANET_SIFRE verilmeli (tools/yuk_kurum_tohum.py)")
+        sayfa.fill("#gk", "yuk-" + UYGULAMA_ROLU[rol])
+        sayfa.fill("#gs", sifre)
+        sayfa.click("#girisform button[type=submit]")
     sayfa.wait_for_selector("#nav button[data-alan]")
 
 

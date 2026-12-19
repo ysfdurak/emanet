@@ -52,7 +52,7 @@ KURALLAR: list[tuple[str, re.Pattern, set]] = [(y, re.compile(d + r"$"), r) for 
     ("POST", r"/api/cagri/\d+/(isleme-al|soru|aktar|kapat)", DESTEK),
     ("POST", r"/api/cagri/\d+/(yeniden-ata|mudur-karari)", YONETIM),
     ("GET", r"/api/kartlar", DESTEK),
-    ("GET", r"/api/cihaz/[^/]+", DESTEK),
+    ("GET", r"/api/cihaz/[^/]+", HEPSI),                  # çağrı formu: talep yalnız kayıt ve sayıları alır (api.cihaz)
     ("GET", r"/api/egitim-icerigi/\d+", DESTEK),
     ("GET", r"/api/personel/\d+/alisma", DESTEK),         # uzman yalnız kendisi: kisi_denetle()
     ("GET", r"/api/(ozet|olcumler|risk|risk\.csv|risk/seyri|risk/firsatlar|tek-kisiye-kalanlar|izinler|plan/takip"
@@ -111,11 +111,14 @@ def _anahtar(ana: sqlite3.Connection) -> bytes:
     v = os.environ.get("EMANET_OTURUM_ANAHTARI")
     if v:
         return v.encode()
-    from .db import meta_al, meta_yaz
-    a = meta_al(ana, "oturum_anahtari")
+    from . import db
+    a = db.meta_al(ana, "oturum_anahtari")
     if not a:
-        a = secrets.token_hex(32)
-        meta_yaz(ana, "oturum_anahtari", a)
+        # Var olan anahtarın üstüne asla yazılmaz: okuma bir kez boş dönerse (eşzamanlı kullanım, kilitli dosya) yenisi
+        # yazılınca o ana kadar verilen bütün oturumlar geçersiz oluyordu (19 Aralık 2026). Yoksa eklenir, sonra okunur.
+        ana.execute("INSERT OR IGNORE INTO meta(anahtar, deger) VALUES('oturum_anahtari', ?)", (secrets.token_hex(32),))
+        ana.commit()
+        a = ana.execute("SELECT deger FROM meta WHERE anahtar='oturum_anahtari'").fetchone()[0]
     return a.encode()
 
 
