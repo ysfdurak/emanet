@@ -526,7 +526,10 @@ def risk_haritasi(sadece: str = "hepsi", birim: str | None = None) -> dict:
         veri = risk.veri_bilgisi(con)
     tum_ozet = risk.ozet(h)
     if birim:
-        h = [r for r in h if birim.lower() in r["birim"].lower()]
+        birimler = sorted({r["birim"] for r in h})
+        if not any(usta.kucult(birim) in usta.kucult(b) for b in birimler):  # bilinmeyen birim sessiz boş dönmez
+            raise ValueError(__('Birim bulunamadı: \'{0}\'. Birimler: {1}', [birim, ", ".join(birimler)]))
+        h = [r for r in h if usta.kucult(birim) in usta.kucult(r["birim"])]
     sadece = _secim(sadece, ("hepsi", "kirmizi", "sari", "seyrek"), "sadece")
     if sadece in ("kirmizi", "sari", "seyrek"):
         h = [r for r in h if r["seviye"] == sadece]
