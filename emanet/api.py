@@ -750,12 +750,19 @@ def oturum(i: OturumIstek, request: Request):
         else:
             r = con.execute("SELECT id, sifre FROM kullanici WHERE kullanici_adi=? AND aktif=1 AND sifre IS NOT NULL",
                             ((i.kullanici_adi or "").strip().lower(),)).fetchone()
-            if r and not yetki.sifre_dogru(i.sifre or "", r["sifre"]):
-                r = None
-        if not r:
-            _say("giris", ip)
-            raise HTTPException(401, __('Kullanıcı adı ya da şifre yanlış.'))
+            r = dict(r) if r else None
+    # Şifre özeti (scrypt, ~50-100 ms işlemci) kilit DIŞINDA denetlenir. Kilit altındayken vardiya başında art arda gelen
+    # girişler bütün istekleri (ara katman da kilidi bekler) sıraya sokuyordu: kurum yük testinde statik dosyalar bile
+    # p95 2 sn oldu (19 Aralık 2026). Test: tests/test_giris_siniri.py.
+    if r and i.islem != "demo" and not yetki.sifre_dogru(i.sifre or "", r["sifre"]):
+        r = None
+    if not r:
+        _say("giris", ip)
+        raise HTTPException(401, __('Kullanıcı adı ya da şifre yanlış.'))
+    with KILIT:
         k = yetki.kullanici(con, r["id"])
+        if not k or not k["aktif"]:   # denetim sırasında hesap kapandıysa
+            raise HTTPException(401, __('Kullanıcı adı ya da şifre yanlış.'))
         return _cerezli(dict(kim=yetki.disariya(k)), yetki.jeton_uret(ana_con, k))
 
 

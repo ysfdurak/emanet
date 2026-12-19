@@ -61,3 +61,32 @@ def test_cagri_acan_cihaz_numarasinda_kaydi_gorur_eski_cagrilari_gormez():
     u = TestClient(api.app, base_url="https://testserver")
     assert u.post("/api/oturum", json={"islem": "demo", "rol": "uzman"}).status_code == 200
     assert u.get("/api/cihaz/" + no).json()["cagrilar"], "uzman cihazın geçmişini görür"
+
+
+def test_sifre_denetimi_kilidi_tutmaz(monkeypatch, tmp_path):
+    """Şifre özeti (scrypt) kilit dışında denetlenir: vardiya başında art arda gelen girişler öteki istekleri bekletmez
+    (kurum yük testi, 19 Aralık 2026: statik dosyalar bile p95 2 sn). Eski kodda denetim KILIT altındaydı."""
+    import threading
+    from emanet import yetki
+    from emanet.yetki import sifre_ozeti
+    api.con.execute("INSERT OR REPLACE INTO kullanici(kullanici_adi, ad, rol, sifre, demo) VALUES('kilit.deneme','Kilit Deneme','talep',?,0)",
+                    (sifre_ozeti("cok-uzun-sifre-9"),))
+    api.con.commit()
+    asil, kilitte = yetki.sifre_dogru, []
+
+    def izle(sifre, ozet):
+        sonuc = {}
+        t = threading.Thread(target=lambda: sonuc.setdefault("aldi", api.KILIT.acquire(timeout=2)) and api.KILIT.release())
+        t.start()
+        t.join()
+        kilitte.append(not sonuc.get("aldi"))
+        return asil(sifre, ozet)
+    monkeypatch.setattr(yetki, "sifre_dogru", izle)
+    try:
+        c = TestClient(api.app, base_url="https://testserver")
+        r = c.post("/api/oturum", json={"islem": "giris", "kullanici_adi": "kilit.deneme", "sifre": "cok-uzun-sifre-9"})
+        assert r.status_code == 200, r.text
+        assert kilitte == [False], "şifre denetimi sırasında KILIT tutuluyordu"
+    finally:
+        api.con.execute("DELETE FROM kullanici WHERE kullanici_adi='kilit.deneme'")
+        api.con.commit()
