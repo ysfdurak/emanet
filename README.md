@@ -85,7 +85,9 @@ Portföyün ortak güvenlik temeline göre kuruldu (ysfdurak.com → `docs/GUVEN
   ekip lideri kendi ekibinin çağrılarını, risk haritasını ve ölçülerini; yönetici her şeyi. Kural
   sunucuda (`emanet/yetki.py`); kuralı yazılmamış yeni bir uç yalnız yöneticiye açılır. Demoda rol
   seçilerek şifresiz girilir; kurumda kullanıcı adı ve şifre (scrypt), imzalı `HttpOnly` oturum çerezi,
-  şifre değişince eski oturumlar düşer. Uzman ve lidere depo verilirse yalnız o depoyu görür; işten
+  şifre değişince eski oturumlar düşer. Oturumlar sunucuda tek tek tutulur: çıkış yalnız o cihazı kapatır,
+  kopyalanmış jeton çıkıştan sonra çalışmaz. Hesap açılmadan önceki (döküm, eski) çağrıları yönetici Kullanıcılar →
+  "Eski çağrıları hesaplara bağla" ile bir kez bağlar ve ad eşleşmesini kapatır; sonra sahiplik yalnız hesaba dayanır. Uzman ve lidere depo verilirse yalnız o depoyu görür; işten
   ayrılan kişinin hesabı kendiliğinden kapanır; son yönetici kapatılamaz. Aynı kural Claude bağlantısında
   (MCP) ve dışa aktarımlarda da geçerli. Uzman başka ekiplerin eski çağrılarında metin ve çözen yerine çözüm
   adımlarını görür; lider yalnız kendi ekibinin konu sürelerini değiştirir; "zaten bildirildi" kutusu başkasının
@@ -182,6 +184,10 @@ yönetici yetkisindedir. Herkese açık salt okunur bağlantı (`EMANET_MCP_HERK
 MCP varsayılan **kapalı**: kurum kurulumunda yapay zekâ bağlantısı yalnız kurum açarsa çalışır (portföy demosunda `deploy/docker-compose.ortak.yml` açar).
 MCP ortak demo verisiyle çalışır, ziyaretçi kopyalarını görmez. 28 araç; her birinde İngilizce başlık ve
 salt okunurluk işareti (`readOnlyHint`) vardır, 20'si veri değiştirmez (`tests/test_mcp_dizin.py` gerçekten yazmadıklarını dener).
+Araç listesi anahtarın rolüyle sınırlıdır: çağrı açan risk ve kişi araçlarının adlarını bile görmez. Çağrı kapatan,
+aktaran ve Teams mesajına cevap veren araçlar `destructiveHint` taşır (istemci her çağrıda onay ister). Çalışanların
+yazdığı serbest metin (çağrı metni, çözüm adımları, mesajlar) yanıtta `{"kullanici_metni": "…"}` biçiminde ayrı alanda
+gelir; talimat sanılmasın diye (`tests/test_kararlar_19_aralik.py`).
 
 **Herkese açık salt okunur bağlantı:** `EMANET_MCP_HERKESE=1` ile anahtarsız `/mcp` isteği yalnız bu 20 okuma aracını
 görür; yazan 8 araç (çağrı açma, kapatma, aktarma, devir başlatma, süre ayarlama, geçiş kaydı, mesaja cevap, çağrı ilerletme)

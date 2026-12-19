@@ -708,14 +708,13 @@ def oturum_bilgi(request: Request):
 @api.post("/api/oturum")
 def oturum(i: OturumIstek, request: Request):
     if i.islem == "cikis":
-        # Jeton imzalı ve sunucuda tutulmuyor: çerezi silmek kopyalanmış jetonu durdurmazdı (Tur 2, 19 Aralık 2026).
-        # Şifreli hesapta oturum sürümü artar, o kişinin bütün oturumları kapanır. Demo rol hesapları bütün
-        # ziyaretçilerde ortaktır: onlarda artmaz (bir ziyaretçinin çıkışı ötekileri düşürmesin).
-        with KILIT:
-            k = _oturum({a.lower(): d for a, d in request.headers.items()})
-            if k and not k.get("demo"):
-                con.execute("UPDATE kullanici SET oturum_surumu=oturum_surumu+1 WHERE id=?", (k["id"],))
-                con.commit()
+        # Çıkış yalnız bu cihazın oturumunu kapatır (19 Aralık 2026 kullanıcı kararı B): oturum sunucuda tek tek tutulur,
+        # çıkış o satırı siler. Kopyalanmış jeton çıkıştan sonra çalışmaz; kişinin öteki cihazları ve aynı demo rolündeki
+        # başka ziyaretçiler etkilenmez. (Tur 2'de çıkış oturum sürümünü artırıp bütün cihazları kapatıyordu.)
+        cerez = SimpleCookie({a.lower(): d for a, d in request.headers.items()}.get("cookie", ""))
+        if yetki.CEREZ in cerez:
+            with KILIT:
+                yetki.oturumu_kapat(ana_con, cerez[yetki.CEREZ].value)
         return _cerezli(dict(kim=None), None)
     ip = gercek_ip(request.client.host if request.client else "", {k.lower(): v for k, v in request.headers.items()})
     if _sinir_asildi("giris", ip, 20):
@@ -818,6 +817,41 @@ def yetki_gecmisi(limit: int = Query(100, ge=1, le=1000)):
                                              "ORDER BY id DESC LIMIT ?", (limit,))]
 
 
+class EslesmeIstek(BaseModel):
+    ad: str = Field(min_length=1, max_length=200)
+    birim: str | None = Field(None, max_length=200)
+    kullanici_id: int = Field(ge=1, le=2 ** 62)
+
+
+class EslestirIstek(BaseModel):
+    eslesmeler: list[EslesmeIstek] = Field(min_length=1, max_length=500)
+
+
+@api.get("/api/eslestir")
+def eslestir_listesi():
+    """Eski çağrıları hesaplara bağlama ekranı (yalnız yönetici; kural yazılmamış uç: yetki.izinli varsayılanı)."""
+    with KILIT:
+        return yetki.eslestirme_listesi(con)
+
+
+@api.post("/api/eslestir")
+def eslestir(i: EslestirIstek):
+    with KILIT:
+        try:
+            n = yetki.eslestir(con, (yetki.kim() or {}).get("kullanici_adi") or "sistem",
+                               [e.model_dump() for e in i.eslesmeler])
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return dict(baglanan=n, **yetki.eslestirme_listesi(con))
+
+
+@api.post("/api/eslestir/kapat")
+def ad_eslesmesini_kapat():
+    with KILIT:
+        kalan = yetki.ad_eslesmesini_kapat(con, (yetki.kim() or {}).get("kullanici_adi") or "sistem")
+        return dict(kalan=kalan, **yetki.eslestirme_listesi(con))
+
+
 def _kim() -> dict:
     return yetki.kim() or {"rol": "yonetici", "id": 0, "ad": ""}
 
@@ -877,7 +911,7 @@ def tanimlar():
         if d["ornek_metinler"] and k["rol"] != "yonetici":
             # Kendi verisiyle kurulumda örnekler gerçek çağrılardır: herkes yalnız görebildiği çağrılardan örnek alır
             # (ön test, 18 Aralık 2026: çağrı açan herkesin en yeni çağrı metnini görüyordu).
-            kosul, arg = yetki.cagri_kosulu(k)
+            kosul, arg = yetki.cagri_kosulu(k, yetki.ad_eslesmesi_acik(con))
             d["ornek_metinler"] = [r[0][:90] for r in con.execute(
                 "SELECT c.metin FROM cagri c JOIN kategori k ON k.id=c.kategori_id WHERE c.kaynak='usta' AND " + kosul +
                 " ORDER BY c.id DESC LIMIT 6", arg)]
@@ -1127,7 +1161,7 @@ def cagri_liste(durum: str = "acik", birim_id: int | None = None, kisi_id: int |
                 kategori_id: int | None = None, limit: int = 50, lokasyon_id: int | None = None):
     with KILIT:
         return usta.cagrilari_listele(con, durum, birim_id, kisi_id, kategori_id, limit, lokasyon_id,
-                                      yetki_kosulu=yetki.cagri_kosulu(_kim()))
+                                      yetki_kosulu=yetki.cagri_kosulu(_kim(), yetki.ad_eslesmesi_acik(con)))
 
 
 @api.get("/api/cagri/{cagri_id}")

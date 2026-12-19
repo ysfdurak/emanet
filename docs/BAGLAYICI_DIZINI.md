@@ -25,7 +25,7 @@ Kendi Claude bağlayıcın anahtarla (başlıkta `Authorization: Bearer …`) ç
 | --- | --- |
 | Uzak sunucu, HTTPS | `https://emanet.ysfdurak.com/mcp` (Streamable HTTP, durumsuz) |
 | Kimlik doğrulama | Yok: anahtarsız bağlantı salt okunur ve yalnız sentetik demo verisini görür; yazan araçlar listede yoktur |
-| Her araçta `title` ve `readOnlyHint` / `destructiveHint` | Var (İngilizce başlık); `tests/test_mcp_dizin.py` hem işaretleri hem okuma araçlarının veritabanına gerçekten yazmadığını dener |
+| Her araçta `title` ve `readOnlyHint` / `destructiveHint` | Var (İngilizce başlık); `tests/test_mcp_dizin.py` hem işaretleri hem okuma araçlarının veritabanına gerçekten yazmadığını dener. Çağrı kapatma, aktarma ve mesaja cevap `destructiveHint: true` (anahtarlı bağlantıda; açık bağlantıda bu araçlar yok) |
 | Gizlilik politikası | https://ysfdurak.com/en/privacy/ (Emanet'in Claude bağlantısı paragrafı) |
 | Belgeler | https://github.com/ysfdurak/emanet#mcp |
 | Destek iletişimi | contact@ysfdurak.com |

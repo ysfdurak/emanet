@@ -1525,9 +1525,26 @@ CIZ.ilerleme = async () => {
 };
 
 const YETKI_ISLEM = {eklendi: __('eklendi'), degisti: __('değişti'), kapatildi: __('kapatıldı'), acildi: __('açıldı'), sifre: __('şifre'),
-  ayrildi: __('işten ayrıldı'), ilk_yonetici: __('ilk yönetici'), kurtarma: __('şifre kurtarma')};
+  ayrildi: __('işten ayrıldı'), ilk_yonetici: __('ilk yönetici'), kurtarma: __('şifre kurtarma'),
+  eslestirme: __('eski çağrılar bağlandı'), ad_eslesmesi_kapandi: __('ad eşleşmesi kapandı')};
+// Eski çağrıları hesaplara bağlama (19 Aralık 2026 kullanıcı kararı): hesaptan önce açılmış (döküm, eski) çağrılar ad ve
+// bölüm eşleşmesiyle sahibine görünüyordu; aynı adlı iki çalışan birbirininkini görüyordu. Yönetici grupları bir kez
+// hesaba bağlar, sonra ad eşleşmesini kapatır; sahiplik yalnız hesap kimliğine dayanır.
+const eslestirmeKarti = E => {
+  const hesapSec = g => '<select data-grup-sec aria-label="' + kacHam(__('Bağlanacak hesap: {0}', [g.ad])) + '"><option value="">' + __('Bağlama') + '</option>' +
+    E.hesaplar.map(h => `<option translate="no" value="${kacHam(h.id)}"${h.id === g.oneri_id ? " selected" : ""}>${kac(h.ad)} · ${kacHam(h.kullanici_adi)}${h.acan_birim ? " · " + kac(h.acan_birim) : ""}</option>`).join("") + '</select>';
+  return '<div class="kart" id="eslestir"><h3>' + __('Eski çağrıları hesaplara bağla') + '</h3><p class="kucuk">' +
+    (E.ad_eslesmesi
+      ? __('Hesap açılmadan önceki (döküm ya da eski) çağrılar şu an adı ve bölümü tutan çalışana görünüyor; aynı adlı iki çalışan birbirininkini görür. Grupları bir kez hesaba bağlayın, sonra ad eşleşmesini kapatın.')
+      : __('Ad eşleşmesi kapalı: eski çağrılar yalnız bağlandığı hesaba görünür. Bağlanmamış çağrıları ekip ve yönetici görür.')) + '</p>' +
+    (E.gruplar.length
+      ? '<ul class="liste">' + E.gruplar.map((g, i) => `<li data-grup="${i}"><div class="govde"><b>${kac(g.ad)}</b> <span class="kucuk">· ${kac(g.birim || "-")} · ${__('{0} çağrı', [g.sayi])}${g.aday_sayisi > 1 ? " · " + __('aynı adlı {0} hesap: seçin', [g.aday_sayisi]) : ""}</span></div>${hesapSec(g)}</li>`).join("") + '</ul>' +
+        '<p><button class="dugme" id="esbagla">' + __('Seçilenleri bağla') + '</button></p>'
+      : '<p class="kucuk">' + __('Hesaba bağlanmamış eski çağrı yok.') + '</p>') +
+    (E.ad_eslesmesi ? '<p><button class="dugme ikincil" id="eskapat">' + __('Ad eşleşmesini kapat') + '</button></p>' : '') + '</div>';
+};
 CIZ.kullanicilar = async () => {
-  const [L, G] = await Promise.all([api("kullanicilar"), api("kullanicilar/gecmis?limit=50")]);
+  const [L, G, E] = await Promise.all([api("kullanicilar"), api("kullanicilar/gecmis?limit=50"), api("eslestir")]);
   const birimSec = '<select id="ub"><option value="">-</option>' + T.birimler.map(b => `<option value="${kacHam(b.id)}">${kac(b.ad)}</option>`).join("") + '</select>';
   const kisiSec = '<select id="up"><option value="">-</option>' + T.kisiler.map(p => `<option value="${kacHam(p.id)}">${kac(p.ad)} · ${kac(p.birim)}</option>`).join("") + '</select>';
   const depoSec = '<select id="ul"><option value="">' + __('Bütün depolar') + '</option>' + (T.lokasyonlar || []).map(l => `<option value="${kacHam(l.id)}">${kac(l.ad)}</option>`).join("") + '</select>';
@@ -1546,6 +1563,7 @@ CIZ.kullanicilar = async () => {
     '<div><label for="us">' + __('Şifre (en az 10 karakter; boş bırakılırsa değişmez)') + '</label><input id="us" type="password" autocomplete="new-password" maxlength="200"></div>' +
     '<div><label style="display:flex;gap:.5rem;align-items:center;margin-top:1.6rem"><input type="checkbox" id="uak" checked style="width:auto"> ' + __('Hesap açık') + '</label></div>' +
     '</div><p><button class="dugme" id="ukaydet">' + __('Kaydet') + '</button></p></div>' +
+    eslestirmeKarti(E) +
     '<div class="kart"><h3>' + __('Yetki geçmişi') + '</h3><p class="kucuk">' + __('Kim kime hangi rolü verdi, hangi hesabı kapattı. Kayıt silinmez ve düzenlenmez; şifrenin kendisi yazılmaz.') + '</p>' +
     (G.length ? '<ul class="liste">' + G.map(g => `<li><span class="kucuk" style="min-width:6.5rem">${tarih(g.zaman)}</span><div class="govde"><b translate="no">${kacHam(g.hedef)}</b> · ${kac(YETKI_ISLEM[g.islem] || g.islem)}${g.ayrinti ? ` <span class="kucuk">· <span translate="no">${kac(g.ayrinti)}</span></span>` : ""}<div class="kucuk">${__('Yapan')}: <span translate="no">${kacHam(g.yapan)}</span></div></div></li>`).join("") + '</ul>'
       : '<p class="kucuk">' + __('Henüz kayıt yok.') + '</p>') + '</div>';
@@ -1557,6 +1575,25 @@ CIZ.kullanicilar = async () => {
     $("#uk").value = u.kullanici_adi; $("#uad").value = u.ad; $("#ur").value = u.rol; $("#ua").value = u.acan_birim || "";
     $("#up").value = u.kisi_id || ""; $("#ub").value = u.birim_id || ""; $("#ul").value = u.lokasyon_id || ""; $("#uak").checked = !!u.aktif; $("#usef").checked = !!u.bolum_sefi; $("#us").value = "";
     $("#ubaslik").textContent = __('Düzenle: {0}', [u.kullanici_adi]); alanlar(); $("#uad").focus();
+  };
+  const esbagla = $("#esbagla");
+  if (esbagla) esbagla.onclick = async () => {
+    const secim = [...document.querySelectorAll("#eslestir [data-grup]")].map(li => [E.gruplar[+li.dataset.grup], li.querySelector("select").value])
+      .filter(([, v]) => v).map(([g, v]) => ({ad: g.ad, birim: g.birim, kullanici_id: +v}));
+    if (!secim.length) return bildir(__('Bağlanacak grup seçilmedi.'));
+    try {
+      const r = await api("eslestir", {eslesmeler: secim});
+      bildir(__('{0} eski çağrı hesaba bağlandı.', [r.baglanan])); git("kullanicilar", "yenile");
+    } catch (err) { if (!(err instanceof Eskidi)) bildir(err.message); }
+  };
+  const eskapat = $("#eskapat");
+  if (eskapat) eskapat.onclick = async () => {
+    const kalan = E.gruplar.reduce((t, g) => t + g.sayi, 0);
+    if (!confirm(__('Ad eşleşmesi kapansın mı? Bağlanmamış {0} eski çağrı artık çalışanlara görünmez (ekip ve yönetici görür). Bu adım geri alınmaz.', [kalan]))) return;
+    try {
+      await api("eslestir/kapat", {});
+      bildir(__('Ad eşleşmesi kapatıldı.')); git("kullanicilar", "yenile");
+    } catch (err) { if (!(err instanceof Eskidi)) bildir(err.message); }
   };
   $("#ukaydet").onclick = async () => {
     const r = $("#ur").value;

@@ -74,10 +74,17 @@ Kişiyi değerlendiren ekranlar (risk haritası, kişi bazlı ölçüler) yalnı
 
 - **Birden çok depo:** Daha fazla → Kullanıcılar'da uzman ve lidere depo seçilirse yalnız o deponun çağrılarını ve kişilerini görür. Seçilmezse bütün depoları görür.
 - **İşten ayrılan:** Biri ayrıldı diye kaydedilince ona bağlı hesap kapanır ve açık oturumu düşer. Açtığı çağrılar ve kayıtları kalır.
+- **Eski çağrılar (döküm ya da hesaptan önce açılmış):** Kurulumdan sonra Daha fazla → Kullanıcılar → "Eski çağrıları
+  hesaplara bağla" ile her ad + bölüm grubunu bir kez doğru hesaba bağlayın, sonra "Ad eşleşmesini kapat"a basın. O ana
+  kadar eski çağrı adı ve bölümü tutan çalışana görünür (aynı adlı iki çalışan birbirininkini görür); kapandıktan sonra
+  yalnız bağlandığı hesaba. Bağlanmadan kalan çağrıları ekip ve yönetici görmeye devam eder. Adım geri alınmaz, yetki
+  geçmişine yazılır.
+- **Çıkış** yalnız o cihazın oturumunu kapatır; kişinin öteki cihazları açık kalır. Şifre değişince, hesap kapatılınca ya
+  da rol değişince bütün oturumları düşer.
 - **Son yönetici** kapatılamaz ve rolü değiştirilemez.
 - **Yetki geçmişi:** Kullanıcılar ekranının altında kim kime hangi rolü verdi, hangi hesabı kapattı listelenir. Kayıt silinmez, şifre yazılmaz.
 - **Yönetici şifresini unutursa:** `docker compose exec emanet python -m emanet.yetki sifre admin` (sunucuda; yeni şifreyi iki kez sorar, hesabı da açar).
-- **Claude bağlantısı (MCP) açılacaksa** her anahtarı bir kullanıcıya bağlayın: `EMANET_MCP_ANAHTARLARI=ayse.bt:ANAHTAR`. Claude o kişinin rolüyle çalışır. Ters vekilde ek bir parola zorunlu değildir; kurum isterse yine konabilir (4. bölüm).
+- **Claude bağlantısı (MCP) açılacaksa** her anahtarı bir kullanıcıya bağlayın: `EMANET_MCP_ANAHTARLARI=ayse.bt:ANAHTAR`. Claude o kişinin rolüyle çalışır ve araç listesinde yalnız o rolün açabildiği araçları görür; çağrı kapatma, aktarma ve mesaja cevap her seferinde onay ister. Ters vekilde ek bir parola zorunlu değildir; kurum isterse yine konabilir (4. bölüm).
 
 **Veri:** kendi çağrı ve bakım dökümünüzü içe aktarın: depodaki `deploy/KURULUM.md` → "Kendi verinle kurulum".
 
