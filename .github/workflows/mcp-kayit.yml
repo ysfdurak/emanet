@@ -1,23 +1,49 @@
 name: MCP Registry kaydı
 # Resmî MCP Registry'ye (registry.modelcontextprotocol.io) server.json'ı yayınlar.
-# Elle çalıştırılır (Actions → MCP Registry kaydı → Run workflow). Sürüm değişince server.json'daki
-# "version" artırılıp yeniden çalıştırılır; aynı sürüm ikinci kez yayınlanamaz.
+# Kendiliğinden çalışır: ana dalda server.json değişince (sürüm artınca). Elle de çalıştırılabilir
+# (Actions → MCP Registry kaydı → Run workflow). Aynı sürüm kayıtlıysa yayın adımları atlanır, iş yeşil biter.
+# server.json ile emanet/__init__.py sürümü ayrışırsa iş kırmızı biter: kayıt defteri eski sürümde kalmasın
+# (hata defteri: "Resmî MCP kayıt defteri elle güncelleniyordu, depo sürümünün gerisinde kaldı").
 # Kimlik: GitHub OIDC (io.github.ysfdurak/* ad alanı bu hesabın deposundan kanıtlanır); gizli anahtar gerekmez.
 on:
+  push:
+    branches: [main]
+    paths: [server.json, emanet/__init__.py]   # sürüm iki yerde; biri unutulursa tutarlılık adımı kırmızı verir
   workflow_dispatch:
 permissions:
   contents: read
   id-token: write
+concurrency:
+  group: mcp-kayit
+  cancel-in-progress: false
 jobs:
   yayinla:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      - name: Sürümler tutarlı mı
+        run: |
+          s=$(jq -r .version server.json); p=$(grep -m1 -oE '^__version__ *= *"[0-9.]+"' emanet/__init__.py | grep -oE '[0-9.]+')
+          [ "$s" = "$p" ] || { echo "::error::server.json $s, emanet/__init__.py $p: ikisi aynı olmalı."; exit 1; }
+      - name: Bu sürüm zaten kayıtlı mı
+        id: var
+        run: |
+          ad=$(jq -r .name server.json); s=$(jq -r .version server.json)
+          if curl -fsS --retry 3 "https://registry.modelcontextprotocol.io/v0/servers?search=${ad}" \
+            | jq -e --arg ad "$ad" --arg s "$s" '.servers[] | select(.server.name == $ad and .server.version == $s)' > /dev/null; then
+            echo "kayitli=1" >> "$GITHUB_OUTPUT"
+            echo "$ad $s zaten kayıtlı, yayın atlanıyor."
+          fi
       - name: mcp-publisher kur (sürüm sabit)
+        if: steps.var.outputs.kayitli != '1'
         run: curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/download/v1.8.5/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
       - name: server.json doğrula
+        if: steps.var.outputs.kayitli != '1'
         run: ./mcp-publisher validate
       - name: Giriş (GitHub OIDC)
+        if: steps.var.outputs.kayitli != '1'
         run: ./mcp-publisher login github-oidc
       - name: Yayınla
+        if: steps.var.outputs.kayitli != '1'
         run: ./mcp-publisher publish
