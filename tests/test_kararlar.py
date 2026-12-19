@@ -99,7 +99,10 @@ def test_onayi_yalniz_cagriyi_acanin_bolum_sefi_verir(gir):
     for rol in ("yonetici", "lider", "talep", "uzman"):
         c = y if rol == "yonetici" else gir(rol, alan)
         r = c.post(f"/api/mesaj/{onay['id']}/cevap", json={"cevap": "Onayla"})
-        assert r.status_code == 403 and "bölüm şefi" in r.json()["detail"], (rol, r.text)
+        # Senaryo çağrıyı şefin bölümünden rastgele birine açtırır; o kişi demo "talep" hesabıysa ret nedeni "kendi talebin"
+        # olur (yetki.py). İkisi de doğru ret; önceden test bu durumda yarı yarıya kırmızıydı (CI, 19 Aralık 2026).
+        d = r.json()["detail"]
+        assert r.status_code == 403 and ("bölüm şefi" in d or (rol == "talep" and "Kendi talebini" in d)), (rol, r.text)
         assert c.get("/api/onaylarim").json() == [], rol
     s = gir("sef", alan)
     bekleyen = s.get("/api/onaylarim").json()
