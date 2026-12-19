@@ -52,7 +52,7 @@ KURALLAR: list[tuple[str, re.Pattern, set]] = [(y, re.compile(d + r"$"), r) for 
     ("POST", r"/api/cagri/\d+/(isleme-al|soru|aktar|kapat)", DESTEK),
     ("POST", r"/api/cagri/\d+/(yeniden-ata|mudur-karari)", YONETIM),
     ("GET", r"/api/kartlar", DESTEK),
-    ("GET", r"/api/cihaz/[^/]+", DESTEK),
+    ("GET", r"/api/cihaz/[^/]+", HEPSI),                  # çağrı formu: talep yalnız kayıt ve sayıları alır (api.cihaz)
     ("GET", r"/api/egitim-icerigi/\d+", DESTEK),
     ("GET", r"/api/personel/\d+/alisma", DESTEK),         # uzman yalnız kendisi: kisi_denetle()
     ("GET", r"/api/(ozet|olcumler|risk|risk\.csv|risk/seyri|risk/firsatlar|tek-kisiye-kalanlar|izinler|plan/takip"

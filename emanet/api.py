@@ -334,6 +334,20 @@ def _sinir_asildi(tur: str, ip: str, sinir: int) -> bool:
     return False
 
 
+def _pencere_dolu(tur: str, ip: str, sinir: int) -> bool:
+    """Saymadan bakar: son 60 sn'de bu IP'den `sinir` kadar kayıt var mı? (Kaydı _say yazar.)"""
+    k, an = _pencere[(tur, ip)], time.monotonic()
+    while k and an - k[0] > 60:
+        k.popleft()
+    return len(k) >= sinir
+
+
+def _say(tur: str, ip: str) -> None:
+    _pencere[(tur, ip)].append(time.monotonic())
+    if len(_pencere) > 50_000:
+        _pencere.clear()
+
+
 def _ozet(v: str) -> bytes:
     return hashlib.sha256(v.encode()).digest()
 
@@ -718,7 +732,10 @@ def oturum(i: OturumIstek, request: Request):
                 con.commit()
         return _cerezli(dict(kim=None), None)
     ip = gercek_ip(request.client.host if request.client else "", {k.lower(): v for k, v in request.headers.items()})
-    if _sinir_asildi("giris", ip, 20):
+    # Kaba kuvvet sınırı yalnız YANLIŞ denemeyi sayar (dakikada 20). Başarılı giriş sayılmaz: kurumda bütün vardiya
+    # aynı dış IP'den (NAT) girer. #53 her denemeyi sayınca gece yük testinde 1000 kişinin %60'ı 429 aldı
+    # (19 Aralık 2026; 7 Aralık'taki aynı hatanın tekrarı). Test: tests/test_giris_siniri.py.
+    if _pencere_dolu("giris", ip, 20):
         raise HTTPException(429, __('Çok fazla giriş denemesi. Bir dakika sonra yeniden deneyin.'))
     with KILIT:
         if i.islem == "demo":
@@ -733,6 +750,7 @@ def oturum(i: OturumIstek, request: Request):
             if r and not yetki.sifre_dogru(i.sifre or "", r["sifre"]):
                 r = None
         if not r:
+            _say("giris", ip)
             raise HTTPException(401, __('Kullanıcı adı ya da şifre yanlış.'))
         k = yetki.kullanici(con, r["id"])
         return _cerezli(dict(kim=yetki.disariya(k)), yetki.jeton_uret(ana_con, k))
@@ -1031,7 +1049,12 @@ def cihaz(no: str):
         raise HTTPException(400, __('Cihaz numarası çok uzun'))
     with KILIT:
         g = cagri_formu.cihaz_gecmisi(con, no)
-        return dict(g, cagrilar=yetki.eski_cagrilari_suz(con, _kim(), g["cagrilar"]))
+        k = _kim()
+        # Çağrıyı açan çalışan (talep) formda envanter kaydını (model, yer, tesis) ve sayıları görür; başkalarının çağrı
+        # metinlerini görmez. Uç yalnız destek rollerine açıkken talep her numarada 403 alıyordu (gece yük testi, 19 Aralık 2026).
+        if k and k.get("rol") == yetki.T:
+            return dict(g, cagrilar=[])
+        return dict(g, cagrilar=yetki.eski_cagrilari_suz(con, k, g["cagrilar"]))
 
 
 class EnvanterIstek(BaseModel):
