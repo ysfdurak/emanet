@@ -1,9 +1,12 @@
-# Kurum kurulum kiti: GitHub → Actions → "Kurulum kiti" → Run workflow. İmajı ağsız duman testinden geçirir,
+# Kurum kurulum kiti: GitHub → Actions → "Kurulum kiti" → Run workflow; DURUM.md'de sürüm artınca kendiliğinden. İmajı ağsız duman testinden geçirir,
 # ghcr.io'ya gönderir, Release'e internetsiz imaj arşivi + kurulum kiti + kaynak koyar. Belge: kurulum/KURULUM.md
 # Ortak iş akışı: ysfdurak/ysfdurak.com/.github/workflows/sunucu-kurulum-kiti.yml
 name: Kurulum kiti
 on:
   workflow_dispatch:
+  push:   # sürüm artınca kendiliğinden yayın; sürüm aynıysa ortak iş akışı sessizce geçer (19 Aralık 2026)
+    branches: [main]
+    paths: [DURUM.md, package.json, pyproject.toml, '*/__init__.py']
 permissions:
   contents: write
   packages: write
