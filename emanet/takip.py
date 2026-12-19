@@ -392,7 +392,9 @@ def risk_seyri(con: sqlite3.Connection, adim_gun: int = 14, simdi: datetime | No
     degisim = sorted(son, key=lambda r: -abs(r["puan"] - ilk_puan.get(r["kategori_id"], r["puan"])))
     secilen = list(dict.fromkeys([r["kategori_id"] for r in son[:4]] + [r["kategori_id"] for r in degisim[:2]]))
     adlar = {r["kategori_id"]: r["ad"] for r in son}
-    izlenen = [dict(kategori_id=i, ad=adlar[i], seri=[n["konular"].get(i) for n in noktalar]) for i in secilen]
+    birimler = {r["kategori_id"]: r["birim_id"] for r in son}
+    # birim_id: lider seyirde yalnız kendi ekibinin konularını görür (yetki.ekibe_suz; ek tur, 19 Aralık 2026)
+    izlenen = [dict(kategori_id=i, ad=adlar[i], birim_id=birimler[i], seri=[n["konular"].get(i) for n in noktalar]) for i in secilen]
     bas = noktalar[0]["tarih"] if noktalar else simdi.date().isoformat()
     # Olay metni Python'da kurulur (SQL'de birleştirilen metin çevrilemez): sorgu yalnız tür ve değeri döndürür
     olay_metni = {"plan": lambda v: __('Eğitim planı kaydedildi ({0} adım)', [v]),
