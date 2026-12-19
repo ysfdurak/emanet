@@ -1,5 +1,5 @@
 """Çok tesisli kurulum ve çağrı alanları: yerinde atama, alanla daraltma, belirtiye göre ekip, tesis bazında toplu arıza."""
-from datetime import datetime
+from datetime import date, datetime, time, timedelta
 
 import pytest
 
@@ -8,13 +8,18 @@ from emanet import olcum, takip, usta
 from emanet.db import baglan
 from emanet.veri_uret import uret
 
-GUNDUZ, AKSAM = datetime(2026, 11, 25, 10), datetime(2026, 11, 25, 18)
+# Demo verisi bugüne göre üretilir (izinler bugün ± gün): sabit tarih bir hafta boyunca izin aralığına düşüyordu
+# (Onur Yıldız bugün-30…bugün-24 izinde; 25 Kasım, 19-25 Aralık'ta bu aralıktaydı ve test kırmızıydı). Deneme günü
+# bugünden 10 gün önce: veri_uret'teki hiçbir iznin içinde değil (Murat -1…12, Onur -30…-24, Elif -75…-66).
+BUGUN = date.today()
+_GUN = BUGUN - timedelta(days=10)
+GUNDUZ, AKSAM = datetime.combine(_GUN, time(10)), datetime.combine(_GUN, time(18))
 
 
 @pytest.fixture(scope="module")
 def con():
     c = baglan(":memory:")
-    uret(c)
+    uret(c, bugun=BUGUN)
     return c
 
 

@@ -299,3 +299,28 @@ def test_cagri_acan_onizlemede_baskalarinin_cagrisini_almaz(gir):
     assert "cagrilar" not in r["yol"] and all(set(y) <= {"adimlar", "kac_kez"} for y in r["yol"]["yollar"])
     assert "siralama" not in r["atama"] and "neden" not in r["atama"]
     assert r["yol"]["yollar"] and r["yol"]["yollar"][0]["adimlar"], "kendin dene adımları kalır"
+
+
+def test_cikis_eski_oturumu_gecersiz_kilar_demo_rolunu_etkilemez(gir):
+    """Tur 2 (19 Aralık 2026, kötü niyet testi): oturum jetonu imzalı ve sunucuda tutulmuyor; çıkış yalnız tarayıcıdaki
+    çerezi siliyordu. Kopyalanmış (paylaşılan depo bilgisayarı, ağ kaydı) jeton çıkıştan sonra 12 saat çalışıyordu.
+    Şifreli hesapta çıkış oturum sürümünü artırır: o kişinin bütün açık oturumları kapanır. Demo rol hesapları bütün
+    ziyaretçilerde ortak olduğu için onlarda sürüm artmaz (bir ziyaretçinin çıkışı ötekileri düşürmesin)."""
+    c, _ = gir("yonetici")
+    assert c.post("/api/kullanicilar", json={"kullanici_adi": "cikis.deneme", "ad": "Çıkış Deneme", "rol": "talep",
+                                             "acan_birim": "Sevkiyat", "sifre": "cok-uzun-sifre-3"}).status_code == 200
+    d = TestClient(api.app, base_url="https://testserver")
+    d.cookies.set("emanet_z", c.cookies.get("emanet_z"))
+    assert d.post("/api/oturum", json={"islem": "giris", "kullanici_adi": "cikis.deneme", "sifre": "cok-uzun-sifre-3"}).status_code == 200
+    eski = d.cookies.get("emanet_o")
+    assert d.get("/api/cagri").status_code == 200
+    assert d.post("/api/oturum", json={"islem": "cikis"}).status_code == 200
+    saldirgan = TestClient(api.app, base_url="https://testserver")
+    saldirgan.cookies.set("emanet_z", c.cookies.get("emanet_z"))
+    saldirgan.cookies.set("emanet_o", eski)
+    assert saldirgan.get("/api/cagri").status_code == 401, "çıkıştan sonra kopyalanmış jeton çalışmaz"
+    # Demo rolünde çıkış başka ziyaretçinin aynı roldeki oturumunu düşürmez
+    a, _ = gir("lider")
+    b, _ = gir("lider")
+    assert a.post("/api/oturum", json={"islem": "cikis"}).status_code == 200
+    assert b.get("/api/risk").status_code == 200
