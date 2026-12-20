@@ -135,7 +135,7 @@
       dkok = document.createElement('span');
       dkok.setAttribute('data-geri-bildirim-dugme', '');
       var dgolge = dkok.attachShadow({ mode: 'open' });
-      stilVer(dgolge, CSS.replace(':host{all:initial}', ':host([hidden]){display:none!important}:host{all:initial;display:inline-flex;flex:none;color:inherit;position:relative;margin-inline-start:6px;vertical-align:middle}:host([data-yer=son]){display:flex;justify-content:center;margin:0}'));
+      stilVer(dgolge, CSS.replace(':host{all:initial}', ':host([hidden]){display:none!important}:host{all:initial;display:inline-flex;flex:none;color:inherit;position:relative;margin-inline-start:6px;vertical-align:middle}:host([data-yer=son]){display:flex;justify-content:center;margin:0}:host([data-yer=yuva]){margin:0}'));
       dkok.style.setProperty('--renk', RENK);
       dugme = document.createElement('button');
       dugme.type = 'button';
@@ -230,7 +230,7 @@
     // Çubuktaki düğme sayısı değişince (giriş yapıldı, dil düğmesi sonradan geldi) yer yeniden aranır.
     function imza() { return cubuklar().map(function (h) { return h.querySelectorAll('a,button,select').length; }).join(); }
     function gorunur(e) { var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }
-    function bicim(b) { kutu.setAttribute('data-yer', b); dugme.className = 'dugme ' + b + (b === 'kose' ? ' ' + KONUM : ''); }
+    function bicim(b) { kutu.setAttribute('data-yer', b); dugme.className = 'dugme ' + (b === 'yuva' ? 'simge' : b) + (b === 'kose' ? ' ' + KONUM : ''); }
     function tasiyor() { return document.documentElement.scrollWidth - window.innerWidth; }
     function cubuklar() {
       return Array.prototype.filter.call(document.querySelectorAll('header,[role="banner"],nav'), function (h) {
@@ -275,6 +275,14 @@
     }
     function yerlestir() {
       bekleyen = 0;
+      // Yer tutucu sonradan da gelebilir ya da yeniden çizilebilir (giriş sonrası çizilen çubuk, kabuğu baştan yazan
+      // uygulama: Destek Merkezi, Aday, 20 Aralık 2026): her seferinde önce ona bakılır.
+      var yuva = document.querySelector('[data-geri-bildirim-yer]');
+      if (yuva) {
+        if (kutu.parentNode !== yuva) yuva.appendChild(kutu);
+        if (kutu.getAttribute('data-yer') !== 'yuva') bicim('yuva');
+        return;
+      }
       var b = kutu.getAttribute('data-yer');
       if (kutu.isConnected && b && b !== 'kose' && window.innerWidth === oncekiEn && imza() === oncekiImza && gorunur(dugme) && (b !== 'son' || !cubuklar().some(function (h) { return !h.hasAttribute('data-gb-denendi'); }))) return;
       if (window.innerWidth !== oncekiEn || imza() !== oncekiImza) Array.prototype.forEach.call(document.querySelectorAll('[data-gb-denendi]'), function (h) { h.removeAttribute('data-gb-denendi'); });
@@ -326,7 +334,9 @@
 
   function baslat() {
     kur();
-    if (dugme && !yuvaya()) yerBul(dkok, dugme);
+    // Yer tutucu açılışta varsa düğme hemen oraya girer; yer arayıcı yine kurulur, yer tutucu sonradan çizilirse ya da
+    // yeniden çizilirse düğmeyi oraya taşır.
+    if (dugme) { yuvaya(); yerBul(dkok, dugme); }
     if (veri('dil') === null) {
       try { new MutationObserver(yazilari).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); }
       catch (e) { /* eski tarayıcı: dil açılışta okunur */ }
@@ -340,7 +350,7 @@
     if (kok) kok.style.display = KAPALI ? 'none' : '';
     if (dkok) dkok.hidden = KAPALI;
   }
-  window.geriBildirim = { ac: function () { if (!KAPALI) ac(); }, kapat: kapat, adres: adres, ayarla: ayarla, surum: 4 };
+  window.geriBildirim = { ac: function () { if (!KAPALI) ac(); }, kapat: kapat, adres: adres, ayarla: ayarla, surum: 5 };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', baslat);
   else baslat();
 })();
