@@ -1475,10 +1475,12 @@ const ROL_ACIKLAMA = {
 const KURULUM_KITI = "https://github.com/ysfdurak/emanet/blob/main/kurulum/KURULUM.md";
 async function girisEkrani(ileti) {
   KIM = null; kimGoster();
-  $("#nav").innerHTML = ""; $("#altnav").hidden = true;
   let o;
-  try { o = await (await fetch("/api/oturum")).json(); } catch { $("#ana").innerHTML = '<div class="kart">' + BAGLANTI_OKU + '</div>'; return; }
+  try { o = await (await fetch("/api/oturum")).json(); } catch { $("#nav").innerHTML = ""; $("#altnav").hidden = true; $("#ana").innerHTML = '<div class="kart">' + BAGLANTI_OKU + '</div>'; return; }
   if (o.kim) { KIM = o.kim; return basla(); }
+  // Menü oturum yoksa boşaltılır: oturum açıkken hazır menü (index.html) silinip yeniden çizilince sayfa iki kez kayıyordu
+  // (telefonda CLS 0,04 + 0,04; 20 Aralık 2026 ekran testi kayma)
+  $("#nav").innerHTML = ""; $("#altnav").hidden = true;
   const ana = $("#ana"); ana.classList.remove("acilis"); ana.onclick = ana.onchange = ana.oninput = null;
   ana.innerHTML = '<h2>' + __('Giriş') + '</h2>' + (ileti ? '<div class="not uyari">' + kac(ileti) + '</div>' : "") +
     (o.kip === "demo" ? '<p class="alt">' + __('Bir rol seç ve şifresiz gir. Her rol yalnız kendi işini görür; aynı çağrıya farklı rollerle bakıp farkı deneyebilirsin.') + '</p>' +
