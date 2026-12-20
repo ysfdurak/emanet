@@ -42,6 +42,9 @@ CREATE TABLE IF NOT EXISTS oturum (
     kullanici_id  INTEGER NOT NULL,
     bitis         INTEGER NOT NULL    -- Unix saniye
 );
+-- Her girişte süresi geçmiş oturumlar silinir (DELETE … WHERE bitis<?): dizinsiz her girişte tablo baştan sona
+-- taranıyordu (Kalkan gece yük testi, 19-20 Aralık 2026; tests/test_oturum_dizin.py). Eski veritabanında da açılışta kurulur.
+CREATE INDEX IF NOT EXISTS oturum_bitis ON oturum (bitis);
 
 -- Yetki değişikliklerinin kaydı: kim kime hangi rolü verdi, hangi hesabı kapattı, şifreyi kim değiştirdi.
 -- Silinmez, düzenlenmez (TABLOLAR'da yok). Şifrenin kendisi yazılmaz, yalnız "değişti" bilgisi.
