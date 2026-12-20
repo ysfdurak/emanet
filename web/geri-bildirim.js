@@ -20,6 +20,9 @@
  *   data-dil     "tr" | "en"; yoksa <html lang> izlenir (uygulama dili sonradan değişirse düğme de değişir).
  *   data-konum   "sol" ise sol altta durur.
  *   data-renk    Düğme rengi (varsayılan #17364a).
+ * Yer tutucu (önerilen): üst çubukta <span data-geri-bildirim-yer></span> varsa düğme ölçüm yapmadan, simge olarak oraya girer.
+ *   Yer tutucuya projenin CSS'i 40×40 yer ayırır; açılışta hiçbir öğe kaymaz. Yoksa düğme sayfa açıldıktan sonra yer arar ve
+ *   üst çubuğa girerken yanındakileri kaydırabilir (20 Aralık 2026: Zimmet, Emanet, Termin). Ortak ekran testi bunu denetler.
  * Masaüstü sarmalayıcı kurum ayarını dosyadan okuyup window.geriBildirim.ayarla({ adres }) ya da ({ kapali: true }) çağırır.
  * Betik derlemede sayfaya gömülüyorsa aynı ayarlar <meta name="geri-bildirim" data-proje="…"> etiketine yazılır.
  */
@@ -311,9 +314,19 @@
     if (document.readyState === 'complete') basla(); else window.addEventListener('load', basla);
   }
 
+  // Yer tutucu varsa düğme ölçüm beklemeden oraya girer: proje yerini HTML'de ayırdığı için açılışta hiçbir şey kaymaz.
+  function yuvaya() {
+    var y = document.querySelector('[data-geri-bildirim-yer]');
+    if (!y) return false;
+    y.appendChild(dkok);
+    dkok.setAttribute('data-yer', 'yuva');
+    dugme.className = 'dugme simge';
+    return true;
+  }
+
   function baslat() {
     kur();
-    if (dugme) yerBul(dkok, dugme);
+    if (dugme && !yuvaya()) yerBul(dkok, dugme);
     if (veri('dil') === null) {
       try { new MutationObserver(yazilari).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); }
       catch (e) { /* eski tarayıcı: dil açılışta okunur */ }
@@ -327,7 +340,7 @@
     if (kok) kok.style.display = KAPALI ? 'none' : '';
     if (dkok) dkok.hidden = KAPALI;
   }
-  window.geriBildirim = { ac: function () { if (!KAPALI) ac(); }, kapat: kapat, adres: adres, ayarla: ayarla, surum: 3 };
+  window.geriBildirim = { ac: function () { if (!KAPALI) ac(); }, kapat: kapat, adres: adres, ayarla: ayarla, surum: 4 };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', baslat);
   else baslat();
 })();
