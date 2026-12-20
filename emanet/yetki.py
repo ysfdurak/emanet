@@ -131,6 +131,8 @@ def jeton_uret(ana: sqlite3.Connection, k: dict) -> str:
     simdi = int(time.time())
     bitis = simdi + OMUR_SN
     sid = secrets.token_hex(16)
+    # Silme ve ekleme tek işlemde, tek commit (sqlite3 örtük işlemi; arada commit eklenirse iki diske eşitleme olur).
+    # Silme oturum_bitis dizininden. Test: tests/test_oturum_dizin.py.
     ana.execute("DELETE FROM oturum WHERE bitis<?", (simdi,))
     ana.execute("INSERT INTO oturum (ozet, kullanici_id, bitis) VALUES (?,?,?)", (_oturum_ozeti(sid), k["id"], bitis))
     ana.commit()
