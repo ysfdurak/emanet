@@ -281,7 +281,9 @@
    "indir": "a[href*='takvim.csv']"
   }
  ],
+ "kayma": [{"ad": "Bugün açılışı (testte varsayılan rol yönetici, tests/conftest.py)", "diller": ["tr"], "bekle": "#ana .hizli"}, {"ad": "Bugün açılışı (İngilizce)", "diller": ["en"], "bekle": "#ana .hizli", "lcp": 6000, "gerekce": "İngilizcede hazır Türkçe açılış metni boşaltılır (web/i18n-yukle.js) ve ekran ~256 KB İngilizce katalog + ~274 KB app.js ve API yanıtlarından sonra çizilir; yerelde sıkıştırma yok (canlıda Caddy gzip), ~4,0–4,5 sn. Katalog bilerek yalnız İngilizcede iner (Türkçe açılışı hızlandırmak için, 14 Aralık 2026). Betiği bölmek ayrı iş; Türkçe açılış varsayılan sınırda."}],
  "yok": {
+  "iki_sekme": "Kayıtlar sunucuda, her kayıt tek istek; tarayıcıda yalnız dil ve iki görünüm tercihi (sessionStorage) tutulur. İki sekmenin birbirini silebileceği ilerleme ya da kayıt yok.",
   "bos": "Çağrı aç düğmesi yazı girilmeden ekrana gelmiyor; çözüm notu ve devir formları henüz denetlenmiyor"
  }
 }

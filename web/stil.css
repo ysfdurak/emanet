@@ -14,6 +14,10 @@ p{margin:.4rem 0}
 a{color:var(--vurgu)}
 .ust{background:var(--murekkep);color:#fff}
 .ust .ic{max-width:1100px;margin:0 auto;padding:.9rem 1rem .2rem;display:flex;align-items:baseline;gap:.75rem;flex-wrap:wrap}
+/* Ortak geri bildirim düğmesi (geri-bildirim.js, 34 px) üst çubuğa sonradan gelir; taban çizgisine hizalı satırda bütün sayfayı
+   6 px aşağı itiyordu (masaüstü CLS 0,083; 20 Aralık 2026 ekran testi kayma). Geniş ekranda (düğme orada üst çubukta) satır ortaya hizalı ve düğme
+   boyunda baştan; telefonda düğme altbilgiye iner. */
+@media (min-width:900px){.ust .ic{align-items:center;min-height:calc(1.1rem + 34px)}}
 .marka{font-size:1.35rem;font-weight:700;letter-spacing:.01em}
 .marka small{font-weight:400;font-size:.85rem;opacity:.75;margin-left:.5rem}
 .demo{margin-left:auto;font-size:.78rem;opacity:.8}

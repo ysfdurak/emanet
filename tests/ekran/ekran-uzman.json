@@ -63,6 +63,8 @@
   }
  ],
  "yok": {
+  "iki_sekme": "Kayıtlar sunucuda, her kayıt tek istek; tarayıcıda yalnız dil ve iki görünüm tercihi (sessionStorage) tutulur. İki sekmenin birbirini silebileceği ilerleme ya da kayıt yok.",
+  "kayma": "Açılış (rol seçimi) ekran.json'da ölçülür; bu rolün ekranları hazirla girişinden sonra gelir, kayma bölümü ilk açılışı ölçer.",
   "esit": "Aynı sayının iki ekranı yönetici ayarında (ekran.json); bu rol ölçü ekranını görmez ya da kendi ekibinin süzülmüş hâlini görür",
   "gecersiz": "Sayı alanlı formlar yönetici ayarında denetleniyor; rolün formu aynı bileşen",
   "taslak": "Çağrı metni taslağı yönetici ayarında denetleniyor (aynı ekran)",
