@@ -815,6 +815,18 @@ Doğrulama: yerel yarış betiği (gecikmeli ağ, 8 hızlı ekran geçişi) önc
 **Mülakatta sorulabilir:** Python'da tek süreç neden 200 kullanıcıda yavaşlar, ne yaparsınız? (GIL, CPU'ya bağlı model;
 `workers=N` + süreç başına model önbelleği belleği → `mem_limit` artar; ya da öneriyi önbelleğe almak)
 
+## 8c-2. Kullanım ölçümü: işlemler (21 Aralık 2026)
+
+**Önceki durum:** Ortak ölçüm panelinde yalnız ekranlar görünüyordu ("Genel bakış", "Risk haritası"…). Kimin çağrı açtığı, kapattığı ya da devir başlattığı okunamıyordu.
+
+**Ne yaptık:** Bütün yazma istekleri tek bir işlevden geçiyor (`web/app.js` → `api()`; gövdesi olan ve `okuma` işaretli olmayan istek kayıttır). Başarılı her kayıt `olcIslem(yol)` ile oturumda bir kez işlem olarak gider. Ad, uç adresinden kimlikler atılarak üretilir: `cagri/57/kapat` → `islem:cagri_kapat`, `devir-sureci/5/kapat` → `islem:devir-sureci_kapat`. Gövde, çağrı metni ve kişi adı gitmez; yalnız resmî demoda (`OLCUM_ACIK`).
+
+**Neden tek noktadan:** Her düğmeye ayrı ölçüm yazmak, yeni bir düğme eklendiğinde ölçümün unutulması demekti. Ad uçtan üretildiği için yeni uç kendiliğinden ölçülür; panelde okunur adı yoksa ham ad ve "(kayıtta adı yok)" görünür, o zaman ysfdurak.com → `sunucu/olcum/projeler.json`'a eklenir.
+
+**Alternatif:** Sunucu tarafında (FastAPI ara katmanı) saymak. Seçilmedi: ortak ölçüm tarayıcı kimliğiyle (ziyaretçi, oturum) çalışıyor; sunucuda bu kimlik yok, ekranla aynı kişiye bağlanamazdı.
+
+**Deneme:** Yerel sunucu, resmî adres tarayıcıda yerel sunucuya yönlendirildi; `api('paylastirma', …)` sonrası ölçüm paketinde `islem:paylastirma` yakalandı.
+
 ## 8d. İngilizce sürüm: anahtar tabanlı çeviri (Aralık 2026)
 
 > Önce: ekrana giren her metni sözlükten çeviren DOM çevirmeni (MutationObserver). Sonra: her metin kodda `__()` çağrısı,
