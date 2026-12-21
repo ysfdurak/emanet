@@ -113,6 +113,29 @@ satırları yeter. `APP_URL` bu adresle aynı olmalı (çerezler buna göre `Sec
 | Güncelleme | `.env`'de `SURUM`'u yeni sürüme yazın → `docker compose pull && docker compose up -d` (internetsiz: yeni imaj arşivini `docker load`). Veri birimi korunur. |
 | Claude bağlantısı (MCP) | Varsayılan **kapalı** (`MCP_ENABLED=false`). Açılırsa erişim anahtarla; ayrıntı depodaki `docs/MCP.md`. |
 
+### Çalışan yazışmaları ve kişi ölçüleri: KVKK ilke kararı 2026/2035
+
+KVKK Kurulu'nun 16.09.2026 tarihli ve 2026/2035 sayılı ilke kararı ([Resmî Gazete, 8 Ekim 2026, sayı 33394](https://www.resmigazete.gov.tr/eskiler/2026/10/20261008-6.pdf))
+kurumsal e-postanın yanında kurum içi mesajlaşmayı ve talep yönetim sistemlerini de denetime konu olabilecek iletişim
+kanalları arasında sayar. Emanet bunların ikisini de taşır: çağrı metinleri ve çağrıya bağlı Teams benzeri mesajlar
+(soru, onay, teyit). Kararın kurulumla ilgili özü:
+
+- **Kademeli:** önce meta veri (kim, hangi konu, ne zaman, kaç kez), içerik en son. İçeriğe ancak meta veri yetmediğinde,
+  somut bir şüpheyle ve o iddiayla sınırlı bakılır; kötüye kullanım teknik yolla (filtre, engel) önlenebiliyorsa genel
+  denetim hakkı doğmaz (madde 10–11). Emanet'in risk haritası ve kişi ölçüleri yalnız meta veriden türetilir; çağrı
+  metni ve mesaj içeriği puana girmez. Emanet çalışanın başka Teams yazışmalarını okumaz; yalnız kendi gönderdiği,
+  çağrıya bağlı mesajları tutar (bu sürümde gerçek Teams bağlantısı yok).
+- **İçerik okunacaksa gerekçe ve kayıt:** bir kişiyi incelemek için çağrı metnine ya da mesaja bakılacaksa gerekçeyi,
+  kimin baktığını ve tarihini kurumun kendi kaydına yazın. Erişim görev tanımıyla sınırlı kişilerde olmalı ve erişim
+  kayıtları tutulmalıdır (madde 14). Emanet rol değişikliklerini kaydeder (Kullanıcılar → yetki geçmişi) ama kimin
+  hangi çağrının metnini açtığını kaydetmez.
+- **Önceden aydınlatma:** çalışanlara verilen aydınlatma metni Emanet'in hangi verileri işlediğini, kişi bazlı
+  ölçülerin amacını, kimin gördüğünü (yukarıdaki rol tablosu), içeriğe hangi hallerde bakılacağını ve saklama süresini
+  somut olarak yazmalıdır; "sistemler denetlenebilir" gibi genel bir bildirim yetmez (madde 6–7).
+- **Açık rıza:** iş ilişkisindeki güç dengesizliği nedeniyle kural olarak öncelikli hukuki dayanak sayılmaz (madde 8).
+
+Bu not hukuki görüş değildir; kurumun hukuk birimiyle değerlendirilmelidir.
+
 Ayrıntılı sunucu notları: depodaki [deploy/KURULUM.md](https://github.com/ysfdurak/emanet/blob/main/deploy/KURULUM.md).
 
 ## 6. Kullanıyorsanız haber verin (isteğe bağlı)
@@ -136,4 +159,7 @@ settings, then `docker compose up -d` and put an HTTPS reverse proxy in front (t
 require a password or single sign-on at the reverse proxy (see the Caddy example in section 4).
 No internet needed: load the image archive with `docker load`. Each release is smoke-tested in CI in a container with
 no network, a read-only root and no Linux capabilities. MCP (Claude connection) is off by default. Nothing is sent out
-unless you configure it. Licence: PolyForm Shield 1.0.0 (free for personal, school and internal use).
+unless you configure it. Türkiye's KVKK Board principle decision 2026/2035 (Official Gazette 8 October 2026, no. 33394)
+covers internal messaging and ticket systems: monitoring is step by step, metadata first, content last and only with a
+concrete suspicion; record why and who read content (Emanet does not log content views), and tell employees beforehand.
+Emanet's risk scores use metadata only. Not legal advice. Licence: PolyForm Shield 1.0.0 (free for personal, school and internal use).
