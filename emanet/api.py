@@ -272,7 +272,7 @@ if MCP_ACIK and (MCP_ANAHTARLARI or MCP_HERKESE):
 
 
 @contextlib.asynccontextmanager
-async def yasam(_: FastAPI):
+async def yasam(_: FastAPI):   # olay-dongusu-izinli: açılış, sunucu henüz istek kabul etmiyor
     gunluk_kontrol()
     if giris_kipi() == "sifre":
         with KILIT:
