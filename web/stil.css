@@ -19,6 +19,9 @@ a{color:var(--vurgu)}
 [data-geri-bildirim-yer]{display:inline-flex;width:40px;height:40px;flex:none;align-self:center}
 /* Dar ekranda çubuk birkaç satıra bölünür; simge kendi satırına inmesin diye marka satırının sağına alınır (marka daralır) */
 @media (max-width:899px){.ust .marka{order:-2;flex:0 1 calc(100% - 40px - .75rem);min-width:0}.ust [data-geri-bildirim-yer]{order:-1}}
+/* Geniş ekranda çubuk tek satırdır: oturum (ad · rol, Çıkış) sonradan gelince ikinci satır açılıp menüyü ve hazır açılış
+   metnini aşağı itmesin (İngilizcede uzun metinlerle kayma 0,16; 21 Aralık 2026). Sığmazsa yalnız alt başlık kısalır. */
+@media (min-width:900px){.ust .ic{flex-wrap:nowrap}.ust .ic>*{flex:none}.ust .marka{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 .marka{font-size:1.35rem;font-weight:700;letter-spacing:.01em}
 .marka small{font-weight:400;font-size:.85rem;opacity:.75;margin-left:.5rem}
 .demo{margin-left:auto;font-size:.78rem;opacity:.8}
