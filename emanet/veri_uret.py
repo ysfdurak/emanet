@@ -29,14 +29,14 @@ from datetime import date, datetime, timedelta
 import json
 
 from . import cagri_formu, ice_aktar, otomasyon
-from .ogrenme import kucult
+from .ogrenme import kucult, vardiya_bul
 from . import katalog as K
 from .db import bosalt, meta_yaz
 
 # Demo verisinin biçimi değişince artırılır: sunucu yeniden başlarken gece beklemeden yeniden üretir
 # (2: cihaz numaraları, 3: cihaz tablosu ve çağrı durumları, 4: kapanış onayı ve yeniden açılma geçmişi,
 #  5: pazar kapalı, ilk tepki kayıtları, 6: tesisler, 7: çağrı alanları ve ekipleri, 8: aktarım ve BT müdürü)
-VERI_SURUMU = 10   # 10: demo kullanıcıları (dört rol)
+VERI_SURUMU = 11   # 10: demo kullanıcıları (dört rol), 11: açılış saati gelecekte olamaz, terminalle barkod okunmaması
 VARDIYA_SAAT = {"gunduz": (8, 16), "aksam": (16, 24), "gece": (0, 8)}
 TEK_KISI_ESIGI = 0.6
 BAKIM_KAYNAGI = "Bakım sistemi dökümü"
@@ -263,9 +263,44 @@ def _kalite_gecmisi(con: sqlite3.Connection, tohum: int) -> None:
             con.execute("UPDATE cagri SET teyit=1 WHERE id=?", (c["id"],))
 
 
+def _acik_kaymasi(bugun: date, simdi: datetime | None) -> timedelta:
+    """Bugünün açık çağrıları 00:00-08:00 arasına yayılır. Veri gece yarısı üretildiği için bu saatler henüz
+    gelmemiş olabilir: o zaman hepsi, en yenisi 25 dakika önce açılmış olacak kadar geriye alınır."""
+    if simdi is None:
+        return timedelta(0)
+    kayma = datetime.combine(bugun, datetime.min.time()) + timedelta(hours=8) - (simdi - timedelta(minutes=25))
+    return max(kayma, timedelta(0))
+
+
+def _gelecekteki_kapananlar(con: sqlite3.Connection, simdi: datetime | None) -> None:
+    """Dün gece açılıp bugün kapanan ya da pazardan pazartesiye alınan çağrı, veri gece yarısı üretilince
+    gelecekte kapanmış görünür. Bir hafta geriye alınır (haftanın günü ve süresi değişmez)."""
+    if simdi is None:
+        return
+    for (i,) in con.execute("SELECT id FROM cagri WHERE kaynak='usta' AND kapanis>?",
+                            (simdi.isoformat(timespec="minutes"),)).fetchall():
+        con.execute("UPDATE cagri SET acilis=strftime('%Y-%m-%dT%H:%M', acilis, '-7 days'), "
+                    "kapanis=strftime('%Y-%m-%dT%H:%M', kapanis, '-7 days') WHERE id=?", (i,))
+        con.execute("UPDATE cagri_olay SET zaman=strftime('%Y-%m-%dT%H:%M', zaman, '-7 days') WHERE cagri_id=?", (i,))
+
+
+def _terminal_barkod(con: sqlite3.Connection, tohum: int) -> None:
+    """Sahada barkod sorunu çoğu zaman terminalle birlikte anlatılır ("terminal barkod okumuyor"). Barkod
+    çağrılarının bir kısmı bu cümlelerle yazılır; yoksa model "terminal" sözcüğünü hep bağlantı arızasına bağlar.
+    Ayrı tohum: diğer verinin sırası değişmesin."""
+    rnd = random.Random(tohum + 23)
+    for c in con.execute("SELECT c.id FROM cagri c JOIN kategori k ON k.id=c.kategori_id WHERE k.kod='BARKOD' "
+                         "AND c.kaynak='usta' AND c.durum='kapali' ORDER BY c.id").fetchall():
+        if rnd.random() < 0.3:
+            con.execute("UPDATE cagri SET metin=? WHERE id=?", (rnd.choice(K.TERMINAL_BARKOD_SABLONLARI), c["id"]))
+
+
 def uret(con: sqlite3.Connection, bugun: date | None = None, tohum: int = 42,
          adet: int = 900, gun: int = 180) -> dict:
     bugun = bugun or date.today()
+    # Belirli bir gün verilirse (testler) veri o günün tamamına göre üretilir; bugünse şu anki saat sınırdır.
+    simdi = datetime.now() if bugun == date.today() else None
+    kayma = _acik_kaymasi(bugun, simdi)
     rnd = random.Random(tohum)
     bosalt(con)
     cur = con.cursor()
@@ -389,18 +424,22 @@ def uret(con: sqlite3.Connection, bugun: date | None = None, tohum: int = 42,
     for _ in range(12):
         k = rnd.choices(kat, weights=hacim)[0]
         alt = rnd.choice(k["altlar"])
-        acilis = datetime.combine(bugun, datetime.min.time()) + timedelta(hours=rnd.randrange(0, 8), minutes=rnd.randrange(60))
+        acilis = datetime.combine(bugun, datetime.min.time()) + timedelta(hours=rnd.randrange(0, 8), minutes=rnd.randrange(60)) - kayma
+        if acilis.weekday() == 6 and bugun.weekday() != 6:   # depo pazar kapalı
+            acilis -= timedelta(days=1)
         aday = {u: p for u, p in alt["pay"].items() if u not in izinli and p > 0}
         atanan = rnd.choices(list(aday), weights=list(aday.values()))[0]
         cur.execute(
             "INSERT INTO cagri(metin,acan_birim,aciliyet,kategori_id,onerilen_kategori_id,durum,atanan_kisi_id,acilis,vardiya,kaynak,acan_kisi)"
-            " VALUES(?,?,?,?,?,'acik',?,?,'gece','usta',?)",
+            " VALUES(?,?,?,?,?,'acik',?,?,?,'usta',?)",
             (_metin(alt["sablonlar"], rnd), acan := rnd.choice(K.ACAN_BIRIMLER), aciliyet(k), k["id"], k["id"], kisi_id[atanan],
-             acilis.isoformat(timespec="minutes"), rnd.choice(K.ACAN_KISILER[acan])))
+             acilis.isoformat(timespec="minutes"), vardiya_bul(acilis), rnd.choice(K.ACAN_KISILER[acan])))
         cid = cur.lastrowid
         olay(cid, acilis, "acildi")
         olay(cid, acilis, "atandi", kisi_id[atanan])
     _pazari_kaydir(con, bugun)
+    _gelecekteki_kapananlar(con, simdi)
+    _terminal_barkod(con, tohum)
     _lokasyon_ata(con, tohum)
     _cihaz_ata(con, bugun, tohum)
     _kalite_gecmisi(con, tohum)

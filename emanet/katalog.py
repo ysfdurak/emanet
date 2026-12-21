@@ -100,6 +100,12 @@ for _d in CIHAZLAR.values():
 
 # Demo verisinde son ayda sık arızalanan cihazlar (Bugün sayfasındaki "tekrarlayan arıza" uyarısı için)
 SORUNLU_CIHAZLAR = {"YZ-07": 6, "EL-014": 25}
+# Barkod sorununun sahadaki söylenişi (veri_uret._terminal_barkod)
+TERMINAL_BARKOD_SABLONLARI = [
+    "Terminal barkod okumuyor.", "El terminali barkodu okumuyor, toplama durdu.",
+    "Terminal ürünün barkodunu görmüyor.", "El terminaliyle okutuyorum, barkodu okumuyor.",
+    "Terminal koli barkodunu okumadı, elle giriyoruz.", "Okuyucu barkodu okumuyor, diğer ürünlerde de aynı.",
+]
 CIHAZ_KONULARI = {"ETIKET_YAZICI": "YZ", "EL_TERMINALI": "EL"}
 
 # Ayrıntı vermeyen çağrılar: gerçek hayatta da bir kısmı böyle yazılır. Model bunlarda emin olamaz ve sorar.
