@@ -2026,6 +2026,75 @@
           "alinti": "Kararlılık ölçütü tek bir anlık `docker inspect` ile kanıtlanmaz"
         }
       ]
+    },
+    {
+      "id": "em-yt1",
+      "unite": "u12",
+      "tur": "mulakatci",
+      "soru": "Destek uzmanı rolündeki kullanıcı risk haritası menüsünü görmüyor. Bu, yetki için yeterli mi? Sunucu isteği nerede reddediyor?",
+      "cevap": "Yetmez: menüden gizlemek yalnız görünüşü değiştirir; adres yazılarak ya da doğrudan /api/risk isteğiyle ekran yine açılırdı. Emanet kuralı sunucuda uygular. api.py'deki ara katman her /api isteğinde oturumu çözer ve yetki.izinli(yöntem, yol, rol) çağırır: KURALLAR listesinde ilk eşleşen desen hangi rollerin geçeceğini söyler. /api/risk YONETIM'e (lider, yönetici) açık olduğu için uzman 403 \"Bu ekran ya da işlem senin rolüne açık değil.\" alır. Uç role açık olsa bile satır düzeyinde ikinci denetim var: cagri_denetle() görme ya da işlem yetkisi yoksa PermissionError atar, uç bunu 403'e çevirir (ör. uzman ekibinin kuyruğunu görür ama yalnız kendine atanan çağrıda işlem yapar).",
+      "anahtar": [
+        "sunucu",
+        "izinli",
+        "403",
+        "adres|istek",
+        "cagri_denetle|satır"
+      ],
+      "ipuclari": [
+        "emanet/yetki.py",
+        "Dosyanın başındaki açıklama ve KURALLAR listesi; api.py'de 403 dönen ara katman",
+        "Menüden gizlemek yetmez, çünkü…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "emanet/yetki.py",
+          "alinti": "Kural sunucuda uygulanır (menüden gizlemek yetmez: adres ya da istekle yine açılırdı)."
+        },
+        {
+          "dosya": "emanet/api.py",
+          "alinti": "if not yetki.izinli(yontem, yol, k[\"rol\"]):"
+        },
+        {
+          "dosya": "emanet/api.py",
+          "alinti": "__('Bu ekran ya da işlem senin rolüne açık değil.')"
+        },
+        {
+          "dosya": "emanet/yetki.py",
+          "alinti": "ok = bool(k.get(\"kisi_id\")) and c[\"atanan_kisi_id\"] == k[\"kisi_id\"]"
+        }
+      ]
+    },
+    {
+      "id": "em-yt2",
+      "unite": "u12",
+      "tur": "bozarak",
+      "soru": "yetki.izinli() fonksiyonunun son satırı `return rol == Y` yerine `return True` olsaydı ne bozulurdu, hangi test düşerdi?",
+      "cevap": "KURALLAR listesinde deseni olmayan her /api ucu herkese, çağrı açan (talep) rolüne de açılırdı: yeni bir uç ekleyip kuralını yazmayı unutan geliştirici kişi değerlendiren veriyi sızdırırdı. Bugünkü varsayılan kapalı: kuralı yazılmamış uç yalnız yöneticiye açılır, unutulursa en kötü sonuç başka rollerin 403 alması (güvenli taraf). tests/test_yetki.py içindeki test_kurali_yazilmamis_uc_yalniz_yoneticiye_acik, lider için /api/yepyeni-uc'un False dönmesini beklediği için düşer.",
+      "anahtar": [
+        "herkese",
+        "yalnız yönetici|yöneticiye",
+        "unut",
+        "test_kurali_yazilmamis_uc"
+      ],
+      "ipuclari": [
+        "emanet/yetki.py › izinli()",
+        "Döngü hiçbir desene uymazsa ne döner?",
+        "Listede olmayan /api ucu…"
+      ],
+      "kaynak": [
+        {
+          "dosya": "emanet/yetki.py",
+          "alinti": "yalnız yöneticiye açıktır: yeni bir uç kuralı yazılmadan eklenirse herkese açılmaz, yalnız yöneticiye açılır."
+        },
+        {
+          "dosya": "emanet/yetki.py",
+          "alinti": "    return rol == Y"
+        },
+        {
+          "dosya": "tests/test_yetki.py",
+          "alinti": "def test_kurali_yazilmamis_uc_yalniz_yoneticiye_acik():"
+        }
+      ]
     }
   ]
 }
