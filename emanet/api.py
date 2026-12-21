@@ -240,8 +240,12 @@ ziyaretciler = Ziyaretciler(DB_YOLU.parent / "ziyaretci")
 
 
 def gunluk_kontrol() -> None:
-    """Veri yoksa ya da dünden kalmaysa yeniden üretir (gece sıfırlama). Yerel veride hiçbir şey yapmaz."""
+    """Veri yoksa ya da dünden kalmaysa yeniden üretir (gece sıfırlama). Yerel veride hiçbir şey yapmaz.
+    Kurum kurulumunda (EMANET_ZIYARETCI=0) dolu veritabanı hiçbir zaman yeniden üretilmez: gece sıfırlaması yalnız
+    ziyaretçi demosu içindir, kurumda gün içinde açılan gerçek çağrıları silerdi (Aralık 2026)."""
     with KILIT:
+        if _KURUM and meta_al(ana_con, "uretim_tarihi"):
+            return
         if not yerel_mi() and (meta_al(ana_con, "uretim_tarihi") != date.today().isoformat()
                                or meta_al(ana_con, "veri_surumu") != str(veri_uret.VERI_SURUMU)):
             onceki = meta_al(ana_con, "uretim_tarihi") or "yok"

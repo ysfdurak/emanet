@@ -86,7 +86,20 @@ Kişiyi değerlendiren ekranlar (risk haritası, kişi bazlı ölçüler) yalnı
 - **Yönetici şifresini unutursa:** `docker compose exec emanet python -m emanet.yetki sifre admin` (sunucuda; yeni şifreyi iki kez sorar, hesabı da açar).
 - **Claude bağlantısı (MCP) açılacaksa** her anahtarı bir kullanıcıya bağlayın: `EMANET_MCP_ANAHTARLARI=ayse.bt:ANAHTAR`. Claude o kişinin rolüyle çalışır ve araç listesinde yalnız o rolün açabildiği araçları görür; çağrı kapatma, aktarma ve mesaja cevap her seferinde onay ister. Ters vekilde ek bir parola zorunlu değildir; kurum isterse yine konabilir (4. bölüm).
 
-**Veri:** kendi çağrı ve bakım dökümünüzü içe aktarın: depodaki `deploy/KURULUM.md` → "Kendi verinle kurulum".
+**Veri (ilk açılıştan önce yapın):** eski çağrı dökümünüzü (CSV: tarih, metin, konu, birim, çözen; en az 50, önerilen 300 satır)
+bulunduğunuz klasöre koyup veritabanını onunla kurun, sonra uygulamayı başlatın:
+
+```bash
+docker compose run --rm -v "$PWD:/girdi:ro" emanet python -m emanet.yerel /girdi/cagrilar.csv --db /veri/kurum.db
+docker compose up -d
+```
+
+Teknik arıza dökümü de varsa `--dokum /girdi/bakim.csv` ekleyin. Bu adım atlanırsa Emanet **kurgusal örnek veriyle** açılır;
+denemek için uygundur, gerçek kullanımda kayıtlarınız örnek çağrılarla karışır. Örnek veriyle açtıysanız kendi verinize geçmek
+için `.env`'de `EMANET_DB`'ye yeni bir ad (ör. `/veri/kurum2.db`) yazıp yukarıdaki komutu o adla çalıştırın.
+
+**2026.12.17 ve öncesinden geçiyorsanız:** örnek veriyle açılmış kurulumda o sürümler veritabanını her gece sıfırlıyordu.
+Güncellemeden önce yedek alın: `docker compose exec emanet python -m emanet.yedek al /veri/yedek`.
 
 ## 4. HTTPS (ters vekil)
 
@@ -107,7 +120,7 @@ satırları yeter. `APP_URL` bu adresle aynı olmalı (çerezler buna göre `Sec
 | Soru | Cevap |
 |---|---|
 | Veri nerede? | `/veri` Docker biriminde (emanet veritabanı). |
-| Yedek | Birimi yedekleyin: `docker run --rm -v emanet_emanet_veri:/v -v $PWD:/y alpine tar czf /y/emanet-yedek.tgz -C /v .` |
+| Yedek | `docker compose exec emanet python -m emanet.yedek al /veri/yedek` (çalışırken alınır), sonra `docker compose cp emanet:/veri/yedek ./yedek`. Çalışan veritabanının dosyasını doğrudan kopyalamayın, kopya bozuk çıkabilir. |
 | Dışarıya ne gider? | Hiçbir şey. Çağrı yönlendirme modeli sunucuda eğitilir ve çalışır. |
 | Kap güvenliği | Kök dosya sistemi salt okunur, Linux yetkileri kapalı, yetki yükseltme yok, bellek ve süreç sınırlı (`compose.yml`). |
 | Güncelleme | `.env`'de `SURUM`'u yeni sürüme yazın → `docker compose pull && docker compose up -d` (internetsiz: yeni imaj arşivini `docker load`). Veri birimi korunur. |
