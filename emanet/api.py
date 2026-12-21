@@ -24,6 +24,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from . import __version__, degisim, egitim, ice_aktar, katalog, ogrenme, otomasyon, risk, takip, takvim, usta, veri_uret
@@ -401,6 +402,44 @@ def _oturum(basliklar: dict) -> dict | None:
     return None
 
 
+def _istek_kimligi(basliklar: dict, sifirlama_denetimi: bool) -> dict | None:
+    """İsteğin kullanıcısı; gerekiyorsa önce gece sıfırlaması denetimi. Tek kilit alımı (iş parçacığında çağrılır)."""
+    with KILIT:
+        if sifirlama_denetimi:
+            gunluk_kontrol()
+        return _oturum(basliklar)
+
+
+def _gunluk_ve_yerel() -> bool:
+    """Ziyaretçi demosu: gece sıfırlaması denetimi ve yerel veri mi (tek kilit alımı)."""
+    with KILIT:
+        gunluk_kontrol()
+        return yerel_mi()
+
+
+def _birak(zid: str) -> None:
+    with KILIT:
+        ziyaretciler.birak(zid)
+
+
+def _ziyaretci_hazirla(yol: str, zid: str | None, yazma: bool, yuk: bool, ip: str):
+    """Ziyaretçi demosunda isteğin kopyasını seçer ya da açar (kilit altında, iş parçacığında).
+    Döner: (sonuç, zid, bağlantı, yeni çerez mi). sonuç: "silindi" | "sinir" | "tamam"."""
+    with KILIT:
+        if yol == "/api/sifirla" and zid:
+            ziyaretciler.sil(zid)
+            return "silindi", zid, None, False
+        if zid and ziyaretciler.var(zid):
+            return "tamam", zid, ziyaretciler.baglanti(zid), False
+        if yazma:
+            zid = zid or secrets.token_hex(16)
+            # Yük testinde her kopya ayrı sayılır (IP başına günlük sınır ölçümü bozmasın); toplam sınır yine geçerli.
+            if not ziyaretciler.olustur(zid, f"yuk:{zid}" if yuk else ip):
+                return "sinir", zid, None, False
+            return "tamam", zid, ziyaretciler.baglanti(zid), True
+        return "tamam", zid, None, False
+
+
 async def _yanit(send, durum: int, ileti: str, ek=()):
     govde = json.dumps({"detail": ileti}, ensure_ascii=False).encode()
     await send({"type": "http.response.start", "status": durum,
@@ -474,7 +513,6 @@ async def _app(scope, receive, send):
     elif yol == "/_mcp_acik" or yol.startswith("/_mcp_acik/"):
         return await _yanit(send, 404, __('Bulunamadı.'))
     elif yol.startswith("/api/"):
-        gunluk_kontrol()
         if not yuk and _sinir_asildi("okuma", ip, OKUMA_SINIRI):
             return await _yanit(send, 429, __('Çok fazla istek. Bir dakika sonra yeniden deneyin.'), [(b"retry-after", b"60")])
         if yontem == "POST":
@@ -488,46 +526,45 @@ async def _app(scope, receive, send):
             if not yuk and yol != "/api/oturum" and _sinir_asildi("yazma", ip, YAZMA_SINIRI):
                 return await _yanit(send, 429, __('Çok fazla istek. Bir dakika sonra yeniden deneyin.'), [(b"retry-after", b"60")])
         # Ziyaretçi demosu: yazma isteği ziyaretçinin kendi kopyasına gider
-        if ZIYARETCI_ACIK and not yerel_mi():
+        if ZIYARETCI_ACIK and not await run_in_threadpool(_gunluk_ve_yerel):
             cerez = SimpleCookie(basliklar.get("cookie", ""))
             zid = cerez["emanet_z"].value if "emanet_z" in cerez and _ZID.match(cerez["emanet_z"].value) else None
             yazma = yontem == "POST" and yol not in SALT_OKUMA_POST
-            with KILIT:
-                if yol == "/api/sifirla" and zid:
-                    ziyaretciler.sil(zid)
-                    return await _yanit(send, 200, __('Kendi demo alanın başlangıç hâline döndü.'))
-                if zid and ziyaretciler.var(zid):
-                    token = _etkin.set(ziyaretciler.baglanti(zid))
-                    kullanilan = zid
-                elif yazma:
-                    zid = zid or secrets.token_hex(16)
-                    # Yük testinde her kopya ayrı sayılır (IP başına günlük sınır ölçümü bozmasın); toplam sınır yine geçerli.
-                    if not ziyaretciler.olustur(zid, f"yuk:{zid}" if yuk else ip):
-                        return await _yanit(send, 429, __('Bugün bu adresten çok sayıda demo alanı açıldı. Yarın yeniden deneyin.'))
-                    token = _etkin.set(ziyaretciler.baglanti(zid))
-                    kullanilan = zid
+            sonuc, zid, baglanti, yeni = await run_in_threadpool(_ziyaretci_hazirla, yol, zid, yazma, yuk, ip)
+            if sonuc == "silindi":
+                return await _yanit(send, 200, __('Kendi demo alanın başlangıç hâline döndü.'))
+            if sonuc == "sinir":
+                return await _yanit(send, 429, __('Bugün bu adresten çok sayıda demo alanı açıldı. Yarın yeniden deneyin.'))
+            if baglanti is not None:
+                token = _etkin.set(baglanti)   # bağlam değişkeni olay döngüsünde kurulur (iş parçacığında kurulan buraya dönmez)
+                kullanilan = zid
+                if yeni:
                     ek_baslik.append((b"set-cookie", (f"emanet_z={zid}; Path=/; Max-Age={Ziyaretciler.OMUR_SN}; HttpOnly; "
                                                       f"SameSite=Lax{'; Secure' if GUVENLI_CEREZ else ''}").encode()))
 
+    # Bu ara katman olay döngüsünde çalışır: burada KILIT beklenmez (gece yük testi, 20 Aralık 2026). Ağır bir uç kilidi
+    # tutarken burada beklemek bütün sunucuyu, statik dosyalar dahil, durduruyordu; bağlantılar birikip 503 dönüyordu.
+    # Kilit isteyen her iş iş parçacığı havuzunda yapılır; gece sıfırlaması denetimi ve oturum çözümü tek kilit alımında.
+    # Test: tests/test_olay_dongusu.py. Tarama kuralı: ysfdurak.com araclar/guvenlik/tara.py → async-kilit.
     kim_jetonu = None
+    oturum_gerekli = yol.startswith("/api/") and (yol not in yetki.ACIK or (yol == "/api/sifirla" and not ZIYARETCI_ACIK))
+    if yol.startswith("/api/") and not ZIYARETCI_ACIK and not oturum_gerekli:
+        await run_in_threadpool(gunluk_kontrol)   # oturumsuz uç (giriş, sağlık): sıfırlama denetimi yine yapılır
     # /api/sifirla oturumsuz yalnız ziyaretçi demosunda açıktır (ziyaretçi kendi kopyasını siler). Kurum kurulumunda ziyaretçi
     # kopyası yok: istek ortak veriyi yeniden üretirdi (ön test, 18 Aralık 2026); orada kuralsız uç gibi yalnız yöneticiye açık.
-    if yol.startswith("/api/") and (yol not in yetki.ACIK or (yol == "/api/sifirla" and not ZIYARETCI_ACIK)):
-        with KILIT:
-            k = _oturum(basliklar)
+    if oturum_gerekli:
+        k = await run_in_threadpool(_istek_kimligi, basliklar, not ZIYARETCI_ACIK)
         if k is None:
             if token is not None:
                 _etkin.reset(token)
             if kullanilan is not None:
-                with KILIT:
-                    ziyaretciler.birak(kullanilan)
+                await run_in_threadpool(_birak, kullanilan)
             return await _yanit(send, 401, __('Oturumun kapandı. Yeniden giriş yap.'), ek_baslik)
         if not yetki.izinli(yontem, yol, k["rol"]):
             if token is not None:
                 _etkin.reset(token)
             if kullanilan is not None:
-                with KILIT:
-                    ziyaretciler.birak(kullanilan)
+                await run_in_threadpool(_birak, kullanilan)
             return await _yanit(send, 403, __('Bu ekran ya da işlem senin rolüne açık değil.'), ek_baslik)
         kim_jetonu = yetki.ayarla(k)
 
@@ -553,8 +590,7 @@ async def _app(scope, receive, send):
         if token is not None:
             _etkin.reset(token)
         if kullanilan is not None:
-            with KILIT:
-                ziyaretciler.birak(kullanilan)
+            await run_in_threadpool(_birak, kullanilan)
 
 
 # ------------------------------------------------------------------ modeller

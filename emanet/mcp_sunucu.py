@@ -13,6 +13,7 @@ import functools
 import threading
 from datetime import date
 
+import anyio.to_thread
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
@@ -20,6 +21,11 @@ from . import degisim, egitim, ogrenme, otomasyon, risk, takip, takvim, usta
 from .db import baglan
 from . import devir as devir_surec
 from . import cagri_formu, olcum, yetki, yonlendirme
+
+def _mcp_kullanicisi_kilitli(ad: str):
+    with KILIT:
+        return yetki.mcp_kullanicisi(baglanti(), ad)
+
 
 class _RolSunucu(MCPServer):
     """Araç listesi rolün açabildiği araçlarla sınırlı (19 Aralık 2026 kullanıcı kararı): talep anahtarı risk ve kişi
@@ -31,8 +37,8 @@ class _RolSunucu(MCPServer):
         basliklar = {a.lower(): v for a, v in (getattr(getattr(ctx, "request", None), "headers", None) or {}).items()}
         ad = basliklar.get(yetki.MCP_BASLIK, "")
         if ad and ad != "*":
-            with KILIT:
-                k = yetki.mcp_kullanicisi(baglanti(), ad)
+            # Olay döngüsünde KILIT beklenmez (20 Aralık 2026, api.py ara katmanıyla aynı hata): iş parçacığında okunur.
+            k = await anyio.to_thread.run_sync(_mcp_kullanicisi_kilitli, ad)
             araclar = [t for t in araclar if k and k["rol"] in yetki.ARAC_ROLLERI.get(t.name, {yetki.Y})]
         return ListToolsResult(tools=araclar)
 

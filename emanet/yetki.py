@@ -26,6 +26,7 @@ import os
 import re
 import secrets
 import sqlite3
+import threading
 import time
 
 from .i18n import __
@@ -92,16 +93,29 @@ def izinli(yontem: str, yol: str, rol: str) -> bool:
 
 # ------------------------------------------------------------------ şifre ve oturum
 
+# Aynı anda en çok bu kadar şifre özeti hesaplanır. scrypt (n=2^14, r=8) her hesapta 16 MB bellek alır ve Python'un küresel
+# kilidini bırakır: vardiya başında iş parçacığı havuzundaki 40 girişin hepsi aynı anda hesaplarsa 640 MB eder (kap sınırı
+# 768 MB). Ara katman olay döngüsünü bırakınca (20 Aralık 2026) girişler gerçekten eşzamanlı oldu; yerel ön simülasyonda
+# bellek 587 MB'tan 709 MB'a çıktı. Sınırla bellek tavanı 4 × 16 MB, beklenen giriş sırası dakikalar değil milisaniyeler.
+# Test: tests/test_olay_dongusu.py::test_sifre_ozeti_esazamanli_sinirli.
+SIFRE_ESZAMANLI = max(1, int(os.environ.get("EMANET_SIFRE_ESZAMANLI", "4")))
+_sifre_sinir = threading.BoundedSemaphore(SIFRE_ESZAMANLI)
+
+
+def _scrypt(sifre: str, tuz: bytes) -> bytes:
+    with _sifre_sinir:
+        return hashlib.scrypt(sifre.encode(), salt=tuz, n=2 ** 14, r=8, p=1, dklen=32)
+
+
 def sifre_ozeti(sifre: str) -> str:
     tuz = secrets.token_bytes(16)
-    h = hashlib.scrypt(sifre.encode(), salt=tuz, n=2 ** 14, r=8, p=1, dklen=32)
-    return "scrypt$" + tuz.hex() + "$" + h.hex()
+    return "scrypt$" + tuz.hex() + "$" + _scrypt(sifre, tuz).hex()
 
 
 def sifre_dogru(sifre: str, ozet: str | None) -> bool:
     try:
         _, tuz, h = (ozet or "").split("$")
-        yeni = hashlib.scrypt(sifre.encode(), salt=bytes.fromhex(tuz), n=2 ** 14, r=8, p=1, dklen=32)
+        yeni = _scrypt(sifre, bytes.fromhex(tuz))
         return hmac.compare_digest(yeni.hex(), h)
     except (ValueError, TypeError):
         return False
