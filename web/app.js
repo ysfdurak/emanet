@@ -30,6 +30,15 @@ function olc(tur, ad) {
   if (window.olcum && window.olcum[tur]) window.olcum[tur](ad);
   else (window.olcumKuyruk ||= []).push([tur, ad]);
 }
+/* Kaydeden her istek oturumda bir kez işlem olarak sayılır (21 Aralık 2026; önceden yalnız ekran gidiyordu).
+   Ad, uç adresinden kimlikler atılarak üretilir: "cagri/57/kapat" → "islem:cagri_kapat". Gövde ve metin gitmez. */
+const olcGiden = new Set();
+function olcIslem(yol) {
+  const ad = "islem:" + String(yol).split("?")[0].split("/").filter(p => p && !/^\d+$/.test(p) && !/%|\s/.test(p)).join("_");
+  if (olcGiden.has(ad)) return;
+  olcGiden.add(ad);
+  olc("olay", ad);
+}
 
 "use strict";
 const $ = (s, k = document) => k.querySelector(s);
@@ -131,6 +140,7 @@ async function api(yol, govde, {okuma = false} = {}) {
     if (no !== gezinti) throw new Eskidi(m);
     throw new Bildirildi(m);
   }
+  if (kayit) olcIslem(yol);
   if (no !== gezinti) throw new Eskidi();
   return v;
 }
