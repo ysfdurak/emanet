@@ -1467,14 +1467,20 @@ CIZ.ekibim = async () => {
     const y = r.yukleme;
     $("#ds").innerHTML = ('\n      <div class="not">' + __('{0} kayıt okundu{1} · {2} konu, {3} kişi · analiz aralığı {4}', [y.satir.toLocaleString("tr-TR"), y.hatali ? __(', {0} satır atlandı', [y.hatali.toLocaleString("tr-TR")]) : "", y.yeni_konu, y.yeni_kisi, kac(r.pencere)]) + '</div>\n      ' + (Object.keys(y.atlanan || {}).length ? ('<p class="kucuk">' + __('Atlanan satırlar: {0}', [Object.entries(y.atlanan).map(([n, a]) => `${kac(n)} (${a.toLocaleString("tr-TR")})`).join(" · ")]) + '</p>') : "") + '\n      ' + (y.notlar || []).map(n => `<p class="kucuk">${kac(n)}</p>`).join("") + '\n      <div class="izgara"><div class="olcu"><b style="color:var(--kirmizi)">' + r.ozet.kirmizi + '</b><span>' + __('Yüksek') + '</span></div><div class="olcu"><b style="color:var(--sari)">' + r.ozet.sari + '</b><span>' + __('Orta') + '</span></div><div class="olcu"><b style="color:var(--yesil)">' + r.ozet.yesil + '</b><span>' + __('Düşük') + '</span></div><div class="olcu"><b>' + r.ozet.seyrek + '</b><span>' + __('Az veri') + '</span></div></div>\n      ' + (r.ozet.seyrek ? ('<p class="kucuk">' + __('{0} konu bu dönemde 5\'ten az çözüldüğü için puana girmedi (çoğu bir gruba yanlışlıkla düşüp orada kapanan çağrılardır).', [r.ozet.seyrek]) + '</p>') : "") + '\n      ' + riskListe(r.konular.slice(0, 12), false));
   }
-  /* Türkçe Excel'in "CSV (virgülle ayrılmış)" kaydı Windows-1254'tür: UTF-8 değilse o kodlamayla okunur (ek tur, 19 Aralık 2026:
-     "Bakım" "Bak�m" olarak analiz ediliyordu). İçinde boş bayt olan dosya (Excel, zip, resim) metin değildir: alana yazılmaz. */
+  /* Kodlama ortak içe aktarma paketiyle (web/ice-aktarma.mjs, kaynak ysfdurak.com/sablonlar/ice-aktarma; kopya elle değişmez):
+     UTF-8/UTF-16 BOM, katı UTF-8, olmazsa Türkçe Excel'in Windows-1254 kaydı (ek tur, 19 Aralık 2026: "Bakım" "Bak�m" oluyordu).
+     Excel çalışma kitabı, zip, resim ya da NUL baytlı dosya metin değildir: alana yazılmaz. Paket ES modülüdür; app.js klasik betik
+     olduğu için yalnız dosya seçilince import() ile yüklenir (CSP script-src 'self'). */
   $("#df").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     if (f.size > 6e6) { bildir(__('Dosya 6 MB’tan büyük. Son 6 ayı ya da gereken sütunları (tarih, birim, konu, çözen, süre) dışa aktarın.')); return; }
-    const b = new Uint8Array(await f.arrayBuffer());
-    if (b.subarray(0, 8192).includes(0)) { e.target.value = ""; bildir(__('Bu dosya CSV metni değil (Excel, zip ya da resim olabilir). Excel’de “Farklı kaydet → CSV” ile kaydedip yeniden seç.')); return; }
-    let t; try { t = new TextDecoder("utf-8", {fatal: true}).decode(b); } catch { t = new TextDecoder("windows-1254").decode(b); }
+    const {metinCoz} = await import("/ice-aktarma.mjs");
+    let t; try { t = metinCoz(new Uint8Array(await f.arrayBuffer())).metin; }
+    catch (h) {
+      e.target.value = "";
+      bildir(h.kod === "bos" ? __('Dosya boş: okunacak satır yok.') : h.kod === "kodlama" ? __('Dosyanın karakter kodlaması bozuk.') : __('Bu dosya CSV metni değil (Excel, zip ya da resim olabilir). Excel’de “Farklı kaydet → CSV” ile kaydedip yeniden seç.'));
+      return;
+    }
     $("#dt").value = t.slice(0, 6e6);
   };
   $("#da").onclick = () => { const v = $("#dt").value.trim(); if (v.length < 10) { bildir(__('Önce bir döküm seç ya da yapıştır.')); return; } analiz(v); };
