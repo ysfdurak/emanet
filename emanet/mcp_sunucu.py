@@ -261,7 +261,7 @@ def _konu_bul(con, konu: str) -> int:
 def _yol_sade(y: dict) -> dict:
     return dict(
         cozum_kartlari=[dict(baslik=k["baslik"], adimlar=k["adimlar"].split("\n"), yazan=k["yazan"]) for k in y["kartlar"]],
-        gecmiste_nasil_cozuldu=[dict(adimlar=g["adimlar"], kac_cagrida=g["kac_kez"], ort_kapanma_dk=g["ort_sure_dk"],
+        gecmiste_nasil_cozuldu=[dict(adimlar=g["adimlar"], kac_cagrida=g["kac_kez"], ortanca_kapanma_dk=g["ortanca_sure_dk"],
                                      cozenler=g["kisiler"]) for g in y["yollar"]],
         bakilan_benzer_cagri=y["bakilan"], notsuz_cagri=y["notsuz"])
 
@@ -366,7 +366,7 @@ def cagrilari_listele(durum: str = "acik", birim: str | None = None, kisi: str |
 @arac
 def nasil_cozuldu(sorun: str) -> dict:
     """Bir sorun metnine en benzer geçmiş çağrıların nasıl çözüldüğünü gruplar: hangi adımlar, kaç çağrıda,
-    ortalama kaç dakikada, kimler çözmüş. Varsa yazılı çözüm kartlarını da verir."""
+    genelde (ortanca) kaç dakikada, kimler çözmüş. Varsa yazılı çözüm kartlarını da verir."""
     with KILIT:
         con = baglanti()
         o = usta.kategori_oner(con, sorun)

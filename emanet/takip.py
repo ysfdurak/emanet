@@ -21,6 +21,7 @@ from datetime import date, datetime, timedelta
 from . import katalog as K
 from . import otomasyon, risk
 from .dil import yuzde
+from .ogrenme import ortanca_dk
 
 VARDIYA_ADI = {"gunduz": "gündüz", "aksam": "akşam", "gece": "gece"}
 
@@ -172,11 +173,11 @@ def plan_takibi(con: sqlite3.Connection, simdi: datetime | None = None) -> dict:
     tamam = 0
     for s in satirlar:
         if s["tur"] in ("egitim", "tazeleme", "gecis"):
-            r = con.execute("SELECT COUNT(*) n, AVG(sure_dk) ort FROM cagri WHERE cozen_kisi_id=? AND kategori_id=? "
-                            "AND durum='kapali' AND acilis>=?", (s["ogrenen_id"], s["kategori_id"], s["olusturma"])).fetchone()
-            s["cozulen"], s["ort_sure"] = r["n"], round(r["ort"]) if r["ort"] else None
-            s["sonuc"] = __('yetkin oldu') if r["n"] >= risk.YETKIN_ESIGI else (__('başladı') if r["n"] else 'henüz çözmedi')
-            s["tamam"] = r["n"] >= risk.YETKIN_ESIGI
+            r = [x[0] for x in con.execute("SELECT sure_dk FROM cagri WHERE cozen_kisi_id=? AND kategori_id=? "
+                                           "AND durum='kapali' AND acilis>=?", (s["ogrenen_id"], s["kategori_id"], s["olusturma"]))]
+            s["cozulen"], s["ortanca_sure"] = len(r), ortanca_dk(r)
+            s["sonuc"] = __('yetkin oldu') if len(r) >= risk.YETKIN_ESIGI else (__('başladı') if r else 'henüz çözmedi')
+            s["tamam"] = len(r) >= risk.YETKIN_ESIGI
         else:
             yazildi = con.execute(
                 "SELECT (EXISTS(SELECT 1 FROM cozum_karti WHERE kategori_id=? AND olusturma>=?) "

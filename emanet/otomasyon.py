@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 
 from . import katalog as K
 from .dil import sayi
-from .ogrenme import kucult as _kucult
+from .ogrenme import kucult as _kucult, ortanca_dk
 
 
 def kucult(s: str) -> str:
@@ -649,7 +649,7 @@ def recete_adaylari(con: sqlite3.Connection, esik: int = ADAY_ESIK) -> list[dict
     cevrilen = {r[0] for r in con.execute("SELECT kaynak_not FROM recete WHERE kaynak_not IS NOT NULL")}
     satirlar = con.execute(
         "SELECT c.kategori_id, k.ad AS kategori, k.kod AS kategori_kod, k.temel_sure_dk, c.cozum_notu, COUNT(*) n, "
-        "AVG(c.sure_dk) ort, GROUP_CONCAT(DISTINCT p.ad) kisiler "
+        "GROUP_CONCAT(c.sure_dk) sureler, GROUP_CONCAT(DISTINCT p.ad) kisiler "
         "FROM cagri c JOIN kategori k ON k.id=c.kategori_id LEFT JOIN kisi p ON p.id=c.cozen_kisi_id "
         "WHERE c.kaynak='usta' AND c.durum='kapali' AND c.cozum_notu IS NOT NULL AND c.otomatik=0 "
         "AND COALESCE(c.teyit,1)=1 GROUP BY c.kategori_id, c.cozum_notu HAVING COUNT(*)>=? ORDER BY n DESC", (esik,))
@@ -665,7 +665,8 @@ def recete_adaylari(con: sqlite3.Connection, esik: int = ADAY_ESIK) -> list[dict
         ayda = r["n"] / gun * 30
         sonuc.append(dict(kategori_id=r["kategori_id"], kategori=r["kategori"], adimlar=r["cozum_notu"].split("\n"),
                           not_metni=r["cozum_notu"], tekrar=r["n"], ayda=round(ayda, 1),
-                          ort_kapanma_dk=round(r["ort"] or 0), kisiler=(r["kisiler"] or "").split(",")[:4],
+                          ortanca_kapanma_dk=ortanca_dk([float(x) for x in (r["sureler"] or "").split(",") if x]) or 0,
+                          kisiler=(r["kisiler"] or "").split(",")[:4],
                           tahmini_saat_ay=round(ayda * r["temel_sure_dk"] / 60, 1),
                           konuda_recete_var=r["kategori_kod"] in var))
     sonuc.sort(key=lambda a: (a["konuda_recete_var"], -a["tekrar"]))
@@ -970,7 +971,7 @@ def potansiyel(con: sqlite3.Connection, gun: int = 180) -> dict:
         oran = _beklenen_basari(rc)
         satirlar.append(dict(kod=rc["kod"], ad=rc["ad"], seviye=rc["seviye"], seviye_adi=SEVIYE_ADI[rc["seviye"]],
                              cagri=len(eslesen), ayda=round(ayda, 1), basari_beklentisi=oran,
-                             ort_kapanma_dk=round(sum(x for x in eslesen if x) / max(1, sum(1 for x in eslesen if x))),
+                             ortanca_kapanma_dk=ortanca_dk(eslesen) or 0,
                              kazanc_saat_ay=round(ayda * oran * (t.get("manuel_dk") or k["temel_sure_dk"]) / 60, 1)))
     satirlar.sort(key=lambda s: -s["kazanc_saat_ay"])
     toplam = con.execute("SELECT COUNT(*) FROM cagri WHERE kaynak='usta' AND durum='kapali' AND kapanis>=?",
