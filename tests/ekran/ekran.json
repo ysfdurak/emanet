@@ -302,6 +302,10 @@
   "bos": "Çağrı aç düğmesi yazı girilmeden ekrana gelmiyor; çözüm notu ve devir formları henüz denetlenmiyor"
  },
  "hoyrat": {
+  "cift_olur": [
+   "/api/egitim-plani"
+  ],
+  "_cift_olur_neden": "Eğitim planı her basışta yeni bütçeyle yeniden hesaplanır; kayıt açmaz.",
   "dosya": [
    {
     "ad": "Kendi verinle dene: döküm",

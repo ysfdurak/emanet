@@ -26,11 +26,11 @@ def test_baglanti_kilitsiz_okunmaz(rol, monkeypatch):
     yollar = sorted({r.path for r in uygulama.api.routes if "GET" in (getattr(r, "methods", None) or ())
                      and r.path.startswith("/api/") and "{" not in r.path})
     assert len(yollar) > 20
-    with TestClient(uygulama.app, base_url="https://testserver") as c:
-        assert c.post("/api/oturum", json={"islem": "demo", "rol": rol}).status_code == 200
-        assert c.get("/api/oturum").json()["kim"]["rol"] == rol
-        monkeypatch.setattr(uygulama._EtkinBaglanti, "__getattr__", oku)
-        durum = {y: c.get(y).status_code for y in yollar}
+    c = TestClient(uygulama.app, base_url="https://testserver")
+    assert c.post("/api/oturum", json={"islem": "demo", "rol": rol}).status_code == 200
+    assert c.get("/api/oturum").json()["kim"]["rol"] == rol
+    monkeypatch.setattr(uygulama._EtkinBaglanti, "__getattr__", oku)
+    durum = {y: c.get(y).status_code for y in yollar}
     assert sum(d == 200 for d in durum.values()) >= 3, durum
     assert not [y for y, d in durum.items() if d >= 500], durum
     assert not kilitsiz, sorted(kilitsiz)
