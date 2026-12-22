@@ -938,7 +938,7 @@ def _kisi_yetki(kisi_id: int) -> None:
         raise HTTPException(403, __(str(e)))
 
 
-lidere_suz = yetki.lidere_suz(lambda: con)
+lidere_suz = yetki.lidere_suz(lambda: con, KILIT)
 
 
 def _devir_yetki(devir_id: int) -> None:

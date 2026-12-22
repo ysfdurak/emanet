@@ -40,6 +40,7 @@ TARIHLER = ["0001-01-01", "9999-12-31"]
 JPEG = bytes.fromhex("ffd8ffe000104a46494600010100000100010000ffdb004300" + "08" * 64 + "ffc0000b080001000101011100ffc40014000100000000000000000000000000000009ffc40014100100000000000000000000000000000000ffda0008010100003f0054dfffd9")
 DUGME = "main button:visible, main [role=button]:visible, dialog button:visible, form button:visible"
 DUGME_HEPSI = "button:visible, [role=button]:visible"   # <main> kullanmayan sayfa (22 Aralık 2026: Kıyas ve Teşvik'te seri bölümü hiçbir düğme bulamıyordu)
+GORSEL = "() => [...document.querySelectorAll('img[src^=\"blob:\"], img[src^=\"data:\"], canvas')].filter(e => e.offsetParent).map(e => e.src || e.width).join()"   # seçilen fotoğrafın önizlemesi de cevaptır (Nabız)
 PENCERE = "dialog[open]:visible, [role=dialog]:visible"
 ALAN = "input:visible, textarea:visible, [contenteditable=true]:visible"
 # Alanları gerçek kullanıcı gibi (olaylarıyla) doldurur; maxlength'i tarayıcı uygular.
@@ -147,6 +148,10 @@ class Hoyrat(Kosu):
             self.not_et(bolum, "donma", ad, f"{time.time() - t:.0f} sn yanıt yok ({s.hareket})")
         if v["calisti"]:
             self.not_et(bolum, "yazılan HTML çalıştı", ad, f"metin kod gibi çalıştı ({s.hareket})")
+        if len(v["metin"].strip()) < 15:   # sayfa o an yeniden yükleniyor olabilir (Enter bağlantıyı açtı): biraz bekleyip yeniden bakılır
+            with contextlib.suppress(Error):
+                s.wait_for_timeout(2500)
+                v["metin"] = s.evaluate("() => document.body.innerText")
         if len(v["metin"].strip()) < 15:
             self.not_et(bolum, "boş ekran", ad, f"ekranda yazı yok ({s.hareket})")
         if not s.hareket.startswith("json") and (m := next((x for x in SIZINTI.finditer(v["metin"].replace(HTML, "")) if x[0].lower() not in self.izin), None)):   # JSON'daki null kullanıcının kendi verisidir
@@ -155,7 +160,7 @@ class Hoyrat(Kosu):
             tasan = s.evaluate(TASMA, self.tasma_haric)
             self.not_et(bolum, "yana taşma", ad, f"{(tasan or ['sayfa'])[0][:70]} ({s.hareket})")
         if "boşluksuz" in s.hareket:   # sayfa kaymasa da kutusunda kesilen uzun sözcük okunmaz (19 Aralık 2026: 4 projede, yan panel ve etiket)
-            kesik = [x for x in s.evaluate(TASMA, self.tasma_haric) if "kutusundan" in x]
+            kesik = [x for x in s.evaluate(TASMA, self.tasma_haric) if "kutusundan" in x and '""' not in x]   # yazısız simge düğmesinin büyütülmüş dokunma alanı kesik sözcük değildir
             if kesik:
                 self.not_et(bolum, "uzun sözcük kutusunda kesildi", ad, f"{kesik[0][:70]} ({s.hareket})")
 
@@ -239,10 +244,10 @@ class Hoyrat(Kosu):
         if "kabul" in k:
             return self.dosya_alani(k, k["kabul"])
         s, ad = self.ekran(k, "dosya")
-        kabul = s.evaluate("() => [...document.querySelectorAll('input[type=file]')].map(e => e.accept)")
+        kabul = s.evaluate("() => [...document.querySelectorAll('input[type=file]')].map(e => e.webkitdirectory ? null : e.accept)")
         s.context.close()
         for i, t in enumerate(kabul):
-            if (t, i) not in self.basilan:   # tek sayfalı uygulamada gizli dosya alanları her ekranda yeniden görünür
+            if t is not None and (t, i) not in self.basilan:   # klasör seçici (Measure Sieve) dosya listesi almaz   # tek sayfalı uygulamada gizli dosya alanları her ekranda yeniden görünür
                 self.basilan.add((t, i))
                 self.dosya_alani({**k, "sira": i}, t)
 
@@ -266,7 +271,7 @@ class Hoyrat(Kosu):
             if len(liste) > 1 and not coklu:
                 s.context.close()
                 return
-            once = s.evaluate(METIN)
+            once, gorsel = s.evaluate(METIN), s.evaluate(GORSEL)
             yollar = []   # diskten verilir: bellekten aktarım 45 MB'ta 20 sn sürer, donma sanılır
             for x in liste:
                 yollar.append(klasor / x["name"])
@@ -288,10 +293,11 @@ class Hoyrat(Kosu):
                 s.hareket = f"{ad_d}, gönder"
             for _ in range(40):
                 s.wait_for_timeout(250)
-                if s.soz or s.istek or s.evaluate(METIN) != once:
+                if s.soz or s.istek or s.evaluate(METIN) != once or s.evaluate(GORSEL) != gorsel:
                     break
             else:
-                self.not_et("dosya", "dosya sessizce yutuldu", ad, ad_d)
+                if not soz:   # seçince dosya adı listeye geldi, basılan düğme ekranı eski hâline döndürdü: yutulmuş sayılmaz (İvme)
+                    self.not_et("dosya", "dosya sessizce yutuldu", ad, ad_d)
             s.wait_for_timeout(2500)
             soz += [x for x in s.evaluate(METIN).splitlines() if x.strip() and x not in once]
         except Error as e:
