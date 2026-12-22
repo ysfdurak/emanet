@@ -8,12 +8,15 @@
 #   (a) kodlama: UTF-8 BOM, UTF-16 BOM, katı UTF-8, Windows-1254; NUL bayt metin değil  (b) başlıkta İ/I önce i olur
 #   (c) sayı dilin yazımıyla, iki türlü okunabilen "belirsiz" döner  (d) sessiz atma yok  (e) örnek satır alınmaz
 #   (f) ayraç bir kez, bütün tablodan  (g) metin metin kalır  (h) başlık ilk satırda olmayabilir  (i) dışa aktarma geri okunur
+import csv
+import io
+import itertools
 import math
 import re
 import unicodedata
 from decimal import Decimal
 
-SURUM = '1.0.0'
+SURUM = '1.1.0'
 SINIRLAR = {'bayt': 50 * 1024 * 1024, 'satir': 100000, 'hucre': 32767}
 
 HATA_METINLERI = {
@@ -94,58 +97,34 @@ def metin_coz(baytlar):
 
 # ------------------------------------------------------------------ CSV ayrıştırma ve ayraç
 
-def csv_ayristir(metin, ayrac, en_cok=math.inf):
-    """RFC 4180: tırnak yalnız hücre başında açılır, "" kaçıştır; satır sonu \\r\\n, \\n ya da \\r; boş satır ['']."""
-    satirlar, satir, hucre, tirnak, i, basla, n = [], [], [], False, 0, 0, len(metin)
-    while i < n and len(satirlar) < en_cok:
-        c = metin[i]
-        if tirnak:
-            if c == '"':
-                if metin[i + 1:i + 2] == '"':
-                    hucre.append('"')
-                    i += 2
-                    continue
-                tirnak = False
-                i += 1
-                continue
-            j = metin.find('"', i)   # tırnak içindeki düz metni tek seferde al
-            j = n if j < 0 else j
-            hucre.append(metin[i:j])
-            i = j
-            continue
-        if c == '"' and i == basla:
-            tirnak = True
-            i += 1
-            continue
-        if c == ayrac:
-            satir.append(''.join(hucre))
-            hucre = []
-            i += 1
-            basla = i
-            continue
-        if c in '\r\n':
-            satir.append(''.join(hucre))
-            satirlar.append(satir)
-            satir, hucre = [], []
-            i += 2 if c == '\r' and metin[i + 1:i + 2] == '\n' else 1
-            basla = i
-            continue
-        hucre.append(c)
-        i += 1
-    if len(satirlar) < en_cok and (hucre or satir or tirnak):
-        satir.append(''.join(hucre))
-        satirlar.append(satir)
-    return satirlar
+def csv_ayristir(metin, ayrac, en_cok=None):
+    """RFC 4180; tırnak yalnız hücre başında açılır ('12" boru' düz metindir). Satır sonu \\r\\n, \\n ya da \\r. Boş satır ['']
+    döner. Ayrıştırmayı standart kütüphanenin csv.reader'ı yapar (karakter karakter döngü 100 MB'ta dakikalar sürüyordu)."""
+    if en_cok is not None and en_cok <= 0:
+        return []
+    eski = csv.field_size_limit(max(len(metin), 1))   # hücre sınırını tablo_oku denetler, okuyucu değil
+    try:
+        okuyucu = csv.reader(io.StringIO(metin, newline=''), delimiter=ayrac)
+        return [r or [''] for r in itertools.islice(okuyucu, en_cok)]
+    finally:
+        csv.field_size_limit(eski)
 
 
 ADAYLAR = [';', '\t', ',', '|']
 
 
+_SEP = re.compile(r'\ufeff?sep=([^\r\n"])(?=\r|\n|\Z)', re.I)
+_YIL_CIFTI = re.compile(r'(19|20)[0-9]{2},(19|20)[0-9]{2}')
+
+
 def ayrac_bul(metin):
-    """Ayracı bütün tablodan bir kez seçer (ice-aktarma.mjs ayracBul ile aynı kural)."""
-    en_iyi, puan = None, -1
+    """Ayracı bütün tablodan bir kez seçer (ice-aktarma.mjs ayracBul ile aynı kurallar; açıklaması orada)."""
+    bildirim = _SEP.match(metin)
+    if bildirim:
+        return bildirim.group(1)
+    en_iyi, puan, tam = None, -1, False
     for a in ADAYLAR:
-        if a not in metin:
+        if a not in metin or (tam and a == ','):
             continue
         dolu = [r for r in csv_ayristir(metin, a, 100) if any(not _bos_mu(h) for h in r)]
         if not dolu:
@@ -165,13 +144,23 @@ def ayrac_bul(metin):
                 mod, mod_say = g, s
         if mod < 2:
             continue
-        baslik = [h for h in dolu[gen.index(mod)] if not _bos_mu(h)]
-        if all(sayi_coz(h)['durum'] != 'gecersiz' for h in baslik):
+        bolunen = [a.join(r) for r in dolu if len(r) > 1]
+        if not _YIL_CIFTI.fullmatch(_kirp(bolunen[0])) and all(sayi_coz(b)['durum'] != 'gecersiz' for b in bolunen):
             continue
         p = mod_say / len(dolu) * 10 + min(mod, 50) / 50
         if p > puan:
-            puan, en_iyi = p, a
+            puan, en_iyi, tam = p, a, mod_say == len(dolu)
     return en_iyi if en_iyi is not None else ';'
+
+
+def satirlara_ayir(metin, ayrac=None):
+    """Metin → (satirlar, ayrac): başlık seçmeden bütün satırlar (ice-aktarma.mjs satirlaraAyir). "sep=;" satırı boş olur."""
+    metin = metin[1:] if metin.startswith('\ufeff') else metin
+    a = ayrac or ayrac_bul(metin)
+    satirlar = csv_ayristir(metin, a)
+    if _SEP.match(metin):
+        satirlar[0] = ['']
+    return satirlar, a
 
 
 # ------------------------------------------------------------------ (b) Başlıklar
@@ -428,8 +417,7 @@ def tablo_oku(girdi, ayrac=None, alanlar=None, baslik_satiri=None, en_cok_satir=
         metin, kodlama = c['metin'], c['kodlama']
     if _bos_mu(metin):
         raise IceAktarmaHatasi('bos')
-    ayrac = ayrac or ayrac_bul(metin)
-    ham = csv_ayristir(metin, ayrac)
+    ham, ayrac = satirlara_ayir(metin, ayrac)
     if baslik_satiri:
         bi = baslik_satiri - 1
         if bi >= len(ham):

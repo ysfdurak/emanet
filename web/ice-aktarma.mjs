@@ -13,7 +13,7 @@
 //   (g) Metin metin kalır (baştaki sıfır korunur; tür dönüştürme yok).  (h) Başlık ilk satırda olmak zorunda değil.
 //   (i) Dışa aktarma geri okunur: csvHucre formül korumasını (') koyar, tabloOku geri alır.
 
-export const SURUM = '1.0.0';
+export const SURUM = '1.1.0';
 export const SINIRLAR = { bayt: 50 * 1024 * 1024, satir: 100000, hucre: 32767 };   // hücre: Excel'in hücre sınırı
 
 export const HATA_METINLERI = {
@@ -85,20 +85,26 @@ export function csvAyristir(metin, ayrac, enCok = Infinity) {
     }
     hucre += c; i++;
   }
-  if (satirlar.length < enCok && (hucre !== '' || satir.length || tirnak)) { satir.push(hucre); satirlar.push(satir); }
+  if (satirlar.length < enCok && (satir.length || basla < n)) { satir.push(hucre); satirlar.push(satir); }
   return satirlar;
 }
 
 const ADAYLAR = [';', '\t', ',', '|'];   // eşitlikte öncelik: Türkçe Excel ';', Excel'den yapıştırma sekme
 
 /**
- * Ayracı bütün tablodan bir kez seçer (satır satır değil): ilk 100 kayıtta sütun sayısı en tutarlı aday. Başlık sayılan
- * ilk satırın hücrelerinin hepsi sayıysa aday elenir: tek sütunda "1,5" ondalık virgülü ayraç sanılmaz. Uyan yoksa ';'.
+ * Ayracı bütün tablodan bir kez seçer (satır satır değil): ilk 100 kayıtta sütun sayısı en tutarlı aday; uyan yoksa ';'.
+ * - İlk satır "sep=;" ise (Excel'in ayraç bildirimi) o ayraç kullanılır.
+ * - Bölünen satırların hepsi bölünmeden tek sayı olarak okunuyorsa aday elenir: tek sütunda "1,5" ondalıktır. "2024,2025"
+ *   (iki yıl) ve "1,2,3" sayı değil, sütundur.
+ * - ';' ya da sekme bütün satırları aynı sayıda sütuna bölüyorsa virgüle bakılmaz: "1,5<sekme>2,5" iki sütundur.
  */
+const SEP = /^\uFEFF?sep=([^\r\n"])(?=\r|\n|$)/i;
+const YIL_CIFTI = /^(19|20)\d\d,(19|20)\d\d$/;
 export function ayracBul(metin) {
-  let enIyi = null, puan = -1;
+  const bildirim = SEP.exec(metin); if (bildirim) return bildirim[1];
+  let enIyi = null, puan = -1, tam = false;
   for (const a of ADAYLAR) {
-    if (!metin.includes(a)) continue;
+    if (!metin.includes(a) || (tam && a === ',')) continue;
     const dolu = csvAyristir(metin, a, 100).filter(r => r.some(h => !bosMu(h)));
     if (!dolu.length) continue;
     const gen = dolu.map(r => { let k = r.length; while (k > 0 && bosMu(r[k - 1])) k--; return k; });
@@ -106,12 +112,23 @@ export function ayracBul(metin) {
     let mod = 0, modSay = 0;
     for (const [g, s] of say) if (s > modSay || (s === modSay && g > mod)) { mod = g; modSay = s; }
     if (mod < 2) continue;
-    const baslik = dolu[gen.indexOf(mod)].filter(h => !bosMu(h));
-    if (baslik.every(h => sayiCoz(h).durum !== 'gecersiz')) continue;
+    const bolunen = dolu.filter(r => r.length > 1).map(r => r.join(a));
+    if (!YIL_CIFTI.test(kirp(bolunen[0])) && bolunen.every(s => sayiCoz(s).durum !== 'gecersiz')) continue;
     const p = modSay / dolu.length * 10 + Math.min(mod, 50) / 50;
-    if (p > puan) { puan = p; enIyi = a; }
+    if (p > puan) { puan = p; enIyi = a; tam = modSay === dolu.length; }
   }
   return enIyi ?? ';';
+}
+
+/**
+ * Metin → {satirlar, ayrac}: başlık seçmeden bütün satırlar, hücreler olduğu gibi (kendi başlık kuralı olan projeler için).
+ * "sep=;" bildirim satırı boş satır [''] olur; Excel satır numarası kaymaz.
+ */
+export function satirlaraAyir(metin, ayrac = null) {
+  metin = metin.replace(/^\uFEFF/, '');
+  const a = ayrac || ayracBul(metin), satirlar = csvAyristir(metin, a);
+  if (SEP.test(metin)) satirlar[0] = [''];
+  return { satirlar, ayrac: a };
 }
 
 /* ------------------------------------------------------------------ (b) Başlıklar */
@@ -299,8 +316,7 @@ export function tabloOku(girdi, secenekler = {}) {
     ({ metin, kodlama } = metinCoz(girdi));
   }
   if (bosMu(metin)) throw new IceAktarmaHatasi('bos');
-  const ayrac = secenekler.ayrac || ayracBul(metin);
-  const ham = csvAyristir(metin, ayrac);
+  const { satirlar: ham, ayrac } = satirlaraAyir(metin, secenekler.ayrac);
   let bi;
   if (secenekler.baslikSatiri) { bi = secenekler.baslikSatiri - 1; if (bi >= ham.length) throw new IceAktarmaHatasi('baslik-yok'); }
   else bi = baslikSatiriBul(ham, alanlar);
