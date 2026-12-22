@@ -1515,6 +1515,7 @@ window.I18N_EN = {
  "Tarih YYYY-AA-GG biçiminde olmalı": "The date must be YYYY-MM-DD",
  "Tarih {0}. haftadan sonra olmalı (en erken {1}).": "The date must be after week {0} (earliest {1}).",
  "Tarihi kaydırmak çözmez: {0} konusunun hiç yedeği yok. İzin onaylanabilir ama önce yazılı çözüm ve bir yedek planlanmalı.": "Moving the dates won't solve it: the topic {0} has no backup at all. The leave can be approved, but a written solution and a backup should be planned first.",
+ "Tarihler ay/gün/yıl sırasıyla okundu.": "Dates were read as month/day/year.",
  "Tarihli izin": "Dated leave",
  "Taslak": "Draft",
  "Taslak hazır; ayrılan kişiyle düzeltmeye geçilir": "The draft is ready; move on to correcting it with the leaving person",

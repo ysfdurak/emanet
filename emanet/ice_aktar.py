@@ -22,7 +22,7 @@ import statistics
 from collections import Counter
 from datetime import datetime, timedelta
 
-from .sutunlar import atlama_nedeni, bulunan_ozeti, deger, sayi_degeri, sayilar, sure_dk, tablo, tarih_oku
+from .sutunlar import atlama_nedeni, bulunan_ozeti, deger, sayi_degeri, sayilar, sure_dk, tablo, tarih_oku, tarih_sirasi
 
 ZORUNLU = ["tarih", "birim", "konu", "cozen"]
 EN_FAZLA_SATIR = 60_000          # ~6 aylık orta boy BT masası (UCI 498: 3 ayda 24.905 olay)
@@ -53,6 +53,9 @@ def oku(metin: str | bytes) -> tuple[list[dict], list[str], dict]:
     def sutun(alan):
         return [r["hucreler"][es[alan]] if alan in es else None for r in t["satirlar"]]
     sureler, ogrenme = sayilar(sutun("sure_dk")), sayilar(sutun("ogrenme_saati"))
+    sira = tarih_sirasi(sutun("tarih"), sutun("kapanis"))
+    if sira == "ay":
+        notlar.append(__('Tarihler ay/gün/yıl sırasıyla okundu.'))
     satirlar, hatalar, nedenler = [], [], Counter()
     for a in t["atlananlar"]:
         nedenler[atlama_nedeni(a["neden"])] += 1
@@ -67,12 +70,12 @@ def oku(metin: str | bytes) -> tuple[list[dict], list[str], dict]:
                 bos.insert(0, "birim")
             if bos:
                 raise ValueError(__('{0} boş', [", ".join(bos)]))
-            s["tarih"] = tarih_oku(r.get("tarih") or "")
+            s["tarih"] = tarih_oku(r.get("tarih") or "", sira)
             if s["tarih"] > datetime.now() + timedelta(days=1):   # 1 gün pay: saat dilimi farkı
                 raise ValueError(__('tarih gelecekte'))
             # Tek hoyrat hücre bütün dökümü düşürmesin (ek tur, 19 Aralık 2026): sayı olmayan, belirsiz ("1.500": 1,5 mi
             # 1500 mü), bir yıldan uzun süre ve 1970'ten eski tarih satır olarak atlanır
-            dk = sure_dk(sayi_degeri(sureler[j], __('süre'), r.get("sure_dk")), r.get("kapanis"), s["tarih"])
+            dk = sure_dk(sayi_degeri(sureler[j], __('süre'), r.get("sure_dk")), r.get("kapanis"), s["tarih"], sira)
             if dk is None:
                 raise ValueError(__('süre boş'))
             if s["tarih"].year < 1970:

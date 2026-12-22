@@ -16,6 +16,7 @@ from __future__ import annotations
 from .i18n import __, etkin_dil
 
 import math
+import re
 from datetime import datetime
 
 from .ice_aktarma import IceAktarmaHatasi, baslik_anahtari, sutunu_coz, tablo_oku
@@ -127,13 +128,13 @@ def _yaz(x: float) -> str:
     return f"{x:g}" if etkin_dil() == "en" else f"{x:g}".replace(".", ",")
 
 
-def sure_dk(sure: float | None, kapanis: str | None, tarih: datetime) -> float | None:
+def sure_dk(sure: float | None, kapanis: str | None, tarih: datetime, sira: str = "gun") -> float | None:
     """Satırın süresi (dakika): süre hücresi, yoksa kapanış − açılış; ikisi de yoksa None. Hoyrat değer satır olarak
     atlanır (ValueError), bütün dökümü düşürmez: bir yıldan uzun, eksi ya da kapanışı açılıştan önce."""
     if sure is not None:
         dk = sure
     elif not bos_mu(kapanis):
-        dk = (tarih_oku(kapanis) - tarih).total_seconds() / 60
+        dk = (tarih_oku(kapanis, sira) - tarih).total_seconds() / 60
     else:
         return None
     if not math.isfinite(dk):
@@ -154,9 +155,28 @@ def deger(deger: str | None) -> str:
     return "" if bos_mu(deger) else (deger or "").strip()
 
 
-def tarih_oku(s: str) -> datetime:
+_GUN_AY = re.compile(r"^(\d{1,2})([./-])(\d{1,2})[./-]\d{2,4}(?:\s+(.*))?$")
+AY_BASTA = tuple(f"%m/%d/{y}{s}" for y in ("%Y", "%y") for s in (" %I:%M %p", " %I:%M:%S %p", " %H:%M", " %H:%M:%S", ""))
+
+
+def tarih_sirasi(*sutunlar: list[str | None]) -> str:
+    """Dökümün gün-ay sırası: "gun" ya da "ay" (ABD: ServiceNow, Jira, Excel). Karar bütün döküm için bir kez verilir;
+    değer değer okununca "1/25/2024" okunamıyor, "1/2/2024" 1 Şubat oluyordu (22 Aralık 2026). 12'den büyük parça gündür;
+    yoksa AM/PM ABD yazımıdır; o da yoksa gün başta."""
+    gun = ay = ampm = 0
+    for v in (v for s in sutunlar for v in s):
+        m = _GUN_AY.match((v or "").strip())
+        if not m or m[2] != "/":
+            continue
+        a, b = int(m[1]), int(m[3])
+        gun, ay = gun + (a > 12), ay + (b > 12)
+        ampm += bool(m[4] and re.search(r"\b[ap]m\b", m[4], re.I))
+    return "ay" if ay > gun or (ay == gun == 0 and ampm) else "gun"
+
+
+def tarih_oku(s: str, sira: str = "gun") -> datetime:
     s = (s or "").strip()
-    for bicim in TARIH_BICIMLERI:
+    for bicim in (AY_BASTA + TARIH_BICIMLERI if sira == "ay" and "/" in s else TARIH_BICIMLERI):
         try:
             return datetime.strptime(s, bicim)
         except ValueError:
