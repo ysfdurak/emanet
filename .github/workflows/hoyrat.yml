@@ -16,7 +16,7 @@ concurrency:
 jobs:
   hoyrat:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
