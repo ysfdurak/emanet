@@ -24,7 +24,6 @@ import hmac
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 import re
 import secrets
 import sqlite3
@@ -100,23 +99,9 @@ def izinli(yontem: str, yol: str, rol: str) -> bool:
 # 768 MB). Ara katman olay döngüsünü bırakınca (20 Aralık 2026) girişler gerçekten eşzamanlı oldu; yerel ön simülasyonda
 # bellek 587 MB'tan 709 MB'a çıktı. Sınırla bellek tavanı 4 × 16 MB, beklenen giriş sırası dakikalar değil milisaniyeler.
 # Test: tests/test_olay_dongusu.py::test_sifre_ozeti_esazamanli_sinirli.
-# Varsayılan çekirdek sayısının bir eksiği (en az 1, en çok 4): şifre denetimi bütün çekirdekleri alıp olay döngüsünü
-# aç bırakmasın. Kap işlemci kotası (cgroup cpu.max) da sayılır; docker --cpus 1 ile 1 olur.
-def _cekirdek_sayisi() -> int:
-    try:
-        n = len(os.sched_getaffinity(0))
-    except AttributeError:
-        n = os.cpu_count() or 1
-    try:
-        kota, donem = Path("/sys/fs/cgroup/cpu.max").read_text().split()
-        if kota != "max":
-            n = min(n, int(kota) // int(donem))
-    except (OSError, ValueError):
-        pass
-    return max(1, n)
-
-
-SIFRE_ESZAMANLI = max(1, int(os.environ.get("EMANET_SIFRE_ESZAMANLI") or min(4, _cekirdek_sayisi() - 1)))
+# Çekirdek sayısına göre azaltılmaz: GitHub'daki eşli koşularda çekirdek−1 (kapta 1) giriş hızını düşürdü, girişler
+# bağlantı tuttu ve komşu kipte hata arttı (22 Aralık 2026).
+SIFRE_ESZAMANLI = max(1, int(os.environ.get("EMANET_SIFRE_ESZAMANLI", "4")))
 # olay-dongusu-izinli: girişte sıra olay döngüsünde (api.oturum, anyio.CapacityLimiter) beklenir; buraya en çok
 # SIFRE_ESZAMANLI iş gelir. Bu semafor yalnız seyrek yollar (parola konurken, komut satırı) için bellek tavanıdır.
 _sifre_sinir = threading.BoundedSemaphore(SIFRE_ESZAMANLI)   # olay-dongusu-izinli: yukarıda

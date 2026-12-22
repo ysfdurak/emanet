@@ -817,7 +817,7 @@ async def oturum(i: OturumIstek, request: Request):
     # vardiya başında yüzlerce giriş havuzun 40 iş parçacığının hepsini semafor beklerken tuttu; statik dosyalar
     # (dosya bilgisi havuzda okunur) ve öteki uçlar iş parçacığı bulamadı, bağlantılar birikti, 503 döndü. İşlemci
     # profilinde örneklerin %52'si scrypt'teydi. Artık giriş olay döngüsünde (iş parçacığı tutmadan) sırasını bekler;
-    # şifre denetimine ayrılmış havuzda (çekirdek sayısının bir eksiği, en çok 4 iş parçacığı) yapılır.
+    # şifre denetimine ayrılmış havuzda (4 iş parçacığı, #70'teki sınırla aynı) yapılır.
     # Sıra SIFRE_SIRA_SINIRI'nı aşarsa giriş hemen 503 alır (bağlantı tutmaz).
     # Test: tests/test_olay_dongusu.py::test_giris_sirasi_is_parcacigi_havuzunu_tutmaz.
     if r and i.islem != "demo":
