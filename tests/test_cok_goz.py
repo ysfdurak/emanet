@@ -255,8 +255,11 @@ def test_m52_m76_dosyalar_ingilizce_ve_oturum_tarihe_benzemez():
     tr = c.get("/api/egitim-plani/takvim.csv?butce_saat=60").text
     assert "1. oturum (toplam " in tr and not __import__("re").search(r";\d+/\d+;", tr)
     en = c.get("/api/egitim-plani/takvim.csv?butce_saat=60&lang=en").text
-    assert en.startswith("﻿Week;Date;Day;Topic")
-    satir = en.splitlines()[1].split(";")
+    assert "Week,Date,Day" in en and ";" not in en.split("\r\n")[0]   # İngilizce Excel virgül bekler
+    risk = c.get("/api/risk.csv?lang=en")
+    assert risk.text.split("\r\n")[0].count(",") == 12 and "risk-map" in risk.headers["content-disposition"]
+    assert en.startswith("﻿Week,Date,Day,Topic")
+    satir = en.splitlines()[1].split(",")
     assert satir[2] == "Monday" and "Session " in en and "Çözümü yazar" not in en and "Sipariş dalgası" not in en
     d = c.post("/api/devir-sureci", json={"kisi_id": next(k["id"] for k in c.get("/api/tanimlar").json()["kisiler"] if k["ad"] == "Murat Özkan"),
                                           "cikis_tarihi": gun(21)}, headers=b).json()

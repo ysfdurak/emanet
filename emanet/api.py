@@ -1510,9 +1510,18 @@ def _csv_guvenli(x):
     return x
 
 
+def _csv_ondalik(x) -> str:
+    return str(x) if etkin_dil() == "en" else str(x).replace(".", ",")
+
+
+def _csv_ayrac() -> str:
+    """İngilizce Excel noktalı virgüllü dosyayı tek sütunda açar."""
+    return "," if etkin_dil() == "en" else ";"
+
+
 @api.get("/api/risk.csv")
 def risk_csv():
-    """Risk haritası, Excel'de açılacak biçimde (noktalı virgül, UTF-8 BOM)."""
+    """Risk haritası, Excel'de açılacak biçimde (UTF-8 BOM; Türkçe noktalı virgül ve ondalık virgül, İngilizce virgül ve nokta)."""
     import csv
     import io
     with KILIT:
@@ -1521,17 +1530,17 @@ def risk_csv():
         if k["rol"] == "lider":
             h = [r for r in h if r["birim_id"] == k.get("ekip")]
     b = io.StringIO()
-    w = csv.writer(b, delimiter=";")
+    w = csv.writer(b, delimiter=_csv_ayrac())
     w.writerow([__('Konu'), __('Birim'), __('Kaynak'), __('Kritiklik'), __('Puan'), __('Seviye'), __('En çok çözen'), __('Payı'), __('Bilen sayısı'),
                 __('Kâğıtta bilen'), __('Yazılı çözüm'), __('Otomasyon payı'), __('Nedenler')])
     for r in h:
         w.writerow([_csv_hucre(x) for x in [r["ad"], r["birim"], r["kaynak"], r["kritiklik"], r["puan"],
                     {"kirmizi": __('Yüksek'), "sari": __('Orta'), "yesil": __('Düşük'), "seyrek": __('Az veri')}[r["seviye"]] + ((' ' + __('(geçici)')) if r["gecici"] else ""),
-                    r["en_cok_cozen"]["ad"] if r["en_cok_cozen"] else "", str(r["en_cok_cozen"]["pay"] if r["en_cok_cozen"] else "").replace(".", ","),
+                    r["en_cok_cozen"]["ad"] if r["en_cok_cozen"] else "", _csv_ondalik(r["en_cok_cozen"]["pay"] if r["en_cok_cozen"] else ""),
                     r["yetkin_sayisi"], r["beyan_sayisi"], __('yok') if r["kartsiz"] else __('var'),
-                    str(r["otomasyon_payi"]).replace(".", ","), " · ".join(r["nedenler"])]])
+                    _csv_ondalik(r["otomasyon_payi"]), " · ".join(r["nedenler"])]])
     return PlainTextResponse("\ufeff" + b.getvalue(), media_type="text/csv; charset=utf-8",
-                             headers={"Content-Disposition": 'attachment; filename="emanet-risk-haritasi.csv"'})
+                             headers={"Content-Disposition": 'attachment; filename="' + ("emanet-risk-map" if etkin_dil() == "en" else "emanet-risk-haritasi") + '.csv"'})
 
 
 @api.get("/api/risk/seyri")
@@ -1823,7 +1832,7 @@ def egitim_takvimi_csv(butce_saat: int = 60, yontem: str = "optimum", haftalik_s
     with KILIT:
         t = yetki.lider_suz(con, yetki.kim(), t)   # lider yalnız ekibinin oturumlarını alır
     b = io.StringIO()
-    w = csv.writer(b, delimiter=";")
+    w = csv.writer(b, delimiter=_csv_ayrac())
     w.writerow([__('Hafta'), __('Tarih'), __('Gün'), __('Konu'), __('Ne yapılacak'), __('Veren'), __('Alan'), __('Süre (saat)'), __('Oturum'), __('Oturumun gündemi')])
     for o in t["oturumlar"]:
         g = date.fromisoformat(o["tarih"])
@@ -1831,7 +1840,7 @@ def egitim_takvimi_csv(butce_saat: int = 60, yontem: str = "optimum", haftalik_s
                     o["ogreten"] or "", o["ogrenen"] or "", f"{o['saat']:g}" if etkin_dil() == "en" else f"{o['saat']:g}".replace(".", ","),
                     __('{0}. oturum (toplam {1})', [o['parca'], o['parca_sayisi']]), " | ".join(o.get("gundem") or [])]])
     return PlainTextResponse("\ufeff" + b.getvalue(), media_type="text/csv; charset=utf-8",
-                             headers={"Content-Disposition": 'attachment; filename="emanet-egitim-takvimi.csv"'})
+                             headers={"Content-Disposition": 'attachment; filename="' + ("emanet-training-calendar" if etkin_dil() == "en" else "emanet-egitim-takvimi") + '.csv"'})
 
 
 @api.get("/api/tek-kisiye-kalanlar")

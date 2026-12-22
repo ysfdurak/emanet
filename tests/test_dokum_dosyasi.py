@@ -55,3 +55,30 @@ def test_excel_unicode_metin_utf16_okunur(tmp_path, sayfa, adres):  # noqa: F811
     sayfa.click("#da")
     sayfa.wait_for_function("() => /kayıt okundu/.test(document.querySelector('#ds').innerText)", timeout=30000)
     assert "Sorter arızası" in sayfa.locator("#ds").inner_text()
+
+
+# --- ABD'den gelen dökümler (22 Aralık 2026) ---
+
+def _abd(*tarihler):
+    bas = "Opened,Assignment group,Category,Resolved by,Resolved\n"
+    return bas + "\n".join(f"{a},Network,VPN,Person {i},{k}" for i, (a, k) in enumerate(tarihler))
+
+
+def test_abd_tarihi_butun_dokumde_ayni_sirayla_okunur():
+    from emanet.ice_aktar import oku
+    satirlar, hatalar, bilgi = oku(_abd(("1/25/2024 14:30", "1/25/2024 15:00"), ("1/2/2024 09:00", "1/2/2024 09:20")))
+    assert [s["tarih"].strftime("%Y-%m-%d") for s in satirlar] == ["2024-01-25", "2024-01-02"] and not hatalar
+    assert [s["sure_dk"] for s in satirlar] == [30, 20]
+    assert any("ay/gün/yıl" in n for n in bilgi["notlar"])
+
+
+def test_abd_ampm_yazimi():
+    from emanet.ice_aktar import oku
+    satirlar, *_ = oku(_abd(("3/4/24 1:05 PM", "3/4/24 2:05 PM"),))
+    assert satirlar[0]["tarih"].strftime("%Y-%m-%d %H:%M") == "2024-03-04 13:05" and satirlar[0]["sure_dk"] == 60
+
+
+def test_turkce_tarih_sirasi_degismedi():
+    from emanet.sutunlar import tarih_oku, tarih_sirasi
+    assert tarih_sirasi(["25/01/2024 10:00", "02/01/2024"]) == "gun" == tarih_sirasi(["02.01.2024"]) == tarih_sirasi(["2/1/2024"])
+    assert tarih_oku("02/01/2024").month == 1
