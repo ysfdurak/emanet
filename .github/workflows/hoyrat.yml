@@ -1,0 +1,48 @@
+# Hoyrat kullanıcı testi: her ekranda absürt yazı, bozuk ve dev dosya, art arda basma, rastgele hareket (ysfdurak.com/sablonlar/ekran-testleri).
+# Yavaş olduğu için her PR'da değil, haftada bir ve istenince koşar (saat: ysfdurak.com/sunucu/tetik/takvim.txt; aşağıdaki cron yedektir).
+# Elle: Actions > Hoyrat kullanıcı testi > Run workflow.
+name: Hoyrat kullanıcı testi
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '13 3 * * 6' # Cumartesi 06:13 TR = 03:13 UTC
+  pull_request:
+    paths: ['.github/workflows/hoyrat.yml', 'tests/ekran/hoyrat*']
+permissions:
+  contents: read
+concurrency:
+  group: hoyrat-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  hoyrat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        bolum: [yazi, dosya, seri, sekme, maymun]
+        ayar: [ekran.json, ekran-talep.json, ekran-uzman.json, ekran-lider.json]
+        exclude:   # dosya alanı yalnız yöneticinin ekranında
+          - {bolum: dosya, ayar: ekran-talep.json}
+          - {bolum: dosya, ayar: ekran-uzman.json}
+          - {bolum: dosya, ayar: ekran-lider.json}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Kur
+        run: |
+          pip install --require-hashes -r requirements-dev.txt
+          python3 -m playwright install --with-deps chromium
+      - name: Ekranları hoyratça kullan
+        env:
+          PYTHONUNBUFFERED: '1'
+        run: |
+          (mkdir -p tmp && EMANET_DEMO_VARSAYILAN_ROL=yonetici EMANET_DB=tmp/hoyrat.db PORT=8082 HOST=127.0.0.1 EMANET_GUVENLI_CEREZ=0 EMANET_ISTEK_SINIRI=100000 EMANET_OKUMA_SINIRI=100000 EMANET_ZIYARETCI_GUNLUK_IP=100000 EMANET_ZIYARETCI_EN_FAZLA=5000 python -m emanet) > hoyrat.log 2>&1 &
+          for i in $(seq 1 90); do curl -fs -o /dev/null http://127.0.0.1:8082/ && break; sleep 1; done
+          python3 tests/ekran/hoyrat.py --adres http://127.0.0.1:8082/ --ayar tests/ekran/${{ matrix.ayar }} --yalniz ${{ matrix.bolum }} --tohum $(date +%Y%m%d) --adet 80
+      - if: failure()
+        run: tail -n 40 hoyrat.log || true

@@ -549,12 +549,16 @@ def lider_suz(con: sqlite3.Connection, k: dict | None, sonuc):
     return ekibe_suz(sonuc, k.get("ekip") or -1, ekip_kisileri(con, k))
 
 
-def lidere_suz(con_al):
-    """Uç dönüşünü liderin ekibine süzen sarmalayıcı. con_al: o anki bağlantıyı veren işlev."""
+def lidere_suz(con_al, kilit):
+    """Uç dönüşünü liderin ekibine süzen sarmalayıcı. con_al: o anki bağlantıyı veren işlev. kilit: süzgeç de bağlantıyı
+    okur; uç kendi kilidini bırakınca kilitsiz okuyordu ve eş zamanlı isteklerde lider ekranı ara sıra 500 veriyordu
+    (hoyrat testi, 22 Aralık 2026)."""
     def sar(f):
         @functools.wraps(f)
         def ic(*a, **kw):
-            return lider_suz(con_al(), kim(), f(*a, **kw))
+            sonuc = f(*a, **kw)
+            with kilit:
+                return lider_suz(con_al(), kim(), sonuc)
         return ic
     return sar
 

@@ -154,7 +154,7 @@ class Ziyaretciler:
     ortak demoya gider (yalnız okunur). Kopyalar 24 saat yaşar, gece sıfırlamasında hepsi silinir;
     en çok EN_FAZLA kopya, IP başına günde GUNLUK_IP yeni kopya."""
     EN_FAZLA = int(os.environ.get("EMANET_ZIYARETCI_EN_FAZLA", "300"))   # yük testinde 2000
-    GUNLUK_IP = 20
+    GUNLUK_IP = int(os.environ.get("EMANET_ZIYARETCI_GUNLUK_IP", "20"))   # hoyrat testinde her ekran yeni ziyaretçidir
     OMUR_SN = 24 * 3600
     ACIK_BAGLANTI = 40
 
@@ -938,7 +938,7 @@ def _kisi_yetki(kisi_id: int) -> None:
         raise HTTPException(403, __(str(e)))
 
 
-lidere_suz = yetki.lidere_suz(lambda: con)
+lidere_suz = yetki.lidere_suz(lambda: con, KILIT)
 
 
 def _devir_yetki(devir_id: int) -> None:
