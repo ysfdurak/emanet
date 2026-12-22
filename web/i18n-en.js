@@ -2299,6 +2299,7 @@ window.I18N_EN = {
  "Çağrıyı kapat": "Close the call",
  "Çember makinesi sıkmıyor, çember boşta kalıyor.": "The strapping machine does not tighten, the strap stays loose.",
  "Çok fazla giriş denemesi. Bir dakika sonra yeniden deneyin.": "Too many sign-in attempts. Try again in a minute.",
+ "Şu an çok kişi aynı anda giriyor. Birkaç saniye sonra yeniden deneyin.": "Many people are signing in right now. Try again in a few seconds.",
  "Çok fazla istek. Bir dakika sonra yeniden deneyin.": "Too many requests. Try again in a minute.",
  "Çok hızlı istek. Bir dakika sonra yeniden deneyin.": "Too fast. Try again in a minute.",
  "Çok yavaş": "Very slow",
