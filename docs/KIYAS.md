@@ -83,3 +83,15 @@ Kendi üreticimizin verisi, kendi varsayımlarımızı taşır: tarihler hep yo�
 Gerçek veride bunların hiçbiri yok. İlk denemede ekranın %99'u kırmızıydı ve hiçbir test bunu yakalamamıştı; çünkü
 testler de aynı üreticinin verisini kullanıyordu. **Bağımsız referans iki şey sağlar: gerçek veri varsayımı kırar,
 ayrı yazılmış hesap da düzeltmenin doğru olduğunu gösterir.**
+
+
+## Tipik süre: ortalama değil ortanca (22 Aralık 2026)
+
+Aynı ServiceNow kaydında en az 30 çağrısı olan 30 konunun 27'sinde ortalama çözüm süresi ortancanın en az iki katı; bir
+konuda ortanca 0,3 saat, ortalama 87 saat. Emanet "benzer çağrılar", reçete adayları, plan takibi ve kartlı/kartsız
+karşılaştırmasında ortalama yazıyordu; işletme ölçüleri (`olcum.py`) zaten ortancaydı. Hepsi ortancaya geçti
+(`ogrenme.ortanca_dk`, test `tests/test_tipik_sure.py`). MCP ve API alanlarının adı `ort_…` yerine `ortanca_…` oldu.
+
+Demo verisi gerçekten daha düzenlidir: demoda çağrıların %90'ı 2,3 saat içinde kapanır (ortanca 0,5 saat), gerçek
+kayıtta ortanca 16 saat, %90'lık dilim 361 saattir. Demo tek bir depoda sahayı durduran acil sorunları anlatır, kayıt
+ise bir BT şirketinin bütün taleplerini; bu yüzden süreler eşitlenmedi. Demodaki süreler hedef ya da ölçüt değildir.

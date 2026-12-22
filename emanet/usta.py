@@ -651,10 +651,13 @@ def kartlar(con: sqlite3.Connection, q: str | None = None, alan: str | None = No
 def olculer(con: sqlite3.Connection) -> dict:
     """Usta'nın işletme ölçüleri (geçmiş çağrılardan) ve modelin test başarısı."""
     r = con.execute(
-        "SELECT COUNT(*) n, SUM(yeniden_atama>0) yeniden, SUM(cozum_notu IS NOT NULL) notlu, "
-        "AVG(CASE WHEN kart_id IS NOT NULL THEN sure_dk END) kartli, "
-        "AVG(CASE WHEN kart_id IS NULL AND EXISTS(SELECT 1 FROM cozum_karti ck WHERE ck.kategori_id=cagri.kategori_id) "
-        "THEN sure_dk END) kartsiz FROM cagri WHERE durum='kapali' AND kaynak='usta'").fetchone()
+        "SELECT COUNT(*) n, SUM(yeniden_atama>0) yeniden, SUM(cozum_notu IS NOT NULL) notlu "
+        "FROM cagri WHERE durum='kapali' AND kaynak='usta'").fetchone()
+    kartli, kartsiz = [], []
+    for kart, sure in con.execute(
+            "SELECT kart_id, sure_dk FROM cagri WHERE durum='kapali' AND kaynak='usta' AND (kart_id IS NOT NULL "
+            "OR EXISTS(SELECT 1 FROM cozum_karti ck WHERE ck.kategori_id=cagri.kategori_id))"):
+        (kartsiz if kart is None else kartli).append(sure)
     kat = con.execute(
         "SELECT COUNT(*) n, SUM(EXISTS(SELECT 1 FROM cozum_karti ck WHERE ck.kategori_id=k.id)) kartli "
         "FROM kategori k WHERE k.kaynak='usta'").fetchone()
@@ -664,6 +667,6 @@ def olculer(con: sqlite3.Connection) -> dict:
     return dict(kapali_cagri=r["n"], acik_cagri=acik, otomatik_kapanan=oto_kapanan,
                 yeniden_atama_orani=round((r["yeniden"] or 0) / n, 3),
                 cozum_notu_orani=round((r["notlu"] or 0) / n, 3),
-                ort_sure_kartli_dk=round(r["kartli"] or 0, 1), ort_sure_kartsiz_dk=round(r["kartsiz"] or 0, 1),
+                ortanca_sure_kartli_dk=O.ortanca_dk(kartli) or 0, ortanca_sure_kartsiz_dk=O.ortanca_dk(kartsiz) or 0,
                 kart_kapsami=round((kat["kartli"] or 0) / (kat["n"] or 1), 3),
                 model=O.degerlendir(con))

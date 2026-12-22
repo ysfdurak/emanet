@@ -18,7 +18,7 @@ Geçmiş (kapalı) Usta çağrılarından üç şey öğrenilir:
        yerine konuyu bilen başka biri seçilebilir.
 
   3. NASIL ÇÖZÜLDÜ — en benzer geçmiş çağrıların çözüm notları gruplanır:
-       "Benzer 9 çağrının 7'si şu adımlarla, ortalama 18 dakikada çözülmüş."
+       "Benzer 9 çağrının 7'si şu adımlarla, genelde 18 dakikada çözülmüş."
 
 Model her kapanan çağrıyla yeniden eğitilir; yanlış yönlendirilip düzeltilen çağrılar düzeltilmiş
 hâliyle öğrenmeye girer. Başarı, zamana göre ayrılmış bir test kümesinde (en yeni %20) ölçülür ve
@@ -57,6 +57,14 @@ TEYIT_BONUSU = 1.1      # açan kişi "çözüldü" dediyse
 PAY_ESIGI = 0.60        # konunun bu kadarını tek kişi çözüyorsa paylaştırma devreye girer
 ALT_ORAN = 0.10         # yedek uzmanın model olasılığı baskın uzmanınkinin en az bu katı olmalı (yetkinliği zaten eşikle aranıyor)
 YUK_SINIR = 3           # seçilen kişinin üzerinde bu kadar açık çağrı varsa, konuyu bilen daha boş biri tercih edilir
+
+
+def ortanca_dk(sureler) -> int | None:
+    """Tipik süre: ortanca. Ortalama değil: gerçek bir servis masası kaydında (UCI 498) 30 konunun 27'sinde ortalama
+    ortancanın en az iki katı; günlerce bekleyen birkaç çağrı "genelde 18 dakika" yerine "87 saat" dedirtir.
+    Süresi bilinmeyen (boş ya da 0) çağrı sayılmaz; hiç süre yoksa None."""
+    s = [x for x in sureler if x]
+    return round(float(np.median(s))) if s else None
 
 
 def kucult(metin: str) -> str:
@@ -533,8 +541,7 @@ def nasil_cozuldu(con: sqlite3.Connection, metin: str, kategori_id: int | None =
     # Sıralama: benzerliğin karesiyle toplam. Çok benzer tek bir çağrı, az benzer birkaç çağrıdan öne geçer.
     yollar = sorted(gruplar.values(), key=lambda g: -g["puan"])[:n]
     for g in yollar:
-        sureler = [x for x in g.pop("sureler") if x]          # süresi bilinmeyen çağrılar (yerel veride) sayılmaz
-        g["ort_sure_dk"] = round(sum(sureler) / len(sureler)) if sureler else None
+        g["ortanca_sure_dk"] = ortanca_dk(g.pop("sureler"))
         g["kisiler"] = [ad for ad, _ in g["kisiler"].most_common(3)]
         g["benzerlik"] = round(g["benzerlik"] / g["kac_kez"], 2)
         del g["puan"]
