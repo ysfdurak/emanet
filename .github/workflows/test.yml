@@ -12,7 +12,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 25   # rol başına ekran testi (18 Aralık 2026) ~2 dk, yük senaryosu duman testi (19 Aralık) ~2 dk ekler
+    timeout-minutes: 20   # portföy kuralı: iş başına 20 dk
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -25,7 +25,7 @@ jobs:
       - name: Testler (model, risk, otomasyon, API güvenliği, MCP, yerel kurulum, tarayıcı)
         env:
           TARAYICI_TESTI_ZORUNLU: "1"   # CI'da Chromium yoksa tarayıcı testleri atlanmaz, düşer
-        run: python -m pytest -q
+        run: python -m pytest -q --ignore=tests/test_ekran.py   # ekran testi ayrı işte (aşağıda)
       # Gece yük testi ve kullanıcı gibi deneyen ajan tests/yuk/senaryo.py ile girer. Uygulama değişip senaryo eski kalınca
       # gece testi sessizce boşalıyordu (19 Aralık 2026: kurum kipindeki şifreli giriş, giriş sınırı, talep rolünde 403).
       - name: Yük senaryosu duman testi (her rolün her adımı, demo ve kurum girişi; 403 ve 5xx yanıt hata sayılır)
@@ -49,3 +49,18 @@ jobs:
         run: node tools/ogrenme-kontrol.mjs
       - name: Bilinen açıklar (pip-audit)
         run: pip install pip-audit && pip-audit -r requirements.txt --require-hashes --disable-pip
+
+  # Ekran testi tek başına bütün testlerin yarısı kadar sürüyor (yerelde 559 sn'nin 284'ü): ayrı işte aynı anda koşar (22 Aralık 2026).
+  ekran:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: pip install --require-hashes -r requirements-dev.txt && python -m playwright install --with-deps chromium
+      - name: Ekran testleri (her rol)
+        env:
+          TARAYICI_TESTI_ZORUNLU: "1"
+        run: python -m pytest -q tests/test_ekran.py
