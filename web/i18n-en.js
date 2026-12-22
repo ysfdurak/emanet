@@ -2581,5 +2581,21 @@ window.I18N_EN = {
  "{0} eski çağrı hesaba bağlandı.": "{0} old calls linked to accounts.",
  "Ad eşleşmesi kapansın mı? Bağlanmamış {0} eski çağrı artık çalışanlara görünmez (ekip ve yönetici görür). Bu adım geri alınmaz.": "Turn off name matching? {0} unlinked old calls will no longer be visible to employees (the team and administrators still see them). This step can't be undone.",
  "Ad eşleşmesi kapatıldı.": "Name matching turned off.",
- "Eski çağrılar yalnız açık bir çağrı açan hesabına bağlanır.": "Old calls can only be linked to an active requester account."
+ "Eski çağrılar yalnız açık bir çağrı açan hesabına bağlanır.": "Old calls can only be linked to an active requester account.",
+ "Dosya boş: okunacak satır yok.": "The file is empty: no rows to read.",
+ "Dosyanın karakter kodlaması bozuk.": "The file's character encoding is broken.",
+ "{0}. satır: {1}": "Row {0}: {1}",
+ "öğrenme saati": "learning hours",
+ "öğrenme saati 0 ile 10.000 arasında olmalı": "learning hours must be between 0 and 10,000",
+ "Bu bir Excel çalışma kitabı (.xlsx); Excel’de “Farklı kaydet → CSV” ile kaydedip yükleyin.": "This is an Excel workbook (.xlsx); in Excel use “Save as → CSV” and upload that.",
+ "Eski Excel (.xls) ya da parola korumalı dosya; Excel’de “Farklı kaydet → CSV” ile kaydedip yükleyin.": "Old Excel (.xls) or password-protected file; in Excel use “Save as → CSV” and upload that.",
+ "Dosya CSV metni değil (program, resim ya da bozuk dosya).": "The file is not CSV text (a program, an image or a damaged file).",
+ "Dosya çok büyük: en çok {0} MB.": "The file is too large: at most {0} MB.",
+ "Dökümde {0} satır var; en çok {1} satır alınır. Hiçbiri alınmadı, dökümü bölün.": "The export has {0} rows; at most {1} are accepted. Nothing was imported; split the export.",
+ "Başlık satırı bulunamadı.": "No header row found.",
+ "boş satır": "empty row",
+ "şablondaki örnek satır": "sample row from the template",
+ "hücre çok uzun": "cell too long",
+ "{0} belirsiz: '{1}' {2} mi {3} mü?": "{0} is ambiguous: is '{1}' {2} or {3}?",
+ "{0} sayı değil": "{0} is not a number"
 };

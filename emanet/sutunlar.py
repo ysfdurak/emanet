@@ -7,14 +7,18 @@
 Kaynak: Kasım 2026 kıyas çalışması (docs/KIYAS.md). Gerçek bir ServiceNow olay kaydı (UCI 498, 24.905 çözülmüş
 olay) olduğu gibi içe aktarılmaya çalışıldı; tanınmayan İngilizce sütunlar, "29-02-2016 01:16" tarih biçimi,
 "?" ile yazılmış boş değerler ve sıfır dakikalık çözümler bu dosyadaki kuralları doğurdu.
+
+Kodlama, ayraç, CSV ayrıştırma, başlık anahtarı ve sayı okuma ortak paketten gelir (ice_aktarma.py, kaynak
+ysfdurak.com/sablonlar/ice-aktarma; kopya elle değişmez). Burada yalnız Emanet'e özgü olan kalır: hangi başlık hangi
+alana gider, tarih biçimleri, boş işaretleri ve satırın iş kuralı.
 """
 from __future__ import annotations
-from .i18n import __
+from .i18n import __, etkin_dil
 
-import re
+import math
 from datetime import datetime
 
-from .ogrenme import kucult
+from .ice_aktarma import IceAktarmaHatasi, baslik_anahtari, sutunu_coz, tablo_oku
 
 # Sıra önemlidir: aynı hedefe birden çok sütun uyuyorsa listede önce gelen alınır, ötekiler yok sayılır.
 # Örnek: ServiceNow dökümünde hem "resolved_by" hem "assigned_to" vardır; çözen "resolved_by"dır.
@@ -56,24 +60,89 @@ TARIH_BICIMLERI = (
 
 
 def sutun_adi(ad: str) -> str:
-    """'Süre (dk)' → 'süre_dk', 'Assignment group' → 'assignment_group', 'Component/s' → 'component_s'."""
-    return re.sub(r"[^\w]+", "_", kucult(ad.strip())).strip("_")
+    """Başlığın karşılaştırma anahtarı: ortak paketin baslik_anahtari'dir ("Süre (dk)" → "sure_dk", "EMAIL" → "email").
+    Önceden ogrenme.kucult kullanılıyordu (I → ı): "DESCRIPTION" "descrıptıon" oluyor, büyük harfli İngilizce başlıklar
+    tanınmıyordu (22 Aralık 2026). Başlık katlama yalnız buradadır; metin normalleştirmesi (kucult) ayrı iştir."""
+    return baslik_anahtari(ad)
 
 
-def eslestir(basliklar: list[str]) -> tuple[list[str], dict[str, str]]:
-    """Başlıkları iç adlara çevirir. Aynı iç ada birden çok sütun uyarsa ESANLAMLI'daki sıra kazanır; kaybeden sütun
-    kendi adıyla kalır (okunmaz). Dönüş: (yeni başlıklar, {iç ad: dosyadaki başlık})."""
-    normal = [sutun_adi(b) for b in basliklar]
-    hedef_of: dict[int, str] = {}
-    for hedef, adlar in ESANLAMLI.items():
-        for ad in adlar:
-            ad = sutun_adi(ad)
-            i = next((j for j, n in enumerate(normal) if n == ad and j not in hedef_of), None)
-            if i is not None:
-                hedef_of[i] = hedef
-                break
-    yeni = [hedef_of.get(i, n) for i, n in enumerate(normal)]
-    return yeni, {hedef_of[i]: basliklar[i] for i in hedef_of}
+def bulunan_ozeti(basliklar: list[str]) -> str:
+    """Eksik sütun iletisindeki "Bulunan sütunlar": en çok 20 ad, her biri en çok 40 harf. CSV olmayan dosyada "sütun adı"
+    yüzlerce bozuk harftir; kısaltılmazsa ileti ekranı taşırır (ek tur, 19 Aralık 2026)."""
+    return ", ".join([a if len(a) <= 40 else a[:39] + "…" for a in basliklar[:20]] + (["…"] if len(basliklar) > 20 else []))
+
+
+def hata_metni(e: IceAktarmaHatasi) -> str:
+    """Paketin hata kodunu kullanıcı iletisine çevirir (paket metin üretmez; iletiler projenin i18n'indedir)."""
+    a = e.ayrinti
+    return {
+        "bos": __('Döküm boş'),
+        "xlsx": __('Bu bir Excel çalışma kitabı (.xlsx); Excel’de “Farklı kaydet → CSV” ile kaydedip yükleyin.'),
+        "xls": __('Eski Excel (.xls) ya da parola korumalı dosya; Excel’de “Farklı kaydet → CSV” ile kaydedip yükleyin.'),
+        "metin-degil": __('Dosya CSV metni değil (program, resim ya da bozuk dosya).'),
+        "kodlama": __('Dosyanın karakter kodlaması bozuk.'),
+        "bayt-siniri": __('Dosya çok büyük: en çok {0} MB.', [round(a.get("sinir", 0) / 1e6)]),
+        "satir-siniri": __('Dökümde {0} satır var; en çok {1} satır alınır. Hiçbiri alınmadı, dökümü bölün.',
+                           [a.get("bulunan"), a.get("sinir")]),
+        "baslik-yok": __('Başlık satırı bulunamadı.'),
+    }.get(e.kod, str(e))
+
+
+def atlama_nedeni(neden: str) -> str:
+    """tablo_oku'nun atladığı satırın nedeni, kullanıcı diliyle."""
+    return {"bos-satir": __('boş satır'), "ornek": __('şablondaki örnek satır'),
+            "uzun-hucre": __('hücre çok uzun')}.get(neden, neden)
+
+
+def tablo(girdi: str | bytes, en_cok_satir: int) -> dict:
+    """CSV'yi ortak paketle okur ve başlıkları ESANLAMLI'ya eşler: kodlama, ayraç (bütün tablodan bir kez), RFC 4180,
+    başlık satırı, sınır. Satır sınırı aşılırsa kesip almaz, hata verir. Dönüş tablo_oku'nunki; her satırda "kayit"
+    {iç ad: hücre}. Paketin hatası ValueError (kullanıcı iletisi) olur."""
+    try:
+        return tablo_oku(girdi, alanlar=ESANLAMLI, en_cok_satir=en_cok_satir)
+    except IceAktarmaHatasi as e:
+        raise ValueError(hata_metni(e)) from None
+
+
+def sayilar(degerler: list[str | None]) -> list[dict]:
+    """Bir sütunun sayıları (süre, öğrenme saati). Dökümün dili bilinmez (arayüz dili dosyanın dili değildir): tek okunuşlu
+    yazım okunur ("1.500,25", "2,5"); "1.500" gibi iki türlü okunabilen hücre, aynı sütundaki öteki hücreler ayracın
+    rolünü göstermiyorsa "belirsiz" kalır ve satır nedeniyle atlanır, tahmin edilmez. Boş işaretleri ("?", "-") boştur."""
+    return sutunu_coz([None if bos_mu(v) else v for v in degerler], None)
+
+
+def sayi_degeri(r: dict, ad: str, ham: str | None) -> float | None:
+    """sayilar()'ın tek hücresi: sayı, boşsa None; okunamıyorsa satırın atlanma nedeniyle ValueError."""
+    if r["durum"] == "sayi":
+        return r["deger"]
+    if r["durum"] == "bos":
+        return None
+    if r["durum"] == "belirsiz":
+        a, b = r["adaylar"]
+        raise ValueError(__('{0} belirsiz: \'{1}\' {2} mi {3} mü?', [ad, ham, _yaz(a), _yaz(b)]))
+    raise ValueError(__('{0} sayı değil', [ad]))
+
+
+def _yaz(x: float) -> str:
+    return f"{x:g}" if etkin_dil() == "en" else f"{x:g}".replace(".", ",")
+
+
+def sure_dk(sure: float | None, kapanis: str | None, tarih: datetime) -> float | None:
+    """Satırın süresi (dakika): süre hücresi, yoksa kapanış − açılış; ikisi de yoksa None. Hoyrat değer satır olarak
+    atlanır (ValueError), bütün dökümü düşürmez: bir yıldan uzun, eksi ya da kapanışı açılıştan önce."""
+    if sure is not None:
+        dk = sure
+    elif not bos_mu(kapanis):
+        dk = (tarih_oku(kapanis) - tarih).total_seconds() / 60
+    else:
+        return None
+    if not math.isfinite(dk):
+        raise ValueError(__('süre sayı değil'))
+    if dk > 525_600:
+        raise ValueError(__('süre bir yıldan uzun'))
+    if dk < 0:
+        raise ValueError(__('kapanış açılıştan önce') if sure is None else __('süre eksi'))
+    return dk
 
 
 def bos_mu(deger: str | None) -> bool:

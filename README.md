@@ -125,7 +125,10 @@ EMANET_DB=veri/yerel.db python -m emanet          # http://localhost:8000
 
 - **Sütunlar:** zorunlu olanlar tarih, metin, konu, birim, çözen. İsteğe bağlı olanlar süre (ya da
   kapanış), çözüm notu, vardiya, öncelik, kritiklik, açan birim, ilk atanan. Sütun adları esnektir:
-  "Açıklama", "Kategori", "Destek grubu", "Çözen kişi", "Çözüm" tanınır.
+  "Açıklama", "Kategori", "Destek grubu", "Çözen kişi", "Çözüm" tanınır; büyük harfli ServiceNow/Jira
+  başlıkları da ("DESCRIPTION", "ASSIGNMENT_GROUP", "PRIORITY"). Dosya UTF-8, UTF-16 ya da Türkçe Excel'in
+  Windows-1254 CSV'si olabilir. "1.500" gibi 1,5 mi 1500 mü belli olmayan süre tahmin edilmez: aynı sütunda
+  "1.500,25" gibi tek okunuşlu bir değer yoksa satır nedeniyle atlanır.
 - **`--takma-ad`:** Kişi adları (metinlerin içindekiler de) "Kişi 01"… olarak saklanır. Eşleşme
   listesi `veri/yerel_takma_adlar.csv` dosyasında, yalnızca bu makinede kalır.
 - **`--bugune-kaydir`:** Eski bir dökümün tarihlerini, son kayıt bugün olacak şekilde kaydırır
@@ -151,6 +154,9 @@ emanet/
   ogrenme.py      Makine öğrenmesi: konu ve kişi modeli, kalite ağırlığı, paylaştırma, zaman bazlı test
   usta.py         Modelleri iş kurallarıyla birleştirir: kapsam, izin/vardiya, çırak, çağrı açma/kapama
   ice_aktar.py    Döküm (CSV) içe aktarma ve kaydetmeden analiz
+  sutunlar.py     İki okuyucunun (ice_aktar, yerel) ortak kuralları: başlık eşanlamlıları, tarih, boş işaretleri, süre
+  ice_aktarma.py  Ortak içe aktarma paketi (kodlama, ayraç, CSV, başlık anahtarı, sayı); kaynak ysfdurak.com/sablonlar/
+                  ice-aktarma, esitle.sh ile kopyalanır, elle değişmez (tarayıcı eşi web/ice-aktarma.mjs)
   otomasyon.py    Reçeteler, yetki çerçevesi, Teams benzeri mesajlaşma, altı otomasyon akışı, sağlık
   risk.py         Risk puanı, ısı haritası, ya giderse, eğitim planı (kural + optimizasyon)
   takvim.py       Eğitim planını kişi başı haftalık sınırla haftalara ve günlere yerleştirir

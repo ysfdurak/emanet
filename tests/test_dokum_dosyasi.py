@@ -43,3 +43,15 @@ def test_csv_olmayan_dosya_nedeniyle_reddedilir_ekran_tasmaz(tmp_path, sayfa, ad
     sayfa.click("#da")
     sayfa.wait_for_function("() => /analiz edilemedi/.test(document.querySelector('#ds').innerText)", timeout=30000)
     assert sayfa.evaluate("document.documentElement.scrollWidth - innerWidth") <= 1
+
+
+def test_excel_unicode_metin_utf16_okunur(tmp_path, sayfa, adres):  # noqa: F811
+    """Excel'in "Unicode metin" kaydı BOM'lu UTF-16 ve sekmelidir. Ortak paketten önce boş bayt yüzünden "CSV değil" diye
+    reddediliyordu (22 Aralık 2026, ortak çatı paket 1)."""
+    yol = tmp_path / "dokum.txt"
+    yol.write_bytes(b"\xff\xfe" + (BASLIK + SATIRLAR).replace(";", "\t").encode("utf-16-le"))
+    metin = _yukle(sayfa, adres, yol)
+    assert "Şükrü Çağlayan" in metin and "\ufffd" not in metin, metin[:200]
+    sayfa.click("#da")
+    sayfa.wait_for_function("() => /kayıt okundu/.test(document.querySelector('#ds').innerText)", timeout=30000)
+    assert "Sorter arızası" in sayfa.locator("#ds").inner_text()

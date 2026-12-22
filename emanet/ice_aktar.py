@@ -6,7 +6,8 @@ Bu yüzden rapor düzeyinde bir Excel/CSV dökümü yeterlidir.
 Zorunlu sütunlar : tarih, birim, konu, cozen ve süre (sure_dk ya da kapanis)
 İsteğe bağlı     : vardiya (gunduz|aksam|gece), kritiklik (1-3), ogrenme_saati, talimat_var (0/1)
 
-Ayraç noktalı virgül, virgül veya sekme olabilir. Sütun adları ve tarih biçimleri sutunlar.py'dedir: Türkçe adların
+Okuma ortak içe aktarma paketiyledir (ice_aktarma.py): Windows-1254/UTF-8/UTF-16, ayraç bütün tablodan bir kez (; , sekme |),
+başlık ilk satırda olmayabilir. Süre "1.500" gibi iki türlü okunabiliyorsa tahmin edilmez, satır nedeniyle atlanır. Sütun adları ve tarih biçimleri sutunlar.py'dedir: Türkçe adların
 yanında ServiceNow ("opened_at", "resolved_at", "assignment_group", "category", "resolved_by") ve Jira ("Created",
 "Resolved", "Assignee", "Component/s") dışa aktarımları da olduğu gibi okunur. Çözen sütunu yoksa atanan kişi çözen
 sayılır ve bu, sonuçta not olarak söylenir.
@@ -15,16 +16,13 @@ from __future__ import annotations
 from .i18n import __
 
 import bisect
-import csv
-import math
-import io
 import re
 import sqlite3
 import statistics
 from collections import Counter
 from datetime import datetime, timedelta
 
-from .sutunlar import bos_mu, deger, eslestir, tarih_oku
+from .sutunlar import atlama_nedeni, bulunan_ozeti, deger, sayi_degeri, sayilar, sure_dk, tablo, tarih_oku
 
 ZORUNLU = ["tarih", "birim", "konu", "cozen"]
 EN_FAZLA_SATIR = 60_000          # ~6 aylık orta boy BT masası (UCI 498: 3 ayda 24.905 olay)
@@ -37,33 +35,31 @@ def _vardiya(saat: int) -> str:
     return "gece" if saat < 8 else ("gunduz" if saat < 16 else "aksam")
 
 
-def oku(metin: str) -> tuple[list[dict], list[str], dict]:
-    """CSV metnini satırlara çevirir. Hatalı satırlar atlanır; ilk 10'u satır numarasıyla, hepsi nedenine göre
-    sayılarak listelenir ("çözen boş: 718 satır")."""
-    metin = metin.lstrip("\ufeff").strip()
-    if not metin:
-        raise ValueError(__('Döküm boş'))
-    ilk = metin.splitlines()[0]
-    ayrac = max([";", ",", "\t"], key=ilk.count)
-    okuyucu = csv.DictReader(io.StringIO(metin), delimiter=ayrac)
-    okuyucu.fieldnames, kaynak_adlar = eslestir(okuyucu.fieldnames or [])
-    notlar = []
-    if "cozen" not in okuyucu.fieldnames and "atanan" in okuyucu.fieldnames:
-        okuyucu.fieldnames = ["cozen" if a == "atanan" else a for a in okuyucu.fieldnames]
-        notlar.append(__('Çözen sütunu yok; \'{0}\' (atanan kişi) çözen sayıldı.', [kaynak_adlar['atanan']]))
-    eksik = [z for z in ZORUNLU if z not in okuyucu.fieldnames]
-    if not ({"sure_dk", "kapanis"} & set(okuyucu.fieldnames)):
+def oku(metin: str | bytes) -> tuple[list[dict], list[str], dict]:
+    """CSV metnini (ya da dosya baytlarını) satırlara çevirir. Okuma ortak paketle yapılır (sutunlar.tablo). Hatalı
+    satırlar atlanır; ilk 10'u satır numarasıyla, hepsi nedenine göre sayılarak listelenir ("çözen boş: 718 satır").
+    EN_FAZLA_SATIR aşılırsa döküm kesilmez, hata verilir."""
+    t = tablo(metin, EN_FAZLA_SATIR)
+    es, kaynak_adlar, notlar = dict(t["eslesme"]), {}, []
+    if "cozen" not in es and "atanan" in es:
+        es["cozen"] = es.pop("atanan")
+        notlar.append(__('Çözen sütunu yok; \'{0}\' (atanan kişi) çözen sayıldı.', [t["basliklar"][es["cozen"]]]))
+    eksik = [z for z in ZORUNLU if z not in es]
+    if not ({"sure_dk", "kapanis"} & set(es)):
         eksik.append(__('sure_dk ya da kapanis'))
     if eksik:
-        # Bulunan sütunlar kısaltılır: CSV olmayan dosyada "sütun adı" yüzlerce bozuk harftir (ek tur, 19 Aralık 2026)
-        bulunan = [a if len(a) <= 40 else a[:39] + "…" for a in okuyucu.fieldnames[:20]] + (["…"] if len(okuyucu.fieldnames) > 20 else [])
-        raise ValueError(__('Eksik sütun: {0}. Gerekenler: tarih, birim, konu, cozen ve sure_dk ya da kapanis. Bulunan sütunlar: {1}', [", ".join(eksik), ", ".join(bulunan)]))
+        raise ValueError(__('Eksik sütun: {0}. Gerekenler: tarih, birim, konu, cozen ve sure_dk ya da kapanis. Bulunan sütunlar: {1}', [", ".join(eksik), bulunan_ozeti(t["basliklar"])]))
+
+    def sutun(alan):
+        return [r["hucreler"][es[alan]] if alan in es else None for r in t["satirlar"]]
+    sureler, ogrenme = sayilar(sutun("sure_dk")), sayilar(sutun("ogrenme_saati"))
     satirlar, hatalar, nedenler = [], [], Counter()
-    for i, r in enumerate(okuyucu, start=2):
-        if i - 1 > EN_FAZLA_SATIR:
-            hatalar.append(__('{0} satırdan sonrası alınmadı', [EN_FAZLA_SATIR]))
-            nedenler[f"{EN_FAZLA_SATIR} satır sınırı"] += 1
-            break
+    for a in t["atlananlar"]:
+        nedenler[atlama_nedeni(a["neden"])] += 1
+        if len(hatalar) < 10:
+            hatalar.append(__('Satır {0}: {1}', [a["satir"], atlama_nedeni(a["neden"])]))
+    for j, x in enumerate(t["satirlar"]):
+        r = {alan: x["hucreler"][i] for alan, i in es.items()}
         try:
             s = dict(birim=deger(r.get("birim")), konu=deger(r.get("konu")), cozen=deger(r.get("cozen")))
             bos = [ad for ad, k in (("konu", "konu"), (__('çözen'), "cozen")) if not s[k]]
@@ -74,35 +70,28 @@ def oku(metin: str) -> tuple[list[dict], list[str], dict]:
             s["tarih"] = tarih_oku(r.get("tarih") or "")
             if s["tarih"] > datetime.now() + timedelta(days=1):   # 1 gün pay: saat dilimi farkı
                 raise ValueError(__('tarih gelecekte'))
-            if not bos_mu(r.get("sure_dk")):
-                dk = float(str(r["sure_dk"]).replace(",", "."))
-            elif not bos_mu(r.get("kapanis")):
-                dk = (tarih_oku(r["kapanis"]) - s["tarih"]).total_seconds() / 60
-            else:
+            # Tek hoyrat hücre bütün dökümü düşürmesin (ek tur, 19 Aralık 2026): sayı olmayan, belirsiz ("1.500": 1,5 mi
+            # 1500 mü), bir yıldan uzun süre ve 1970'ten eski tarih satır olarak atlanır
+            dk = sure_dk(sayi_degeri(sureler[j], __('süre'), r.get("sure_dk")), r.get("kapanis"), s["tarih"])
+            if dk is None:
                 raise ValueError(__('süre boş'))
-            # Tek hoyrat hücre bütün dökümü düşürmesin (ek tur, 19 Aralık 2026): sayı olmayan, bir yıldan uzun süre ve
-            # 1970'ten eski tarih satır olarak atlanır
-            if not math.isfinite(dk):
-                raise ValueError(__('süre sayı değil'))
-            if dk > 525_600:
-                raise ValueError(__('süre bir yıldan uzun'))
             if s["tarih"].year < 1970:
                 raise ValueError(__('tarih 1970’ten eski'))
-            if dk < 0:
-                raise ValueError(__('kapanış açılıştan önce') if bos_mu(r.get("sure_dk")) else __('süre eksi'))
             s["sure_dk"] = max(1, round(dk))     # aynı dakikada çözülen (ör. otomatik kapanan) çağrı 1 dk sayılır
             v = (r.get("vardiya") or "").strip().lower().replace("ü", "u").replace("ş", "s")
             s["vardiya"] = v if v in ("gunduz", "aksam", "gece") else None
             k = (r.get("kritiklik") or "").strip()
             s["kritiklik"] = int(k) if k in ("1", "2", "3") else None
-            o = deger(r.get("ogrenme_saati"))
-            s["ogrenme_saati"] = int(float(o)) if o else None
+            o = sayi_degeri(ogrenme[j], __('öğrenme saati'), r.get("ogrenme_saati"))
+            if o is not None and not 0 <= o <= 10_000:   # 1e308 saat veritabanına yazılamaz; satır nedeniyle atlanır
+                raise ValueError(__('öğrenme saati 0 ile 10.000 arasında olmalı'))
+            s["ogrenme_saati"] = int(o) if o else None
             s["talimat_var"] = (r.get("talimat_var") or "").strip().lower() in ("1", "evet", "var", "true")
             satirlar.append(s)
         except (ValueError, TypeError, KeyError, OverflowError) as e:
             nedenler[re.sub(r"'.*'", "'…'", str(e))] += 1
             if len(hatalar) < 10:
-                hatalar.append(__('Satır {0}: {1}', [i, e]))
+                hatalar.append(__('Satır {0}: {1}', [x["satir"], e]))
     # Birimi boş satır: çözenin dökümde en sık geçtiği birim kullanılır (ServiceNow'da grupsuz çözülen olay; UCI 498'de
     # 2.077 satır). Çözen hiçbir satırda birimle geçmiyorsa satır atlanır.
     kisi_birim: dict[str, Counter] = {}
