@@ -284,7 +284,7 @@ def _egit(con: sqlite3.Connection, anahtar) -> Model:
 # (veritabanı başına bekleyen tek iş; en çok EN_COK_BEKLEYEN). Yoğunlukta model birkaç saniye geriden gelir.
 ESZAMANLI_EGITIM = 2
 EN_COK_BEKLEYEN = 6
-_egitim_sinir = threading.BoundedSemaphore(ESZAMANLI_EGITIM)
+_egitim_sinir = threading.BoundedSemaphore(ESZAMANLI_EGITIM)   # olay-dongusu-izinli: acquire(blocking=False), beklemez
 _ilk_egitim = threading.Lock()   # açılışta aynı anda gelen istekler ilk modeli bir kez eğitsin (her biri ayrı değil)
 _bekleyen: "OrderedDict[str, object]" = OrderedDict()   # veritabanı dosyası → istenen parmak izi
 _isci: threading.Thread | None = None

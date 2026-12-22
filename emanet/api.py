@@ -22,6 +22,7 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import asyncio
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from starlette.concurrency import run_in_threadpool
@@ -758,18 +759,24 @@ def oturum_bilgi(request: Request):
         return dict(kim=yetki.disariya(k) if k else None, kip=kip, roller=roller, uyari=uyari)
 
 
-@api.post("/api/oturum")
-def oturum(i: OturumIstek, request: Request):
-    if i.islem == "cikis":
-        # Çıkış yalnız bu cihazın oturumunu kapatır (19 Aralık 2026 kullanıcı kararı B): oturum sunucuda tek tek tutulur,
-        # çıkış o satırı siler. Kopyalanmış jeton çıkıştan sonra çalışmaz; kişinin öteki cihazları ve aynı demo rolündeki
-        # başka ziyaretçiler etkilenmez. (Tur 2'de çıkış oturum sürümünü artırıp bütün cihazları kapatıyordu.)
-        cerez = SimpleCookie({a.lower(): d for a, d in request.headers.items()}.get("cookie", ""))
-        if yetki.CEREZ in cerez:
-            with KILIT:
-                yetki.oturumu_kapat(ana_con, cerez[yetki.CEREZ].value)
-        return _cerezli(dict(kim=None), None)
-    ip = gercek_ip(request.client.host if request.client else "", {k.lower(): v for k, v in request.headers.items()})
+# Şifre denetimi sırasında en çok bu kadar giriş bekler; fazlası hemen 503 + Retry-After alır. Sıra uzadıkça bekleyen
+# girişler bağlantı tutar ve eşzamanlı bağlantı sınırında (EMANET_ESZAMANLI) statik dosyalar 503 alıyordu.
+SIFRE_SIRA_SINIRI = max(1, int(os.environ.get("EMANET_SIFRE_SIRASI", "128")))
+_sifre_bekleyen = 0
+
+
+def _cikis(request: Request):
+    # Çıkış yalnız bu cihazın oturumunu kapatır (19 Aralık 2026 kullanıcı kararı B): oturum sunucuda tek tek tutulur,
+    # çıkış o satırı siler. Kopyalanmış jeton çıkıştan sonra çalışmaz; kişinin öteki cihazları ve aynı demo rolündeki
+    # başka ziyaretçiler etkilenmez. (Tur 2'de çıkış oturum sürümünü artırıp bütün cihazları kapatıyordu.)
+    cerez = SimpleCookie({a.lower(): d for a, d in request.headers.items()}.get("cookie", ""))
+    if yetki.CEREZ in cerez:
+        with KILIT:
+            yetki.oturumu_kapat(ana_con, cerez[yetki.CEREZ].value)
+    return _cerezli(dict(kim=None), None)
+
+
+def _giris_adayi(i: OturumIstek, ip: str) -> dict | None:
     # Kaba kuvvet sınırı yalnız YANLIŞ denemeyi sayar (dakikada 20). Başarılı giriş sayılmaz: kurumda bütün vardiya
     # aynı dış IP'den (NAT) girer. #53 her denemeyi sayınca gece yük testinde 1000 kişinin %60'ı 429 aldı
     # (19 Aralık 2026; 7 Aralık'taki aynı hatanın tekrarı). Test: tests/test_giris_siniri.py.
@@ -782,15 +789,13 @@ def oturum(i: OturumIstek, request: Request):
             sef = i.rol == "sef"
             r = con.execute("SELECT id FROM kullanici WHERE demo=1 AND rol=? AND bolum_sefi=?",
                             ("talep" if sef else i.rol or "", int(sef))).fetchone()
-        else:
-            r = con.execute("SELECT id, sifre FROM kullanici WHERE kullanici_adi=? AND aktif=1 AND sifre IS NOT NULL",
-                            ((i.kullanici_adi or "").strip().lower(),)).fetchone()
-            r = dict(r) if r else None
-    # Şifre özeti (scrypt, ~50-100 ms işlemci) kilit DIŞINDA denetlenir. Kilit altındayken vardiya başında art arda gelen
-    # girişler bütün istekleri (ara katman da kilidi bekler) sıraya sokuyordu: kurum yük testinde statik dosyalar bile
-    # p95 2 sn oldu (19 Aralık 2026). Test: tests/test_giris_siniri.py.
-    if r and i.islem != "demo" and not yetki.sifre_dogru(i.sifre or "", r["sifre"]):
-        r = None
+            return dict(r) if r else None
+        r = con.execute("SELECT id, sifre FROM kullanici WHERE kullanici_adi=? AND aktif=1 AND sifre IS NOT NULL",
+                        ((i.kullanici_adi or "").strip().lower(),)).fetchone()
+        return dict(r) if r else None
+
+
+def _giris_bitir(r: dict | None, ip: str):
     if not r:
         _say("giris", ip)
         raise HTTPException(401, __('Kullanıcı adı ya da şifre yanlış.'))
@@ -799,6 +804,36 @@ def oturum(i: OturumIstek, request: Request):
         if not k or not k["aktif"]:   # denetim sırasında hesap kapandıysa
             raise HTTPException(401, __('Kullanıcı adı ya da şifre yanlış.'))
         return _cerezli(dict(kim=yetki.disariya(k)), yetki.jeton_uret(ana_con, k))
+
+
+@api.post("/api/oturum")
+async def oturum(i: OturumIstek, request: Request):
+    if i.islem == "cikis":
+        return await run_in_threadpool(_cikis, request)
+    ip = gercek_ip(request.client.host if request.client else "", {k.lower(): v for k, v in request.headers.items()})
+    r = await run_in_threadpool(_giris_adayi, i, ip)
+    # Şifre özeti (scrypt) kilit DIŞINDA ve ortak iş parçacığı havuzunun DIŞINDA sırasını bekler (22 Aralık 2026).
+    # Önceki düzeltme (#70) aynı anda en çok SIFRE_ESZAMANLI hesabı iş parçacığının içinde semaforla sınırlıyordu:
+    # vardiya başında yüzlerce giriş havuzun 40 iş parçacığının hepsini semafor beklerken tuttu; statik dosyalar
+    # (dosya bilgisi havuzda okunur) ve öteki uçlar iş parçacığı bulamadı, bağlantılar birikti, 503 döndü. İşlemci
+    # profilinde örneklerin %52'si scrypt'teydi. Artık giriş olay döngüsünde (iş parçacığı tutmadan) sırasını bekler;
+    # şifre denetimine ayrılmış havuzda (çekirdek sayısının bir eksiği, en çok 4 iş parçacığı) yapılır.
+    # Sıra SIFRE_SIRA_SINIRI'nı aşarsa giriş hemen 503 alır (bağlantı tutmaz).
+    # Test: tests/test_olay_dongusu.py::test_giris_sirasi_is_parcacigi_havuzunu_tutmaz.
+    if r and i.islem != "demo":
+        global _sifre_bekleyen
+        if _sifre_bekleyen >= SIFRE_SIRA_SINIRI:
+            raise HTTPException(503, __('Şu an çok kişi aynı anda giriyor. Birkaç saniye sonra yeniden deneyin.'),
+                                headers={"Retry-After": "3"})
+        _sifre_bekleyen += 1   # yalnız olay döngüsünde değişir: kilit gerekmez
+        try:
+            dogru = await asyncio.get_running_loop().run_in_executor(yetki.SIFRE_HAVUZU, yetki.sifre_dogru,
+                                                                     i.sifre or "", r["sifre"])
+        finally:
+            _sifre_bekleyen -= 1
+        if not dogru:
+            r = None
+    return await run_in_threadpool(_giris_bitir, r, ip)
 
 
 class KullaniciIstek(BaseModel):

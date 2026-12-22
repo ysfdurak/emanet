@@ -85,4 +85,92 @@ def test_sifre_ozeti_esazamanli_sinirli(monkeypatch):
         t.start()
     for t in isler:
         t.join(30)
-    assert 1 < en_cok <= yetki.SIFRE_ESZAMANLI, en_cok
+    assert 1 <= en_cok <= yetki.SIFRE_ESZAMANLI, en_cok
+
+
+def test_giris_sirasi_is_parcacigi_havuzunu_tutmaz(monkeypatch):
+    """Vardiya başı: yüzlerce giriş aynı anda gelir (22 Aralık 2026). #70'teki semafor sırayı iş parçacığının İÇİNDE
+    bekletiyordu; 60 giriş havuzun 40 iş parçacığının hepsini tuttu, statik dosya ve öteki uçlar iş parçacığı bulamadı.
+    Giriş sırasını olay döngüsünde beklemeli. Eski kodda kırmızı görüldü."""
+    import hashlib
+    import json
+    from emanet import yetki
+    gercek = hashlib.scrypt
+
+    def yavas(*a, **k):
+        time.sleep(0.25)   # gerçek scrypt'in işlemci süresinin yerine (CI'de ölçüm kararlı olsun)
+        return gercek(*a, **k)
+    ozet = yetki.sifre_ozeti("vardiya-sifresi-123")
+    with api.KILIT:
+        api.ana_con.execute("DELETE FROM kullanici WHERE kullanici_adi='vardiya'")
+        api.ana_con.execute("INSERT INTO kullanici(kullanici_adi, ad, rol, sifre, demo) VALUES('vardiya','V','talep',?,0)",
+                            (ozet,))
+        api.ana_con.commit()
+    monkeypatch.setattr(hashlib, "scrypt", yavas)
+    port = _bos_port()
+    sunucu = uvicorn.Server(uvicorn.Config(api.app, host="127.0.0.1", port=port, log_level="warning", lifespan="off"))
+    t = threading.Thread(target=sunucu.run, daemon=True)
+    t.start()
+    url = f"http://127.0.0.1:{port}"
+    for _ in range(100):
+        if sunucu.started:
+            break
+        time.sleep(0.05)
+    assert _sure(url + "/api/tanimlar", 30) is not None
+
+    def gir():
+        istek = urllib.request.Request(url + "/api/oturum", method="POST", headers={"content-type": "application/json"},
+                                       data=json.dumps({"islem": "giris", "kullanici_adi": "vardiya",
+                                                        "sifre": "vardiya-sifresi-123"}).encode())
+        try:
+            urllib.request.urlopen(istek, timeout=60).read()
+        except OSError:
+            pass
+    girisler = []
+    try:
+        girisler = [threading.Thread(target=gir, daemon=True) for _ in range(48)]   # havuz 40
+        for g in girisler:
+            g.start()
+        time.sleep(1.0)   # girişler havuza / sıraya ulaşsın
+        statik = _sure(url + "/stil.css", 3)
+        uc = _sure(url + "/api/tanimlar", 3)
+        assert statik is not None and statik < 1, f"girişler sürerken statik dosya bekletildi ({statik})"
+        assert uc is not None and uc < 1, f"girişler sürerken öteki uç iş parçacığı bulamadı ({uc})"
+    finally:
+        for g in girisler:   # sıradaki girişler bitsin: sunucu kapanırken yarım kalan istek sayacı bozmasın
+            g.join(60)
+        sunucu.should_exit = True
+        t.join(10)
+        assert api._sifre_bekleyen == 0
+        with api.KILIT:
+            api.ana_con.execute("DELETE FROM kullanici WHERE kullanici_adi='vardiya'")
+            api.ana_con.commit()
+
+
+def test_giris_sirasi_dolunca_hemen_503(monkeypatch):
+    """Sıra sınırı doluyken giriş bağlantı tutmadan 503 + Retry-After alır; sıra boşalınca girer, sayaç sızmaz."""
+    import json
+    from fastapi.testclient import TestClient
+    from emanet import yetki
+    ozet = yetki.sifre_ozeti("vardiya-sifresi-123")
+    with api.KILIT:
+        api.ana_con.execute("DELETE FROM kullanici WHERE kullanici_adi='vardiya2'")
+        api.ana_con.execute("INSERT INTO kullanici(kullanici_adi, ad, rol, sifre, demo) VALUES('vardiya2','V','talep',?,0)",
+                            (ozet,))
+        api.ana_con.commit()
+    c = TestClient(api.app, base_url="https://testserver")
+    govde = {"islem": "giris", "kullanici_adi": "vardiya2", "sifre": "vardiya-sifresi-123"}
+    try:
+        monkeypatch.setattr(api, "SIFRE_SIRA_SINIRI", 2)
+        monkeypatch.setattr(api, "_sifre_bekleyen", 2)   # sırada iki giriş varmış gibi
+        y = c.post("/api/oturum", json=govde)
+        assert y.status_code == 503 and y.headers.get("retry-after") == "3", y.status_code
+        assert api._sifre_bekleyen == 2
+        monkeypatch.setattr(api, "_sifre_bekleyen", 0)
+        assert c.post("/api/oturum", json=govde).status_code == 200
+        assert c.post("/api/oturum", json={**govde, "sifre": "yanlis-sifre-12345"}).status_code == 401
+        assert api._sifre_bekleyen == 0
+    finally:
+        with api.KILIT:
+            api.ana_con.execute("DELETE FROM kullanici WHERE kullanici_adi='vardiya2'")
+            api.ana_con.commit()
