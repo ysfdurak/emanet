@@ -1980,6 +1980,12 @@ def betik():
     return FileResponse(WEB / "app.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
 
 
+# Ortak içe aktarma paketi (ES modülü; kaynak ysfdurak.com/sablonlar/ice-aktarma): döküm dosyasının kodlamasını çözer
+@api.get("/ice-aktarma.mjs")
+def ice_aktarma_betigi():
+    return FileResponse(WEB / "ice-aktarma.mjs", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
+
+
 # Arayüz çevirisi (anahtar tabanlı: __() + İngilizce katalog; kaynak ysfdurak.com/araclar/i18n)
 @api.get("/i18n.js")
 def ceviri_betigi():

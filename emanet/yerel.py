@@ -13,7 +13,7 @@ Kullanım:
 Sonra uygulamayı bu veritabanıyla aç:
     EMANET_DB=veri/yerel.db python -m emanet          # http://localhost:8000
 
-Çağrı dosyası (CSV; ayraç ; , ya da sekme):
+Çağrı dosyası (CSV; ayraç ; , sekme ya da |; UTF-8, UTF-16 ya da Türkçe Excel'in Windows-1254 kaydı):
     Zorunlu : tarih, metin, konu, birim, cozen
     İsteğe bağlı: sure_dk (ya da kapanis), cozum_notu, vardiya, aciliyet (1-3), kritiklik (1-3),
                   acan_birim, atanan (ilk atanan kişi; çözenden farklıysa yeniden atama sayılır)
@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import io
 import re
 import sqlite3
 import statistics
@@ -34,6 +33,7 @@ from pathlib import Path
 
 from . import sutunlar
 from .ice_aktar import _tarih, _vardiya
+from .ice_aktarma import IceAktarmaHatasi, metin_coz
 from .ogrenme import kucult
 
 ZORUNLU = ["tarih", "metin", "konu", "birim", "cozen"]
@@ -49,43 +49,39 @@ DURAK = set("ve ile bir bu şu da de mi mı için gibi çok daha var yok ama ya 
             "sorun hata problem çalışmıyor yapamıyorum".split())
 
 
-def oku(metin: str) -> tuple[list[dict], list[str]]:
-    """Çağrı CSV'sini okur. Hatalı satırlar atlanır ve (ilk 10'u) listelenir."""
-    metin = metin.lstrip("﻿").strip()
-    if not metin:
-        raise ValueError("Dosya boş")
-    ayrac = max([";", ",", "\t"], key=metin.splitlines()[0].count)
-    r = csv.DictReader(io.StringIO(metin), delimiter=ayrac)
-    r.fieldnames, _ = sutunlar.eslestir(r.fieldnames or [])
-    eksik = [z for z in ZORUNLU if z not in r.fieldnames]
+def oku(metin: str | bytes) -> tuple[list[dict], list[str]]:
+    """Çağrı CSV'sini okur (ortak paketle: sutunlar.tablo). Hatalı satırlar atlanır ve (ilk 10'u) listelenir.
+    EN_FAZLA_SATIR aşılırsa dosya kesilmez, hata verilir."""
+    t = sutunlar.tablo(metin, EN_FAZLA_SATIR)
+    es = t["eslesme"]
+    eksik = [z for z in ZORUNLU if z not in es]
     if eksik:
-        raise ValueError(f"Eksik sütun: {', '.join(eksik)}. Bulunan sütunlar: {', '.join(r.fieldnames)}. "
+        raise ValueError(f"Eksik sütun: {', '.join(eksik)}. Bulunan sütunlar: {sutunlar.bulunan_ozeti(t['basliklar'])}. "
                          f"Gerekenler: {', '.join(ZORUNLU)}")
+    sureler = sutunlar.sayilar([r["hucreler"][es["sure_dk"]] if "sure_dk" in es else None for r in t["satirlar"]])
     satirlar, hatalar = [], []
-    for i, x in enumerate(r, start=2):
-        if i - 1 > EN_FAZLA_SATIR:
-            hatalar.append(f"{EN_FAZLA_SATIR} satırdan sonrası alınmadı")
-            break
+    for a in t["atlananlar"]:
+        if len(hatalar) < 10:
+            hatalar.append(f"Satır {a['satir']}: {sutunlar.atlama_nedeni(a['neden'])}")
+    for j, x in enumerate(t["satirlar"]):
         try:
-            s = {k: sutunlar.deger(x.get(k)) for k in ESANLAMLI}
+            s = {k: sutunlar.deger(x["hucreler"][es[k]] if k in es else None) for k in ESANLAMLI}
             if not all(s[z] for z in ZORUNLU if z != "tarih"):
                 raise ValueError("metin, konu, birim ve çözen boş olamaz")
             s["tarih"] = _tarih(s["tarih"])
-            if s["sure_dk"]:
-                s["sure_dk"] = max(1, int(float(s["sure_dk"].replace(",", "."))))
-            elif s["kapanis"]:
-                s["sure_dk"] = max(1, round((_tarih(s["kapanis"]) - s["tarih"]).total_seconds() / 60))
-            else:
-                s["sure_dk"] = None
+            # Süre ice_aktar ile aynı kuralla: "1.500" gibi belirsiz, inf/1e400 gibi sayı olmayan ya da bir yıldan uzun
+            # süre satır olarak atlanır (önceden OverflowError bütün içe aktarmayı düşürüyordu)
+            dk = sutunlar.sure_dk(sutunlar.sayi_degeri(sureler[j], "süre", s["sure_dk"]), s["kapanis"], s["tarih"])
+            s["sure_dk"] = None if dk is None else max(1, round(dk))
             v = s["vardiya"].lower().replace("ü", "u").replace("ş", "s")
             s["vardiya"] = v if v in ("gunduz", "aksam", "gece") else _vardiya(s["tarih"].hour)
             s["aciliyet"] = int(s["aciliyet"]) if s["aciliyet"] in ("1", "2", "3") else 2
             s["kritiklik"] = int(s["kritiklik"]) if s["kritiklik"] in ("1", "2", "3") else None
             s["cozum_notu"] = s["cozum_notu"].replace(" / ", "\n").replace("|", "\n") or None
             satirlar.append(s)
-        except (ValueError, TypeError) as e:
+        except (ValueError, TypeError, OverflowError) as e:
             if len(hatalar) < 10:
-                hatalar.append(f"Satır {i}: {e}")
+                hatalar.append(f"Satır {x['satir']}: {e}")
     if not satirlar:
         raise ValueError("Okunabilen satır yok. " + " ".join(hatalar[:3]))
     return satirlar, hatalar
@@ -301,7 +297,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not a.cagrilar:
         p.error("çağrı dosyası gerekli (ya da --ornek)")
-    oku_ = lambda y: Path(y).read_text(encoding="utf-8-sig", errors="replace")
+    def oku_(y):   # Türkçe Excel'in CSV'si Windows-1254'tür; errors="replace" ile "Ş" "�" oluyordu (22 Aralık 2026)
+        try:
+            return metin_coz(Path(y).read_bytes())["metin"]
+        except IceAktarmaHatasi as e:
+            raise ValueError(f"{y}: {sutunlar.hata_metni(e)}") from None
     db = Path(a.db)
     if db.exists() and db.stat().st_size:
         # Yalnızca daha önce bu komutla kurulmuş bir veritabanının üzerine yazılır (demo verisi korunur)
@@ -314,7 +314,8 @@ def main(argv: list[str] | None = None) -> int:
         if not mod or mod[0] != "yerel":
             p.error(f"{db} zaten var ve yerel kurulum değil; üzerine yazmamak için başka bir ad verin")
     try:
-        s = kur(db, oku_(a.cagrilar), oku_(a.dokum) if a.dokum else None, a.takma_ad, a.bugune_kaydir)
+        cagri_metni, dokum_metni = oku_(a.cagrilar), (oku_(a.dokum) if a.dokum else None)
+        s = kur(db, cagri_metni, dokum_metni, a.takma_ad, a.bugune_kaydir)
     except ValueError as e:
         print(f"Hata: {e}", file=sys.stderr)
         return 1
