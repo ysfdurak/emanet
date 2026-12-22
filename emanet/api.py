@@ -1990,6 +1990,17 @@ def ice_aktarma_betigi():
     return FileResponse(WEB / "ice-aktarma.mjs", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
 
 
+# Ortak çatı parçaları (kaynak ysfdurak.com/sablonlar/ortak-cati): sayı alanı koruması, Türkiye günü
+@api.get("/ortak-arayuz.js")
+def ortak_arayuz_betigi():
+    return FileResponse(WEB / "ortak-arayuz.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
+
+
+@api.get("/ortak-zaman.js")
+def ortak_zaman_betigi():
+    return FileResponse(WEB / "ortak-zaman.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
+
+
 # Arayüz çevirisi (anahtar tabanlı: __() + İngilizce katalog; kaynak ysfdurak.com/araclar/i18n)
 @api.get("/i18n.js")
 def ceviri_betigi():

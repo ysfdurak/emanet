@@ -977,3 +977,4 @@ satırının nasıl değiştiğine bak. Değeri geri al.
 | 9 Aralık 2026 | İngilizce sürüm anahtar tabanlı çeviriye geçti (`__()` + katalog, sunucuda `i18n.py`, saklı metin `__d()`); kimlik dizesi, seçenek değeri ve SQL metni tuzakları düzeltildi; İngilizce testine yazma akışı (bkz. 8d) |
 | 14 Aralık 2026 | Makale önerileri: görüşmede bilgi türü, koşul ve doğrulayan; devir kapanış kontrolü (Ö-007); öneri kartında konunun isabet eğilimi ve anlamlı değişimin nedeni (Ö-025); örnek veride ilk öneri artık %88 doğru; 211 test |
 | 22 Aralık 2026 | 1.2.1 · Kurumda gece sıfırlaması kapalı, veriler silinmez (1.2.0 ve öncesi paketler her gece siliyordu); demo çağrıları gelecekte açılmış görünmez; barkod konusu; kurulum kılavuzu |
+| 22 Aralık 2026 | Ortak arayüz ve tarih parçaları bağlandı. İzin ve değişim ekranlarında gece 00.00–03.00 arası varsayılan gün bir önceki gün geliyordu; düzeldi. Odaktaki sayı alanı tekerlekle değişmez. |
