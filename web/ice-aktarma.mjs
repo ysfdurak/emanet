@@ -123,10 +123,19 @@ export function ayracBul(metin) {
 /**
  * Metin → {satirlar, ayrac}: başlık seçmeden bütün satırlar, hücreler olduğu gibi (kendi başlık kuralı olan projeler için).
  * "sep=;" bildirim satırı boş satır [''] olur; Excel satır numarası kaymaz.
+ * Bazı veritabanı dökümleri ayracı ters bölüyle kaçırır ("Tanzania\\, United Republic of"); yalnız satır genişliklerini
+ * düzeltiyorsa öyle okunur ("C:\\Rapor\\" ile biten hücre bozulmasın).
  */
+const KACIS = '\uE000';   // özel kullanım alanı: metinde geçmez, geçiyorsa kaçış denenmez
 export function satirlaraAyir(metin, ayrac = null) {
   metin = metin.replace(/^\uFEFF/, '');
-  const a = ayrac || ayracBul(metin), satirlar = csvAyristir(metin, a);
+  const a = ayrac || ayracBul(metin);
+  let satirlar = csvAyristir(metin, a);
+  if (metin.includes('\\' + a) && !metin.includes(KACIS)) {
+    const cesit = R => new Set(R.filter(r => r.length > 1).map(r => r.length)).size;
+    const diger = csvAyristir(metin.split('\\' + a).join(KACIS), a);
+    if (cesit(diger) < cesit(satirlar)) satirlar = diger.map(r => r.map(h => h.split(KACIS).join(a)));
+  }
   if (SEP.test(metin)) satirlar[0] = [''];
   return { satirlar, ayrac: a };
 }
