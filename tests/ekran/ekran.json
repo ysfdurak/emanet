@@ -281,9 +281,40 @@
    "indir": "a[href*='takvim.csv']"
   }
  ],
- "kayma": [{"ad": "Bugün açılışı (testte varsayılan rol yönetici, tests/conftest.py)", "diller": ["tr"], "bekle": "#ana .hizli"}, {"ad": "Bugün açılışı (İngilizce)", "diller": ["en"], "bekle": "#ana .hizli"}],
+ "kayma": [
+  {
+   "ad": "Bugün açılışı (testte varsayılan rol yönetici, tests/conftest.py)",
+   "diller": [
+    "tr"
+   ],
+   "bekle": "#ana .hizli"
+  },
+  {
+   "ad": "Bugün açılışı (İngilizce)",
+   "diller": [
+    "en"
+   ],
+   "bekle": "#ana .hizli"
+  }
+ ],
  "yok": {
   "iki_sekme": "Kayıtlar sunucuda, her kayıt tek istek; tarayıcıda yalnız dil ve iki görünüm tercihi (sessionStorage) tutulur. İki sekmenin birbirini silebileceği ilerleme ya da kayıt yok.",
   "bos": "Çağrı aç düğmesi yazı girilmeden ekrana gelmiyor; çözüm notu ve devir formları henüz denetlenmiyor"
+ },
+ "hoyrat": {
+  "dosya": [
+   {
+    "ad": "Kendi verinle dene: döküm",
+    "sayfa": "#ekibim",
+    "adimlar": [
+     {
+      "ac_hepsi": 1
+     }
+    ],
+    "sira": 0,
+    "kabul": ".csv,.txt,text/csv",
+    "gonder": "#da"
+   }
+  ]
  }
 }

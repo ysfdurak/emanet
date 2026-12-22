@@ -62,3 +62,28 @@ def test_api_hatasi_ekranda_soylenir_sayfa_hatasi_birakmaz(sayfa, adres):  # noq
     sayfa.wait_for_timeout(1000)
     sayfa.context.set_offline(False)
     assert not hatalar, hatalar
+
+
+def test_gecersiz_sayi_soylenir_sayfa_hatasi_birakmaz(sayfa, adres):  # noqa: F811
+    """Haftalık hoyrat testi (lider, tohum 20261222): geçersiz bütçeyle plan kaydedilince uyarı görünüyor ama aynı hata
+    yakalanmamış söz olarak konsola da düşüyordu."""
+    hatalar = []
+    sayfa.on("pageerror", lambda e: hatalar.append(str(e)))
+    sayfa.goto(adres + "#plan")
+    sayfa.wait_for_selector("#pkay", timeout=15000)
+    sayfa.fill("#pb", "-5")
+    sayfa.click("#pkay")
+    sayfa.wait_for_timeout(800)
+    assert "tam sayı yaz" in sayfa.locator("body").inner_text()
+    assert not hatalar, hatalar
+
+
+def test_cikis_onay_yazisi_telefonda_tasmaz(sayfa, adres):  # noqa: F811
+    """Haftalık hoyrat testi: işten çıkışta ikinci onayın uzun yazısı telefonda düğmeyi ekrandan 247 px taşırıyordu."""
+    sayfa.set_viewport_size({"width": 390, "height": 844})
+    sayfa.goto(adres + "#otomasyon")
+    sayfa.wait_for_selector("#cikis", state="attached")
+    sayfa.evaluate("() => { document.querySelectorAll('details').forEach(d => d.open = true); const s = document.querySelector('#cad'); s.selectedIndex = s.options.length - 1; s.dispatchEvent(new Event('change')); document.querySelector('#cikis').click(); }")
+    sayfa.wait_for_timeout(500)
+    assert "yeniden tıkla" in sayfa.locator("#cikis").inner_text()
+    assert sayfa.evaluate("document.documentElement.scrollWidth - innerWidth") <= 1

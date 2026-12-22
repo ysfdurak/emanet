@@ -55,5 +55,11 @@
   "rastgele": "Rastgele kullanım yönetici ayarında; yetki kuralları tests/test_yetki.py ve tests/test_kararlar.py'de istekle",
   "dosya": "Dosya indirme yönetici ayarında (eğitim takvimi)",
   "bos": "Boş gönderim yönetici ayarındaki gibi"
+ },
+ "hoyrat": {
+  "_not": "cagri/oneri kayıt açmaz, konu önerir",
+  "cift_olur": [
+   "/api/cagri/oneri"
+  ]
  }
 }
