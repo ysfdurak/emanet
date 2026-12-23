@@ -8,9 +8,13 @@ deploy/KURULUM.md). Kurumda 2 işçi bu sınırı yaklaşık ikiye katlar; model
 MCP açıkken (EMANET_MCP=1) işçi sayısı 1'e sabitlenir: MCP oturum yöneticisi süreç içinde tutulur, ikinci süreç başka
 işçide açılan oturumu tanımaz. Hız sınırı sayaçları da süreç başınadır (2 işçide sınır pratikte ikiye katlanır).
 
-Eşzamanlı bağlantı sınırı (EMANET_ESZAMANLI, varsayılan 200): yük testinde (Aralık 2026) tek süreç doyunca bekleyen
-yüzlerce isteğin tamponları belleği doldurup kabı öldürüyordu. Sınırın üstündeki istek bellek harcamadan 503 alır;
-kap ayakta kalır, yoğunluk geçince herkes yeniden hizmet alır.
+Yoğunluk sınırı iki katmandır (23 Aralık 2026):
+- Asıl sınır API kapısıdır (kapi.py; EMANET_API_ESZAMANLI, varsayılan 24): aynı anda işlenen /api isteği sınırlıdır,
+  fazlası olay döngüsünde bekler. Bellek tavanı buradan gelir (aynı anda yalnız sınır kadar yanıt üretilir).
+- Bağlantı sınırı (EMANET_BAGLANTI, varsayılan 4000) yalnız emniyettir. Eskiden EMANET_ESZAMANLI=200 bağlantı
+  sayılıyordu; uvicorn boşta bekleyen keep-alive bağlantısını da saydığı için yanıtlar biraz yavaşlayınca sunucu
+  statik dosyalar dahil her isteğe 503 veriyordu (gece yük testi, 19-22 Aralık 2026, %5,8-11,1 hata). Eski ayar adı
+  geriye dönük okunur ama 1000'in altındaki değer yükseltilir: o düzeyde sınır yine bağlantı sayısına takılır.
 """
 import os
 
@@ -30,9 +34,36 @@ def isci_sayisi(ortam=os.environ) -> int:
     return n
 
 
+def baglanti_siniri(ortam=os.environ) -> int:
+    """EMANET_BAGLANTI (eski adı EMANET_ESZAMANLI). En az 1000: daha düşüğü boşta bekleyen bağlantılarla dolar."""
+    try:
+        n = int(ortam.get("EMANET_BAGLANTI") or ortam.get("EMANET_ESZAMANLI") or "4000")
+    except ValueError:
+        n = 4000
+    return min(max(n, 1000), _tanitici_tavani() - 200)
+
+
+def _tanitici_tavani() -> int:
+    """Açık dosya sınırı (bağlantı başına bir tanıtıcı). Yumuşak sınır sert sınıra kadar yükseltilir (Docker'da
+    çoğu zaman 1024'e karşı 1048576); Windows gibi resource modülü olmayan yerde sınır uygulanmaz."""
+    try:
+        import resource
+    except ImportError:
+        return 10 ** 6
+    yumusak, sert = resource.getrlimit(resource.RLIMIT_NOFILE)
+    hedef = 65536 if sert == resource.RLIM_INFINITY else min(sert, 65536)
+    if yumusak != resource.RLIM_INFINITY and yumusak < hedef:
+        try:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (hedef, sert))
+            yumusak = hedef
+        except (ValueError, OSError):
+            pass
+    return 10 ** 6 if yumusak == resource.RLIM_INFINITY else yumusak
+
+
 def main() -> None:
     uvicorn.run("emanet.api:app", host=os.environ.get("HOST", "0.0.0.0"), port=int(os.environ.get("PORT", "8000")),
-                workers=isci_sayisi(), limit_concurrency=int(os.environ.get("EMANET_ESZAMANLI", "200")), proxy_headers=False, server_header=False, date_header=False, log_level="info")
+                workers=isci_sayisi(), limit_concurrency=baglanti_siniri(), proxy_headers=False, server_header=False, date_header=False, log_level="info")
 
 
 if __name__ == "__main__":

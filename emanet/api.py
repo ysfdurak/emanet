@@ -32,7 +32,7 @@ from . import mcp_sunucu
 from .db import DB_YOLU, baglan, meta_al
 from .gercek_ip import gercek_ip
 from . import devir as devir_surec
-from . import cagri_formu, olcum, yetki, yonlendirme
+from . import cagri_formu, kapi, olcum, yetki, yonlendirme
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 if (WEB / "i18n-en.js").exists():
@@ -467,9 +467,28 @@ async def app(scope, receive, send):
 
     jeton = dil_ayarla(dil)
     try:
-        return await _app(scope, receive, send)
+        # API kapısı (kapi.py): aynı anda işlenen /api isteği sınırlı, fazlası iş parçacığı tutmadan burada bekler.
+        k = kapi.kapi_sec(scope["method"], scope["path"]) if scope["type"] == "http" else None
+        if k is None:
+            return await _app(scope, receive, send)
+        global _havuz_kuruldu
+        if not _havuz_kuruldu:
+            kapi.havuz_kur()
+            _havuz_kuruldu = True
+        if not await k.gir():
+            log.warning("API kapısı: %s sn sırada bekleyen istek 503 aldı (%s %s, sırada %s)", k.bekleme,
+                        scope["method"], scope["path"], k.bekleyen)
+            return await _yanit(send, 503, __('Sistem şu an çok yoğun. Birkaç saniye sonra yeniden deneyin.'),
+                                [(b"retry-after", b"5")])
+        try:
+            return await _app(scope, receive, send)
+        finally:
+            k.cik()
     finally:
         dil_geri_al(jeton)
+
+
+_havuz_kuruldu = False
 
 
 async def _app(scope, receive, send):

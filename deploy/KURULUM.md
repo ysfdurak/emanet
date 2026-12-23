@@ -75,6 +75,8 @@ yedek → geri yükleme döngüsü her commit'te denetlenir.
 
 Darboğaz tek çekirdek (Python): istek tek başına hızlı (öneri 38 ms, çağrı açma 14-23 ms), 200'ün üstünde sıra oluşur.
 500 kişinin aynı anda bu hızla çağrı açması 2,5 dakikada 3.700 çağrı demek; gerçek bir depoda günde birkaç yüz çağrı açılır.
+Yoğunlukta istekler hata yerine sırada bekler (23 Aralık 2026, `emanet/kapi.py`): aynı anda en çok 32 API isteği (`EMANET_API_ESZAMANLI`) ve 6 giriş (`EMANET_GIRIS_ESZAMANLI`) işlenir, fazlası bekler; statik dosyalar ve sağlık denetimi beklemez. 20 sn (girişte 45 sn; `EMANET_API_BEKLEME_SN`, `EMANET_GIRIS_BEKLEME_SN`) sırada kalan istek 503 alır. Eski `EMANET_ESZAMANLI=200` açık bağlantı sınırıydı; boştaki bağlantıları da saydığı için yoğunlukta her isteği geri çeviriyordu. Şimdi `EMANET_BAGLANTI` (varsayılan 4000) yalnız emniyettir.
+
 200+ eşzamanlı etkin kullanıcı beklenen kurumda: `.env` içinde `EMANET_ISCI=2` ve compose'da `mem_limit: 1g` (model önbelleği süreç başına). MCP açıksa (`EMANET_MCP=1`) uygulama tek işçiyle başlar: MCP oturumları süreç içinde tutulur.
 
 Saat dilimi: Emanet vardiyayı ve gün sınırını yerel saatten okur. `TZ` verilmezse Türkiye saati (UTC+3) kullanılır; kurum başka saat dilimindeyse `.env` içine `TZ=Europe/Berlin` gibi bir değer yazın (imajda zoneinfo yoksa POSIX biçimi kullanın, ör. `TZ=<+01>-1`).
