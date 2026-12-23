@@ -336,6 +336,8 @@ function hazirKoru(ana, html) {
   }
   ana.innerHTML = html;
 }
+// Örnek verinin sınanan kişisi: İngilizce demoda adı İngilizce gelir (adlar_en.py), iki dilde de aynı kişi seçili açılır
+const ORNEK_KISI = ["Elif Kaya", "Sophie Adams"], ornekKisi = p => ORNEK_KISI.includes(p.ad);
 CIZ.genel = async () => {
   const [o, tk] = await Promise.all([api("ozet"), api("tek-kisiye-kalanlar?gun_sayisi=7")]);
   const u = o.usta, m = u.model, e = o.emanet;
@@ -1110,7 +1112,7 @@ function buHafta(d) {
 CIZ.izin = async () => {
   const [izl] = await Promise.all([api("izinler")]);
   const g = d => OrtakZaman.gunEkle(OrtakZaman.trGunu(), d);
-  const gruplar = kisiGruplari(p => `<option value="${kacHam(p.id)}" ${p.ad === "Elif Kaya" ? "selected" : ""}>${kac(p.ad)} · ${VARDIYA[p.vardiya]}</option>`);
+  const gruplar = kisiGruplari(p => `<option value="${kacHam(p.id)}" ${ornekKisi(p) ? "selected" : ""}>${kac(p.ad)} · ${VARDIYA[p.vardiya]}</option>`);
   $("#ana").innerHTML = ('\n  ' + yoksaBasligi("izin") + '\n  <p class="alt">' + __('İzni onaylamadan önce bak: bu kişi o tarihlerde yokken hangi işler sahipsiz kalır? Karar senin; araç etkiyi ve varsa daha uygun bir tarihi gösterir.') + '</p>\n  <div class="kart"><div class="sira">\n    <div style="flex:2 1 220px"><label for="ik">' + __('Kişi') + '</label><select id="ik">' + gruplar + '</select></div>\n    <div><label for="ib">' + __('Başlangıç') + '</label><input id="ib" type="date" value="' + g(5) + '"></div>\n    <div><label for="ie">' + __('Bitiş') + '</label><input id="ie" type="date" value="' + g(14) + '"></div>\n    <div style="flex:0 0 auto"><button class="dugme" id="ih">' + __('Kontrol et') + '</button></div></div></div>\n  <div id="is"></div>\n  <div class="kart"><h3>' + __('Kayıtlı izinler') + '</h3>' + (izl.length ? `<ul class="liste">${izl.map(i => `<li>${rozet(i.tur === "rapor" ? "sari" : "gri", i.tur === "rapor" ? __('Rapor') : __('İzin'))}<div class="govde">${kac(i.ad)}<div class="kucuk">${tarih(i.baslangic)} – ${tarih(i.bitis)}</div></div><button type="button" class="dugme kucuk ikincil" data-izin-sil="${kacHam(i.id)}" aria-label="${__a('{0} iznini sil', [kac(i.ad)])}">${__('Sil')}</button></li>`).join("")}</ul>` : ('<p class="kucuk">' + __('Önümüzde kayıtlı izin yok.') + '</p>')) + '</div>');
   async function kontrol() {
     $("#is").innerHTML = "";   // reddedilirse önceki kişinin sonucu ve "İzni kaydet" ekranda kalmasın
@@ -1159,7 +1161,7 @@ CIZ.giderse = async (ad) => {
     try { ad = (await api("risk")).konular.find(k => k.en_cok_cozen)?.en_cok_cozen.ad; varsayilan = !!ad; }
     catch (e) { if (e instanceof Eskidi) throw e; /* kullanıcı başka ekrana geçti: bu sayfayı yazma. Başka hatada boş kalır */ }
   }
-  const gruplar = kisiGruplari(p => `<option value="${kacHam(p.id)}" ${p.ad === ad ? "selected" : ""}>${kac(p.ad)} · ${kac(p.rol)}</option>`);
+  const gruplar = kisiGruplari(p => `<option value="${kacHam(p.id)}" ${p.ad === ad || (ad === ORNEK_KISI[0] && ornekKisi(p)) ? "selected" : ""}>${kac(p.ad)} · ${kac(p.rol)}</option>`);
   $("#ana").innerHTML = ('\n  ' + yoksaBasligi("giderse") + '\n  <p class="alt">' + __('Bu kişi bir süre hiç olmazsa (ayrılık, uzun rapor) hangi işler sahipsiz kalır, çağrılar ne kadar fazla bekler?') + '</p>\n  <div class="kart"><div class="sira">\n    <div style="flex:2 1 220px"><label for="gk">' + __('Kişi') + '</label><select id="gk">' + gruplar + '</select></div>\n    <div><label for="gg">' + __('Kaç gün yok?') + '</label><input id="gg" type="number" min="1" max="365" value="21"></div>\n    <div><label for="gm">' + __('Bekleme maliyeti (TL/dk)') + '</label><input id="gm" type="number" min="0" value="0"></div>\n    <div style="flex:0 0 auto"><button class="dugme" id="gh">' + __('Hesapla') + '</button></div></div>\n    <p class="kucuk">' + __('Maliyet isteğe bağlıdır; bir çağrının beklediği her dakikanın işe maliyetini sen girersin.') + '</p>\n    ' + (varsayilan ? ('<p class="kucuk">' + __('Örnek olarak en riskli konunun ustası seçildi; başka birini seçip {0}Hesapla{1}\'ya bas.', ['<b>', '</b>']) + '</p>') : "") + '</div>\n  <div id="gs"></div>');
   async function hesapla() {
     const y = await api("ya-giderse", {kisi_id: +$("#gk").value, gun: sayiOku("#gg", 1, 365, {tam: true}), dakika_maliyeti: sayiOku("#gm", 0, 100000, {bos: 0})}, {okuma: true});
