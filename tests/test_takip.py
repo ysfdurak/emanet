@@ -1,5 +1,5 @@
 """Emanet geliştirmeleri: otomasyonun riske etkisi, izin kontrolü, plan takibi, eskime, devir, seyir."""
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 import pytest
 
@@ -106,7 +106,8 @@ def test_devir_dosyasi(con):
 
 
 def test_risk_seyri(con):
-    r = takip.risk_seyri(con)
+    # Saat elle verilir: takım gece yarısını geçerse veri dünün, seyir bugünün olur (CI, 23 Aralık 2026)
+    r = takip.risk_seyri(con, simdi=datetime.combine(BUGUN, time(12)))
     assert len(r["noktalar"]) >= 5 and r["noktalar"][-1]["tarih"] == BUGUN.isoformat()
     assert all(len(z["seri"]) == len(r["noktalar"]) for z in r["izlenen"])
     assert any("Otomatik çözümler" in o["metin"] for o in r["olaylar"])
