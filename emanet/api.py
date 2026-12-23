@@ -3,6 +3,8 @@
 Çalıştırma:  python -m emanet   (bkz. __main__.py; vekil başlıklarını uvicorn değil gercek_ip.py yorumlar)
 """
 from __future__ import annotations
+from . import adlar_en
+from .katalog import EVREN
 from .i18n import __, desen_cevir, dil_ayarla, dil_geri_al, etkin_dil, katalog_yukle
 
 import contextlib
@@ -452,6 +454,9 @@ async def _yanit(send, durum: int, ileti: str, ek=()):
     await send({"type": "http.response.body", "body": govde})
 
 
+_ADLAR = adlar_en.AdCevirici(EVREN["kisiler"])
+
+
 async def app(scope, receive, send):
     """İstek dili (X-Dil başlığı ya da ?lang=en; tarayıcıdaki i18n.js İngilizce kipte başlığı kendisi ekler) bu isteğin
     bütün __() çağrılarında geçerli olur (contextvar: eşzamanlı isteklerin dili karışmaz)."""
@@ -459,6 +464,9 @@ async def app(scope, receive, send):
     if scope["type"] == "http":
         dil = next((v.decode("latin-1") for k, v in scope.get("headers", []) if k.lower() == b"x-dil"), "") or \
             parse_qs(scope.get("query_string", b"").decode("latin-1")).get("lang", [""])[0]
+        # İngilizce demoda kişi adları da İngilizcedir (adlar_en.py); kurumda adlar gerçek kişidir, dokunulmaz.
+        if dil.lower().startswith("en") and scope["path"].startswith("/api/") and giris_kipi() == "demo":
+            scope, receive, send = adlar_en.sar(scope, receive, send, _ADLAR)
         # Yazma isteği Türkçe çalışır: üretilen metin veritabanına (otomasyon günlüğü, mesaj, kart) Türkçe girer ve
         # her dilde aynı kalır; tarayıcı bu metni __d() ile katalog deseninden çevirir.
         if scope["method"] == "POST" and scope["path"].startswith("/api/") and scope["path"] not in SALT_OKUMA_POST \
