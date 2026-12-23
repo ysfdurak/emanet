@@ -1,4 +1,5 @@
 {
+ "turkce": {"evren": "../../emanet/evren.json", "gerekce": "demo evrenindeki kişi adları özel addır"},
  "diller": {
   "tr": "?lang=tr",
   "en": "?lang=en"
