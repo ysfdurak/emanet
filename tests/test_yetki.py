@@ -166,6 +166,7 @@ def test_yonetici_kullanici_ekler_ve_sifreyle_girilir(gir, monkeypatch):
     d.cookies.set("emanet_z", c.cookies.get("emanet_z"))
     assert d.post("/api/oturum", json={"islem": "giris", "kullanici_adi": "sevkiyat.sefi", "sifre": "yanlis-sifre"}).status_code == 401
     assert d.post("/api/oturum", json={"islem": "giris", "kullanici_adi": "sevkiyat.sefi", "sifre": "cok-uzun-sifre"}).status_code == 200
+    assert d.post("/api/sifrem", json={"eski": "cok-uzun-sifre", "yeni": "cok-uzun-sifre-yeni"}).status_code == 200   # yönetici verdi, ilk girişte değişir
     assert d.get("/api/risk").status_code == 403, "bölüm şefi de çağrı açandır: risk haritasını görmez"
     assert all(x["acan_kisi"] == "Sevkiyat Şefi" for x in _cagrilar(d))
     # Şifre değişince eski oturum düşer
@@ -190,6 +191,7 @@ def test_kurali_yazilmamis_uc_yalniz_yoneticiye_acik():
         "POST /api/cagri/kendin-cozdu/{kategori_id}", "GET /api/cagri/form/{kategori_id}", "POST /api/cagri",
         "GET /api/cagri", "GET /api/cagri/{cagri_id}", "POST /api/mesaj/{mesaj_id}/cevap",
         "GET /api/onaylarim",   # onaylarım: bölüm şefine ve (şefin kendi talebi, şefsiz bölüm) yöneticiye dolu (18 Aralık 2026)
+        "POST /api/sifrem",     # herkes yalnız kendi şifresini değiştirir (24 Aralık 2026)
         "GET /api/cihaz/{no}"]), talep   # çağrı formundaki cihaz numarası: talep yalnız kayıt ve sayılar (19 Aralık 2026)
 
 
@@ -270,6 +272,7 @@ def test_depo_ayrimi_ve_ayrilan_hesap(gir):
     d = TestClient(api.app, base_url="https://testserver")
     d.cookies.set("emanet_z", c.cookies.get("emanet_z"))
     assert d.post("/api/oturum", json={"islem": "giris", "kullanici_adi": "gebze.lider", "sifre": "cok-uzun-sifre-2"}).status_code == 200
+    assert d.post("/api/sifrem", json={"eski": "cok-uzun-sifre-2", "yeni": "cok-uzun-sifre-2-yeni"}).status_code == 200   # yönetici verdi, ilk girişte değişir
     gorulen = {x["id"] for x in _cagrilar(d)}
     disari = api.con.execute("SELECT c.id FROM cagri c JOIN kategori g ON g.id=c.kategori_id WHERE g.birim_id=? AND "
                              "c.kaynak='usta' AND c.lokasyon_id IS NOT NULL AND c.lokasyon_id<>? AND "
@@ -311,11 +314,16 @@ def test_cikis_yalniz_o_cihazi_kapatir_kopyalanmis_jeton_calismaz(gir):
     assert c.post("/api/kullanicilar", json={"kullanici_adi": "cikis.deneme", "ad": "Çıkış Deneme", "rol": "talep",
                                              "acan_birim": "Sevkiyat", "sifre": "cok-uzun-sifre-3"}).status_code == 200
 
+    ilk = TestClient(api.app, base_url="https://testserver")
+    ilk.cookies.set("emanet_z", c.cookies.get("emanet_z"))
+    assert ilk.post("/api/oturum", json={"islem": "giris", "kullanici_adi": "cikis.deneme", "sifre": "cok-uzun-sifre-3"}).status_code == 200
+    assert ilk.post("/api/sifrem", json={"eski": "cok-uzun-sifre-3", "yeni": "kendi-uzun-sifrem"}).status_code == 200
+
     def cihaz():
         d = TestClient(api.app, base_url="https://testserver")
         d.cookies.set("emanet_z", c.cookies.get("emanet_z"))
         assert d.post("/api/oturum", json={"islem": "giris", "kullanici_adi": "cikis.deneme",
-                                           "sifre": "cok-uzun-sifre-3"}).status_code == 200
+                                           "sifre": "kendi-uzun-sifrem"}).status_code == 200
         return d
 
     bilgisayar, telefon = cihaz(), cihaz()

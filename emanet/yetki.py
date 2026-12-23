@@ -63,6 +63,7 @@ KURALLAR: list[tuple[str, re.Pattern, set]] = [(y, re.compile(d + r"$"), r) for 
     ("POST", r"/api/(ya-giderse|egitim-plani|plan/simule|izin/kontrol|izin/kaydet|izin/\d+/sil|kural-onerileri"
              r"|konu-sureleri/\d+|devir-sureci|devir-sureci/\d+(/.*)?)", YONETIM),
     ("GET", r"/api/kullanicilar", {Y}),
+    ("POST", r"/api/sifrem", HEPSI),                      # herkes yalnız kendi şifresini değiştirir (EM-03)
 ]]
 # Oturum gerektirmeyen uçlar: giriş ekranının kendisi ve ziyaretçinin kendi demo alanını sıfırlaması.
 ACIK = {"/api/oturum", "/api/sifirla"}
@@ -198,7 +199,7 @@ def kullanici(con: sqlite3.Connection, uid: int) -> dict | None:
     if not r:
         return None
     k = dict(r)
-    k.pop("sifre", None)
+    k["sifreli"] = bool(k.pop("sifre", None))
     # Ekip: uzmanın ve liderin birimi (lider için birim_id verilmemişse kişi kaydının birimi)
     k["ekip"] = k.get("birim_id") or k.get("kisi_birim_id")
     return k
@@ -208,7 +209,7 @@ def disariya(k: dict) -> dict:
     """Tarayıcıya giden kullanıcı bilgisi."""
     sef = bool(k.get("bolum_sefi")) and k["rol"] == T
     return dict(id=k["id"], ad=k["ad"], rol=k["rol"], rol_ad=SEF_AD if sef else ROLLER[k["rol"]], bolum_sefi=sef,
-                kullanici_adi=k["kullanici_adi"],
+                kullanici_adi=k["kullanici_adi"], sifreli=bool(k.get("sifreli")), sifre_degistir=bool(k.get("sifre_degistir")),
                 kisi_id=k.get("kisi_id"), ekip=k.get("ekip"), acan_birim=k.get("acan_birim"),
                 lokasyon_id=k.get("lokasyon_id"), lokasyon=k.get("lokasyon"))
 

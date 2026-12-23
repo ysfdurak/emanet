@@ -1513,7 +1513,7 @@ async function girisEkrani(ileti) {
   KIM = null; kimGoster();
   let o;
   try { o = await (await fetch("/api/oturum")).json(); } catch { $("#nav").innerHTML = ""; $("#altnav").hidden = true; $("#ana").innerHTML = '<div class="kart">' + BAGLANTI_OKU + '</div>'; return; }
-  if (o.kim) { KIM = o.kim; return basla(); }
+  if (o.kim) { KIM = o.kim; return KIM.sifre_degistir ? sifreEkrani() : basla(); }
   // Menü oturum yoksa boşaltılır: oturum açıkken hazır menü (index.html) silinip yeniden çizilince sayfa iki kez kayıyordu
   // (telefonda CLS 0,04 + 0,04; 20 Aralık 2026 ekran testi kayma)
   $("#nav").innerHTML = ""; $("#altnav").hidden = true;
@@ -1527,16 +1527,36 @@ async function girisEkrani(ileti) {
       '<p><button class="dugme" type="submit">' + __('Giriş yap') + '</button></p></form></div>') +
     (o.kip === "demo" ? '<p class="kucuk" style="margin-top:1rem"><a id="kurulum-kiti" href="' + KURULUM_KITI + '" target="_blank" rel="noopener">' + __('Kurumumda kurmak istiyorum') + '</a> · ' + __('kurulum kiti: kendi sunucunda Docker, veri kurum ağında kalır') + '</p>' : "");
   const gir = async govde => {
-    try { const r = await api("oturum", govde); KIM = r.kim; basla(); } catch (e) { if (!(e instanceof Eskidi)) bildir(e.message); }
+    try { const r = await api("oturum", govde); KIM = r.kim; if (KIM.sifre_degistir) sifreEkrani(); else basla(); } catch (e) { if (!(e instanceof Eskidi)) bildir(e.message); }
   };
   ana.onclick = e => { const b = e.target.closest("[data-rol]"); if (b) gir({islem: "demo", rol: b.dataset.rol}); };
   const f = $("#girisform"); if (f) { f.onsubmit = e => { e.preventDefault(); gir({islem: "giris", kullanici_adi: $("#gk").value.trim().toLowerCase(), sifre: $("#gs").value}); }; $("#gk").focus(); }
   document.title = __('Giriş') + " · Emanet";
 }
+/** Kendi şifresini değiştirme (EM-03). Şifreyi yönetici verdiyse (KIM.sifre_degistir) başka ekran açılmaz; sunucu da izin vermez. */
+function sifreEkrani() {
+  const zorunlu = !!KIM.sifre_degistir, ana = $("#ana");
+  if (zorunlu) { $("#nav").innerHTML = ""; $("#altnav").hidden = true; }
+  kimGoster(); ana.classList.remove("acilis"); ana.onclick = ana.onchange = ana.oninput = null;
+  ana.innerHTML = '<h2>' + __('Şifremi değiştir') + '</h2>' + (zorunlu ? '<div class="not uyari">' + __('Şu anki şifreyi yönetici verdi. Devam etmek için yalnız senin bildiğin bir şifre belirle.') + '</div>' : "") +
+    '<div class="kart" style="max-width:26rem"><form id="sifreform"><label for="se">' + __('Şu anki şifre') + '</label><input id="se" type="password" autocomplete="current-password" required maxlength="200">' +
+    '<label for="s1">' + __('Yeni şifre (en az 10 karakter)') + '</label><input id="s1" type="password" autocomplete="new-password" required minlength="10" maxlength="200">' +
+    '<label for="s2">' + __('Yeni şifre, yeniden') + '</label><input id="s2" type="password" autocomplete="new-password" required minlength="10" maxlength="200">' +
+    '<p><button class="dugme" type="submit">' + __('Şifreyi değiştir') + '</button></p></form><p class="kucuk">' + __('Öteki cihazlardaki oturumların kapanır.') + '</p></div>';
+  $("#sifreform").onsubmit = async e => {
+    e.preventDefault();
+    if ($("#s1").value !== $("#s2").value) return bildir(__('Yeni şifreler aynı değil.'));
+    try { const r = await api("sifrem", {eski: $("#se").value, yeni: $("#s1").value}); KIM = r.kim; bildir(__('Şifren değişti.')); basla(); }
+    catch (err) { if (!(err instanceof Eskidi)) bildir(err.message); }
+  };
+  $("#se").focus();
+}
+document.addEventListener("click", e => { if (e.target.closest("#oturum-sifre") && KIM) sifreEkrani(); });
 function kimGoster() {
   const k = $("#oturum-kim"), c = $("#oturum-cikis");
   if (!k) return;
   k.hidden = c.hidden = !KIM;
+  const s = $("#oturum-sifre"); if (s) s.hidden = !KIM?.sifreli || !!KIM.sifre_degistir;
   k.textContent = KIM ? __(KIM.ad) + " · " + __(KIM.rol_ad) : "";
 }
 document.addEventListener("click", async e => {
@@ -1598,9 +1618,13 @@ CIZ.kullanicilar = async () => {
     '<div id="u-kisi"><label for="up">' + __('Destek kişisi kaydı') + '</label>' + kisiSec + '</div>' +
     '<div id="u-birim"><label for="ub">' + __('Ekip') + '</label>' + birimSec + '</div>' +
     '<div id="u-depo"><label for="ul">' + __('Depo') + '</label>' + depoSec + '</div>' +
-    '<div><label for="us">' + __('Şifre (en az 10 karakter; boş bırakılırsa değişmez)') + '</label><input id="us" type="password" autocomplete="new-password" maxlength="200"></div>' +
+    '<div><label for="us">' + __('Geçici şifre (en az 10 karakter; boş bırakılırsa değişmez; kişi ilk girişte değiştirir)') + '</label><input id="us" type="password" autocomplete="new-password" maxlength="200"></div>' +
     '<div><label style="display:flex;gap:.5rem;align-items:center;margin-top:1.6rem"><input type="checkbox" id="uak" checked style="width:auto"> ' + __('Hesap açık') + '</label></div>' +
     '</div><p><button class="dugme" id="ukaydet">' + __('Kaydet') + '</button></p></div>' +
+    '<div class="kart"><h3>' + __('Listeden hesap aç (çağrı açanlar)') + '</h3><p class="kucuk">' + __('Excel\'den kopyalayıp yapıştır ya da CSV seç. İlk satır başlık: Kullanıcı adı, Ad soyad, Bölüm. Her hesaba geçici şifre verilir; kişi ilk girişte kendi şifresini koyar. Var olan hesaplara dokunulmaz.') + '</p>' +
+    '<label for="tmetin">' + __('Liste') + '</label><textarea id="tmetin" rows="5" placeholder="' + kacHam(__('Kullanıcı adı; Ad soyad; Bölüm')) + '"></textarea>' +
+    '<label for="tdosya">' + __('CSV dosyası') + '</label><input id="tdosya" type="file" accept=".csv,.txt">' +
+    '<p><button class="dugme" id="tac">' + __('Hesapları aç') + '</button></p><div id="tsonuc"></div></div>' +
     eslestirmeKarti(E) +
     '<div class="kart"><h3>' + __('Yetki geçmişi') + '</h3><p class="kucuk">' + __('Kim kime hangi rolü verdi, hangi hesabı kapattı. Kayıt silinmez ve düzenlenmez; şifrenin kendisi yazılmaz.') + '</p>' +
     (G.length ? '<ul class="liste">' + G.map(g => `<li><span class="kucuk" style="min-width:6.5rem">${tarih(g.zaman)}</span><div class="govde"><b translate="no">${kacHam(g.hedef)}</b> · ${kac(YETKI_ISLEM[g.islem] || g.islem)}${g.ayrinti ? ` <span class="kucuk">· <span translate="no">${kac(g.ayrinti)}</span></span>` : ""}<div class="kucuk">${__('Yapan')}: <span translate="no">${kacHam(g.yapan)}</span></div></div></li>`).join("") + '</ul>'
@@ -1632,6 +1656,29 @@ CIZ.kullanicilar = async () => {
       await api("eslestir/kapat", {});
       bildir(__('Ad eşleşmesi kapatıldı.')); git("kullanicilar", "yenile");
     } catch (err) { if (!(err instanceof Eskidi)) bildir(err.message); }
+  };
+  $("#tdosya").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const b = await f.arrayBuffer();
+    let m; try { m = new TextDecoder("utf-8", {fatal: true}).decode(b); } catch { m = new TextDecoder("windows-1254").decode(b); }
+    $("#tmetin").value = m;
+  };
+  $("#tac").onclick = async e => {
+    const dugme = e.currentTarget, metin = $("#tmetin").value;
+    if (!metin.trim()) return bildir(__('Liste boş.'));
+    dugme.disabled = true;
+    try {
+      const d = await api("kullanicilar/toplu", {metin, deneme: true});
+      if (!d.acilacak) return bildir(__('Açılacak yeni hesap yok: listedekilerin hepsi zaten var.'));
+      if (!confirm(__('{0} hesap açılacak, {1} hesap zaten var. Devam edilsin mi?', [d.acilacak, d.var.length]))) return;
+      const r = await api("kullanicilar/toplu", {metin});
+      const hucre = v => /^[=+@-]/.test(v) ? "'" + v : v;
+      const csv = "\ufeff" + [[__('Kullanıcı adı'), __('Ad soyad'), __('Bölüm'), __('Geçici şifre')], ...r.hesaplar.map(h => [h.kullanici_adi, hucre(h.ad), h.bolum, h.sifre])].map(x => x.map(v => '"' + String(v).replaceAll('"', '""') + '"').join(";")).join("\r\n");
+      const url = URL.createObjectURL(new Blob([csv], {type: "text/csv"}));
+      $("#tmetin").value = "";
+      $("#tsonuc").innerHTML = '<div class="not uyari">' + __('{0} hesap açıldı. Geçici şifreler yalnız şimdi görünür: dosyayı indir, kişilere dağıt, sonra sil.', [r.hesaplar.length]) + '</div><p><a class="dugme" id="tindir" download="emanet-gecici-sifreler.csv">' + __('Geçici şifreleri indir (CSV)') + '</a></p>';
+      $("#tindir").href = url;
+    } catch (err) { if (!(err instanceof Eskidi)) bildir(err.message); } finally { dugme.disabled = false; }
   };
   $("#ukaydet").onclick = async () => {
     const r = $("#ur").value;

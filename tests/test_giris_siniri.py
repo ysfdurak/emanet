@@ -19,8 +19,10 @@ YANLIS = {"islem": "giris", "kullanici_adi": "olmayan.kisi", "sifre": "yanlis-si
 def _sayaclar(monkeypatch):
     monkeypatch.delenv("EMANET_DEMO_VARSAYILAN_ROL", raising=False)
     api._pencere.clear()
+    api._hesaplar.clear()
     yield
     api._pencere.clear()
+    api._hesaplar.clear()
     api.ziyaretciler.ip_sayac.clear()
 
 
@@ -32,19 +34,29 @@ def test_tek_ipden_vardiya_basi_giris_sinira_takilmaz():
     assert durumlar.count(200) == 60, durumlar
 
 
-def test_yanlis_denemeler_yine_sinira_girer():
-    """Kaba kuvvet koruması duruyor: dakikada 20 yanlış denemeden sonra doğru şifre bile 429 alır."""
+def test_ag_siniri_yalniz_yanlisi_durdurur():
+    """Aynı ağdan 20 yanlıştan sonra yanlış 429 alır, doğru giriş yine girer (24 Aralık 2026, ZIM-05 türdeşi): bir kişinin
+    denemeleri bütün depoyu dışarıda bırakıyordu."""
     c = TestClient(api.app, base_url="https://testserver")
-    yanlis = [c.post("/api/oturum", json=YANLIS).status_code for _ in range(20)]
+    yanlis = [c.post("/api/oturum", json={**YANLIS, "kullanici_adi": f"olmayan{n}"}).status_code for n in range(20)]
     assert set(yanlis) == {401}, yanlis
-    assert c.post("/api/oturum", json={"islem": "demo", "rol": "talep"}).status_code == 429
+    assert c.post("/api/oturum", json={**YANLIS, "kullanici_adi": "olmayan99"}).status_code == 429
+    assert c.post("/api/oturum", json={"islem": "demo", "rol": "talep"}).status_code == 200
+
+
+def test_hesap_kilidi_dogru_sifreyi_de_durdurur():
+    """Kaba kuvveti hesap kilidi durdurur: aynı hesaba 10 yanlıştan sonra 15 dakika hiçbir şifre denenmez."""
+    c = TestClient(api.app, base_url="https://testserver")
+    assert {c.post("/api/oturum", json=YANLIS).status_code for _ in range(10)} == {401}
+    assert c.post("/api/oturum", json=YANLIS).status_code == 429
+    assert c.post("/api/oturum", json={**YANLIS, "kullanici_adi": "baska.kisi"}).status_code == 401
 
 
 def test_basarili_giris_yanlis_sayacini_doldurmaz():
     """Başarılı girişler araya girse de 19 yanlış deneme sınıra ulaşmaz."""
     c = TestClient(api.app, base_url="https://testserver")
-    for _ in range(19):
-        assert c.post("/api/oturum", json=YANLIS).status_code == 401
+    for n in range(19):
+        assert c.post("/api/oturum", json={**YANLIS, "kullanici_adi": f"olmayan{n}"}).status_code == 401
         assert c.post("/api/oturum", json={"islem": "demo", "rol": "talep"}).status_code == 200
 
 
