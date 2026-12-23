@@ -18,10 +18,13 @@ import time
 import urllib.error
 import urllib.request
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
+ISTANBUL = ZoneInfo("Europe/Istanbul")
 KOK = Path(__file__).resolve().parent.parent
 ANAHTAR = "e" * 40   # yük testi anahtarı: hız sınırları ölçüme karışmasın
 
@@ -83,11 +86,16 @@ def test_eszamanli_giris_ve_okumada_oturum_dusmez(adres):
                     durum, _c = _iste(adres, "GET", yol, cerez=cerez)
                     sonuc[f"GET {yol.split('?')[0]} {durum}"] += 1
 
-    ts = [threading.Thread(target=kullanici, args=(i,)) for i in range(160)]
-    for t in ts:
-        t.start()
-    for t in ts:
-        t.join()
+    for _ in range(2):
+        gun = datetime.now(ISTANBUL).date()
+        ts = [threading.Thread(target=kullanici, args=(i,)) for i in range(160)]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
+        if datetime.now(ISTANBUL).date() == gun:
+            break
+        sonuc.clear()   # gece yarısı sıfırlaması bütün oturumları kapatır (beklenen davranış): yeni günde bir kez daha ölçülür
     bozuk = {k: n for k, n in sonuc.items() if not k.endswith(" 200")}
     assert not bozuk, f"eşzamanlı isteklerde oturum düştü ya da sunucu hata verdi: {bozuk} (toplam {sum(sonuc.values())})"
 
