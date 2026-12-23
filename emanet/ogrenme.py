@@ -177,6 +177,17 @@ class Model:
         p = self.kisi.predict_proba(hstack([X, B * 2.0]).tocsr())[0]
         return dict(zip(self.kisi.classes_.tolist(), p.tolist()))
 
+    # Toplu hâlleri: değerlendirme binlerce çağrıyı tek tek değil bir kerede hesaplar (30 bin çağrıda ~20 sn'den ~1 sn'ye).
+    def konu_tablosu(self, metinler: list[str]) -> np.ndarray:
+        return self.konu.predict_proba(self.konu_vek.transform(metinler))
+
+    def kisi_tablosu(self, satirlar: list[tuple[str, int, str, str]]) -> list[dict[int, float]]:
+        """satirlar: (metin, konu, vardiya, açan birim)"""
+        X = self.konu_vek.transform([s[0] for s in satirlar])
+        B = self.baglam.transform([[k, v, a] for _, k, v, a in satirlar])
+        sinif = self.kisi.classes_.tolist()
+        return [dict(zip(sinif, p)) for p in self.kisi.predict_proba(hstack([X, B * 2.0]).tocsr()).tolist()]
+
     # ---------------------------------------------------------------- benzer çağrılar
     def komsular(self, metin: str, kategori_id: int | None = None, n: int = KOMSU) -> list[tuple[dict, float]]:
         benzerlik = (self.X @ self.konu_vek.transform([metin]).T).toarray().ravel()
@@ -245,6 +256,8 @@ class _Onbellek:
         self.kilit = threading.RLock()
         self.modeller: OrderedDict = OrderedDict()       # anahtar → (Model, bilgi)
         self.degerlendirmeler: OrderedDict = OrderedDict()
+        self.sureler: dict[tuple[str, str], float] = {}   # (iş, veritabanı dosyası) → son eğitim / değerlendirme süresi (sn)
+        self.son: dict[tuple[str, str], object] = {}      # (iş, veritabanı dosyası) → son sonucun anahtarı
 
     @staticmethod
     def koy(sozluk: OrderedDict, anahtar, deger, sinir: int) -> None:
@@ -281,6 +294,7 @@ def _egit(con: sqlite3.Connection, anahtar) -> Model:
              cozum_notlu=sum(1 for s in satirlar if s["cozum_notu"]))
     with _ob.kilit:
         _ob.koy(_ob.modeller, anahtar, (m, b), _ob.MODEL_SAYISI)
+        _sure_yaz("model", con, anahtar, time.perf_counter() - t)
     return m
 
 
@@ -290,11 +304,16 @@ def _egit(con: sqlite3.Connection, anahtar) -> Model:
 # aynı anda en çok ESZAMANLI_EGITIM tane istek içinde yapılır (normal kullanımda kapanan çağrıdan hemen öğrenir).
 # Sınır doluysa istek son eğitilmiş modelle hemen yanıtlanır, yeni model tek bir arka iş parçacığında eğitilir
 # (veritabanı başına bekleyen tek iş; en çok EN_COK_BEKLEYEN). Yoğunlukta model birkaç saniye geriden gelir.
+#
+# Büyük geçmiş (23 Aralık 2026): 30 bin çağrıda eğitim 23 sn, değerlendirme 40 sn sürüyor. İstek içinde yapılınca bir
+# çağrıyı kapatan herkesi (api.py KILIT'i altında) 23 sn bekletiyordu. Son iş ISTEK_ICI_SN'den uzun sürdüyse yenisi hep
+# arkada yapılır; bu sırada son model / dünkü ölçüm kullanılır. Küçük geçmişte davranış aynı: hemen öğrenir.
 ESZAMANLI_EGITIM = 2
 EN_COK_BEKLEYEN = 6
+ISTEK_ICI_SN = 2.0
 _egitim_sinir = threading.BoundedSemaphore(ESZAMANLI_EGITIM)
 _ilk_egitim = threading.Lock()   # açılışta aynı anda gelen istekler ilk modeli bir kez eğitsin (her biri ayrı değil)
-_bekleyen: "OrderedDict[str, object]" = OrderedDict()   # veritabanı dosyası → istenen parmak izi
+_bekleyen: "OrderedDict[tuple[str, str], object]" = OrderedDict()   # (iş, veritabanı dosyası) → istenen parmak izi
 _isci: threading.Thread | None = None
 
 
@@ -305,6 +324,20 @@ def _dosya(con: sqlite3.Connection) -> str:
         return ""
 
 
+def _sure_yaz(is_: str, con: sqlite3.Connection, anahtar, sn: float) -> None:
+    k = (is_, _dosya(con))
+    _ob.sureler[k], _ob.son[k] = sn, anahtar
+
+
+def _uzun_surer(is_: str, con: sqlite3.Connection, sozluk: OrderedDict):
+    """Bu veritabanında son iş uzun sürdüyse onun saklanan sonucu, değilse None. Yalnız kendi dosyasına bakar:
+    ziyaretçi kopyaları (demo, 900 çağrı) kısa sürer ve başka veritabanının ölçümü gösterilmemeli."""
+    k = (is_, _dosya(con))
+    if not k[1] or _ob.sureler.get(k, 0) < ISTEK_ICI_SN:
+        return None
+    return sozluk.get(_ob.son.get(k))
+
+
 def _arkada_calis() -> None:
     from .db import baglan
     global _isci
@@ -313,13 +346,15 @@ def _arkada_calis() -> None:
             if not _bekleyen:
                 _isci = None
                 return
-            yol, anahtar = _bekleyen.popitem(last=False)
-            if anahtar in _ob.modeller:
+            (is_, yol), anahtar = _bekleyen.popitem(last=False)
+            if anahtar in (_ob.modeller if is_ == "model" else _ob.degerlendirmeler):
                 continue
         try:
             con = baglan(yol)
             try:
-                if _veri_anahtari(con) == anahtar:
+                if is_ == "olcum":
+                    _degerlendir(con)
+                elif _veri_anahtari(con) == anahtar:
                     _egit(con, anahtar)
             finally:
                 con.close()
@@ -327,14 +362,14 @@ def _arkada_calis() -> None:
             pass
 
 
-def _arkada_egit(con: sqlite3.Connection, anahtar) -> bool:
+def _arkada_egit(con: sqlite3.Connection, anahtar, is_: str = "model") -> bool:
     global _isci
     yol = _dosya(con)
     if not yol:
         return False
     with _ob.kilit:
-        _bekleyen[yol] = anahtar
-        _bekleyen.move_to_end(yol)
+        _bekleyen[is_, yol] = anahtar
+        _bekleyen.move_to_end((is_, yol))
         while len(_bekleyen) > EN_COK_BEKLEYEN:
             _bekleyen.popitem(last=False)
         if _isci is None:
@@ -352,6 +387,9 @@ def model(con: sqlite3.Connection, zorla: bool = False) -> Model:
             _ob.modeller.move_to_end(anahtar)
             return _ob.modeller[anahtar][0]
         son = None if zorla or not _ob.modeller else next(reversed(_ob.modeller.values()))[0]
+        eski = None if zorla else _uzun_surer("model", con, _ob.modeller)
+    if eski is not None and _arkada_egit(con, anahtar):
+        return eski[0]
     if son is None and not zorla:
         with _ilk_egitim:
             with _ob.kilit:
@@ -398,6 +436,16 @@ def degerlendir(con: sqlite3.Connection) -> dict:
     with _ob.kilit:
         if anahtar in _ob.degerlendirmeler:
             return _ob.degerlendirmeler[anahtar]
+        eski = _uzun_surer("olcum", con, _ob.degerlendirmeler)
+    if eski is not None and _arkada_egit(con, anahtar, "olcum"):
+        return eski   # dünkü ölçüm; yenisi arkada hesaplanıyor
+    return _degerlendir(con)
+
+
+def _degerlendir(con: sqlite3.Connection) -> dict:
+    t = time.perf_counter()
+    bugun = datetime.now().date().isoformat()
+    anahtar = _veri_anahtari(con, once=bugun)
     satirlar = [s for s in _egitim_verisi(con) if s["acilis"] < bugun] or _egitim_verisi(con)
     kes = int(len(satirlar) * (1 - TEST_PAYI))
     egitim, test = satirlar[:kes], satirlar[kes:]
@@ -419,8 +467,11 @@ def degerlendir(con: sqlite3.Connection) -> dict:
 
     sonuc = Counter()
     konu_dogru_guvenli = konu_guvenli = 0
-    for s in test:
-        olas = m.konu_olasiliklari(s["metin"])
+    konular = m.konu.classes_.tolist()
+    # Sıralama konu_olasiliklari ile aynı: eşitlikte önce gelen konu öne geçer (kararlı sıralama)
+    olaslar = [sorted(zip(konular, p), key=lambda x: -x[1])[:2] for p in m.konu_tablosu([s["metin"] for s in test]).tolist()]
+    kisiler = m.kisi_tablosu([(s["metin"], o[0][0], s["vardiya"], s["acan_birim"]) for s, o in zip(test, olaslar)])
+    for s, olas, pk in zip(test, olaslar, kisiler):
         tahmin = olas[0][0]
         guvenli = olas[0][1] >= SORU_ESIGI and olas[0][1] - olas[1][1] >= FARK_ESIGI
         sonuc["konu_model"] += tahmin == s["kategori_id"]
@@ -429,7 +480,6 @@ def degerlendir(con: sqlite3.Connection) -> dict:
             konu_guvenli += 1
             konu_dogru_guvenli += tahmin == s["kategori_id"]
         # kişi: model, tahmin ettiği konunun biriminden (o vardiyada olanlar öne) sıralar
-        pk = m.kisi_olasiliklari(s["metin"], tahmin, s["vardiya"], s["acan_birim"])
         aday = sorted((p for p in pk if kisi_birim.get(p) == birim[tahmin]), key=lambda p: -pk[p])
         sonuc["kisi_model"] += bool(aday) and aday[0] == s["cozen_kisi_id"]
         sonuc["kisi_model_ilk3"] += s["cozen_kisi_id"] in aday[:3]
@@ -451,6 +501,7 @@ def degerlendir(con: sqlite3.Connection) -> dict:
     )
     with _ob.kilit:
         _ob.koy(_ob.degerlendirmeler, anahtar, d, _ob.MODEL_SAYISI)
+        _sure_yaz("olcum", con, anahtar, time.perf_counter() - t)
     return d
 
 
@@ -490,14 +541,16 @@ def _politika_degerlendir(con, egitim: list[dict], test: list[dict], m: Model, b
     m0 = Model(egitim, kalite=False)
     yollar = {"gercek": [], "model": [], "model_agirliksiz": [], "politika": []}
     canli = defaultdict(Counter, {k: Counter(v) for k, v in sayim.items()})   # paylaştırma kendi kararlarıyla güncellenir
-    for s in test:
+    girdi = [(s["metin"], s["kategori_id"], s["vardiya"], s["acan_birim"]) for s in test]
+    tablo = {"model": m.kisi_tablosu(girdi), "model_agirliksiz": m0.kisi_tablosu(girdi)}
+    for i, s in enumerate(test):
         kat = s["kategori_id"]
         uygun = [p for p in kisi_birim if kisi_birim[p] == birim.get(kat)]
         vardiyada = [p for p in uygun if kisi_vardiya[p] == s["vardiya"]] or uygun
-        for ad, mod in (("model", m), ("model_agirliksiz", m0)):
-            pk = mod.kisi_olasiliklari(s["metin"], kat, s["vardiya"], s["acan_birim"])
+        for ad in ("model", "model_agirliksiz"):
+            pk = tablo[ad][i]
             yollar[ad].append(max(vardiyada, key=lambda p: pk.get(p, 0.0)))
-        pk = m.kisi_olasiliklari(s["metin"], kat, s["vardiya"], s["acan_birim"])
+        pk = tablo["model"][i]
         esik = yetkin_esigi(sum(canli[kat].values()))
         sec = paylastirma_secimi([(p, pk.get(p, 0.0)) for p in vardiyada], canli[kat], esik,
                                  acil_kritik=(kritik.get(kat) == 3 and s.get("aciliyet") == 3))

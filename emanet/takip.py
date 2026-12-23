@@ -369,6 +369,9 @@ def _devir_md(d: dict) -> str:
 
 # ---------------------------------------------------------------- 6. risk seyri
 
+EN_COK_NOKTA = 26
+
+
 def risk_seyri(con: sqlite3.Connection, adim_gun: int = 14, simdi: datetime | None = None) -> dict:
     """Risk haritasının zaman içindeki seyri. Her nokta, o tarihten geriye 90 günlük pencereyle hesaplanır.
     Yalnızca penceresi verinin tamamen içinde kalan tarihler gösterilir (yoksa ilk noktalar eksik
@@ -376,6 +379,8 @@ def risk_seyri(con: sqlite3.Connection, adim_gun: int = 14, simdi: datetime | No
     simdi = simdi or datetime.now()
     ilk = con.execute("SELECT MIN(acilis) FROM cagri").fetchone()[0]
     baslangic = datetime.fromisoformat(ilk) + timedelta(days=risk.PENCERE_GUN)
+    # Yıllar biriktikçe adım açılır: çizgide en çok EN_COK_NOKTA nokta (30 bin çağrıda 66 nokta 3,7 sn sürüyordu)
+    adim_gun = max(adim_gun, -(-(simdi - baslangic).days // EN_COK_NOKTA))
     tarihler = []
     t = simdi
     while t >= baslangic:
