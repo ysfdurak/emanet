@@ -311,3 +311,13 @@ def test_n6_ingilizce_cihaz_turu_ayni_modele_girer(con):
 def test_n7_denetlenemeyen_uzun_izin_kaydedilmez(con):
     with pytest.raises(ValueError, match="60 gün"):
         takip.izin_kaydet(con, kid(con, "Murat Özkan"), gun(5), gun(100))
+
+
+def test_ingilizce_demoda_kisi_adlari_ingilizcedir_kurumda_degismez(monkeypatch):
+    import emanet.api as api
+    c = TestClient(app, base_url="https://testserver")
+    tr, en = c.get("/api/risk.csv").text, c.get("/api/risk.csv?lang=en").text
+    assert "Murat Kaya" in tr and "Daniel Hughes" not in tr
+    assert "Daniel Hughes" in en and "Murat Kaya" not in en
+    monkeypatch.setattr(api, "giris_kipi", lambda: "sifre")   # kurumda ad gerçek kişidir
+    assert "Daniel Hughes" not in c.get("/api/risk.csv?lang=en").text
