@@ -20,17 +20,11 @@ KOK = Path(__file__).resolve().parent.parent
 # Görünen metinde Türkçe harf: translate="no" içi (kullanıcı metni), kişi adları ve izinli özel adlar sayılmaz
 IZINLI = json.loads((KOK / "i18n.json").read_text(encoding="utf-8")).get("turkce_izin", [])
 # Örnek veri kişi adları (katalog ve veri üreticisindeki "Ad Soyad" dizeleri, tek başına ad da)
-_AD = r'[A-ZÇĞİÖŞÜ][a-zçğıöşü]+'
 # Yalnız kişi kayıtlarındaki adlar (tuple'ın ilk öğesi): rol adları ("Bakım Teknisyeni") çevrilmeli, izin dışı
 _KAT = (KOK / "web" / "i18n-en.js").read_text(encoding="utf-8")
 _KAT = json.loads(_KAT[_KAT.index("{"):_KAT.rindex("}") + 1])
-# "Ad Soyad" biçimindeki örnek veri değerlerinden katalogda karşılığı olmayanlar kişi adıdır (rol ve birim adları katalogda)
-KISILER = sorted({x for f in ("katalog.py", "veri_uret.py")
-                  for tam in re.findall(rf'"({_AD} {_AD})"', (KOK / "emanet" / f).read_text(encoding="utf-8")) if tam not in _KAT
-                  for x in (tam, tam.split()[0], tam.split()[1])}
-                 # Örnek kişiler ortak evrenden gelir (sablonlar/evren): adları ve ad parçaları özel addır
-                 | {x for k in json.loads((KOK / "emanet" / "evren.json").read_text(encoding="utf-8"))["kisiler"]
-                    for x in (k["ad"], *k["ad"].split())}, key=len, reverse=True)
+# İngilizce demoda kişi adları da İngilizcedir (adlar_en.py): yalnız İngilizce karşılıklar serbest, Türkçe ad bulgudur
+KISILER = sorted({k["ad_en"] for k in json.loads((KOK / "emanet" / "evren.json").read_text(encoding="utf-8"))["kisiler"]}, key=len, reverse=True)
 # Görünen Türkçe metin: ortak yardımcı (ysfdurak.com/araclar/i18n/gorunen_turkce.js): Türkçe harf ya da katalogdaki Türkçe
 # iletilerde geçip İngilizce karşılıklarda geçmeyen kelime ("gece", "oturum"). translate="no" ve “…” alıntısı sayılmaz.
 GORUNEN_JS = (KOK / "tools" / "i18n" / "gorunen_turkce.js").read_text(encoding="utf-8")
