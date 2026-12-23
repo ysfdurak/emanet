@@ -1959,6 +1959,7 @@ window.I18N_EN = {
  "yalnızca sistemsel çağrılara bakar: BT Destek ve Depo Sistemleri (el terminali, yazıcı, WMS, ERP, rapor…). Her kapanan çağrı “ne yazıldı, kim çözdü, nasıl çözdü” kaydını bırakır ve model bunlardan öğrenir.": "looks only at system calls: IT Support and Warehouse Systems (handheld terminal, printer, WMS, ERP, reports…). Each closed call leaves a record of \"what was written, who resolved it, how\", and the model learns from these.",
  "yalnızca {0} çağrı çözdü": "resolved only {0, plural, one {# call} other {# calls}}",
  "yapıldı": "done",
+ "notlu": "with note",
  "yazıcı": "printer",
  "yazıldı": "written",
  "yazılmadı": "not written",

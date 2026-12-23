@@ -743,7 +743,7 @@ CIZ.kuyruk = async () => {
     $("#kl").innerHTML = l.length ? `<ul class="liste">${l.map(c => `<li>
       ${rozet(c.aciliyet === 3 ? "kirmizi" : c.aciliyet === 2 ? "sari" : "gri", ["", __('Düşük'), __('Orta'), __('Yüksek')][c.aciliyet])}
       <div class="govde"><a href="#detay/${kacHam(c.id)}" data-cagri="${kacHam(c.id)}">#${c.id} <span translate="no">${kacHam(c.metin)}</span></a> ${c.asama !== "kapali" ? asamaRozet(c.asama) : ""}
-      <div class="kucuk">${kac(c.kategori)}${c.lokasyon && (T.lokasyonlar || []).length > 1 ? " · " + kac(c.lokasyon.split(" ")[0]) : ""}${c.yer ? " · " + kac(c.yer) : ""} · ${c.durum === "acik" ? __('Atanan: {0}', [kac(c.atanan || "-")]) : __('Çözen: {0} · {1} dk{2}', [kac(c.cozen || "-"), c.sure_dk, c.cozum_notu ? " · notlu" : ""])} · ${tarih(c.acilis)}</div></div></li>`).join("")}</ul>`
+      <div class="kucuk">${kac(c.kategori)}${c.lokasyon && (T.lokasyonlar || []).length > 1 ? " · " + kac(c.lokasyon.split(" ")[0]) : ""}${c.yer ? " · " + kac(c.yer) : ""} · ${c.durum === "acik" ? __('Atanan: {0}', [kac(c.atanan || "-")]) : __('Çözen: {0} · {1} dk{2}', [kac(c.cozen || "-"), c.sure_dk, c.cozum_notu ? " · " + __("notlu") : ""])} · ${tarih(c.acilis)}</div></div></li>`).join("")}</ul>`
       : ('<p class="kucuk">' + __('Bu süzgeçte çağrı yok.') + '</p>');
   }
   for (const id of ["fd", "fl", "fb"]) {   // süzgeç, çağrıya girip dönünce kaldığı yerden sürer
