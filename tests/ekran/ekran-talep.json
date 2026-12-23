@@ -1,4 +1,5 @@
 {
+ "turkce": {"evren": "../../emanet/evren.json", "gerekce": "demo evrenindeki kişi adları özel addır"},
  "_not": "Rol başına ekran testi (kullanıcının kararı, 18 Aralık 2026): Çağrı açan: Çağrılarım ve Çağrı aç (menüsündeki iki ekran). Yönetici ekranları tests/ekran/ekran.json'da (varsayılan rol). Giriş hazirla adımıyla yapılır ve rol doğrulanır; giriş dakikada 20 ile sınırlı olduğu için ortak_oturum açık.",
  "diller": {
   "tr": "?lang=tr",

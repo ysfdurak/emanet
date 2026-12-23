@@ -932,7 +932,7 @@ function formulKutu(f) {
 }
 function isiTablo(b) {
   return ('<div class="kart"><h3>' + kac(b.birim) + '</h3><p class="kucuk">' + __('Hücre: kişinin son 90 günde o konuda çözdüğü çağrı sayısı. Koyuluk payı gösterir.') + ' <b>○</b> ' + __('kâğıtta biliyor görünüyor ama fiilen çözmüyor.') + ' <b>↺</b> ' + __('eskiden çözüyordu, pratiği kalmamış.') + ' <b>–</b> ' + __('kâğıt kaydı girilmemiş.') + '</p>\n  <div class="tablo-sar"><table class="isi"><thead><tr><th>' + __('Konu') + '</th><th class="sayi">' + __('Risk') + '</th>' + b.kisiler.map(p => `<th class="kisi">${kac(p.ad)} <span style="opacity:.6">(${VARDIYA[p.vardiya].slice(0, window.DIL === "en" ? 1 : 2)})</span></th>`).join("") + '<th>' + __('Kâğıtta / fiilen') + '</th></tr></thead>\n  <tbody>' + b.satirlar.map(s => `<tr><td class="ad">${kac(s.ad)}</td><td class="sayi">${puanKutu(s)}</td>
-    ${s.hucreler.map(h => `<td class="h" style="background:rgba(20,80,107,${(h.pay > .65 ? .65 + h.pay * .25 : h.pay * .85).toFixed(2)});color:${h.pay > .65 ? "#fff" : "inherit"}" ${h.eski ? 'title="Pratiği kalmamış: eskiden çözüyordu"' : ""}>${h.n || (h.eski ? "↺" : h.beyan ? "○" : "")}</td>`).join("")}
+    ${s.hucreler.map(h => `<td class="h" style="background:rgba(20,80,107,${(h.pay > .65 ? .65 + h.pay * .25 : h.pay * .85).toFixed(2)});color:${h.pay > .65 ? "#fff" : "inherit"}" ${h.eski ? 'title="' + __a('Pratiği kalmamış: eskiden çözüyordu') + '"' : ""}>${h.n || (h.eski ? "↺" : h.beyan ? "○" : "")}</td>`).join("")}
     <td class="kucuk" style="white-space:nowrap">${s.beyan_sayisi || ('<span title="' + __a('Bu konu için kâğıtta yetkinlik kaydı girilmemiş') + '">–</span>')} / <b>${s.gercek_sayisi}</b></td></tr>`).join("") + '</tbody></table></div></div>');
 }
 function riskListe(konular, dugmeler = true) {
@@ -1535,7 +1535,7 @@ function kimGoster() {
   const k = $("#oturum-kim"), c = $("#oturum-cikis");
   if (!k) return;
   k.hidden = c.hidden = !KIM;
-  k.textContent = KIM ? KIM.ad + " · " + __(KIM.rol_ad) : "";
+  k.textContent = KIM ? __(KIM.ad) + " · " + __(KIM.rol_ad) : "";
 }
 document.addEventListener("click", async e => {
   if (!e.target.closest("#oturum-cikis")) return;
