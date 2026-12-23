@@ -549,6 +549,10 @@ Sorular:
 - **Başlatma:** `python -m emanet` (uvicorn, vekil başlıklarını yorumlamaz). İşçi sayısı `EMANET_ISCI`
   (varsayılan 1, en çok 8; `__main__.py` → `isci_sayisi`). MCP açıksa (`EMANET_MCP=1`) her zaman tek işçi:
   MCP oturumları süreç belleğinde tutulur, ikinci işçiye düşen istek oturumu bulamaz.
+- **Yoğunluk:** `/api` istekleri API kapısından geçer (`kapi.py`): aynı anda 32 iş + 6 giriş, fazlası olay döngüsünde
+  bekler, 20 sn (giriş 45 sn) sonra 503. İş parçacığı havuzu 48; 10'u hep statik dosya ve sağlık denetimine kalır.
+  uvicorn bağlantı sınırı (`EMANET_BAGLANTI`, 4000) yalnız emniyet: eski 200'lük sınır boştaki keep-alive
+  bağlantılarını da sayıp gece yük testinde %5,8-11,1 hataya yol açıyordu (19-22 Aralık 2026; `tests/test_kapi.py`).
 - **Veri:** `/veri/emanet.db` her gün ilk istekte yeniden üretilir, ziyaretçi kopyaları
   `/veri/ziyaretci/` altında 24 saat yaşar. Yedek yok (demo). Kendi verinle kurulumda yedeğe eklenir.
 - **Gece sıfırlaması kaydı:** veri yeniden üretilince `gunluk_kontrol()` kap çıktısına tek satır yazar
