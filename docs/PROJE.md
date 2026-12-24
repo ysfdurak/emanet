@@ -895,12 +895,16 @@ isteği önlemez. Tekrarı yalnız sunucu ayırt edebilir.
 | Ne oluyordu | Şimdi |
 | --- | --- |
 | Teknik risk için dökümü elle hazırlamak gerekiyordu; Arıza Defteri'nin dosyası "birim sütunu eksik" diye reddediliyordu | Arıza Defteri dökümü tanınır (`ice_aktar.ariza_defteri`): konu arıza türü, birim "Bakım". Dosyadan ya da `--dokum https://…` ile okuma anahtarıyla |
-| 360 px telefonda üst bölüm 191-237 px'ti | 100 px'in altında; demo etiketi, dil, ad ve çıkış "Menü"de. Tek sekmesi olan çağrı açanda sekme satırı gizlenir |
+| 360 px telefonda üst bölüm 191-237 px'ti | 105 px; demo etiketi, dil, ad ve çıkış "Menü"de |
 | Claude zaman aşımından sonra aynı çağrıyı yeniden açabiliyordu | Aynı kişi, aynı metin, 10 dakika: var olan çağrı döner (`tekrar: true`). `idempotency_key` verilirse yalnız ona bakılır |
 | Model `C` ayarını kullanıyordu; scikit-learn 1.14'te kalkıyor | `alpha = 1/C`; olasılıklar aynı (fark < 1e-9) |
 
 **Gerçek dosyayla denemek ne kazandırdı?** Arıza Defteri demosunda "Kaynak" sütunu "örnek" yazar. İçe aktarma "örnek" geçen
 satırı şablon satırı sayıp atlıyordu: 246 satırın hepsi sessizce elendi. Elle yazılmış test dosyasında bu sütun olmazdı.
+
+**Üst bölüm kısalınca ne ortaya çıktı?** Asıl liste ilk ekrana girdi ve yavaş ağda geç geldiği ölçüldü (telefonda en büyük içerik
+3,3-4,2 sn). Betikler sunucudan sıkıştırılmadan gidiyordu: `app.js` 283 KB. Artık gzip ile 84 KB (`_duz_dosya`); vekilinde
+sıkıştırma açık olmayan kurum da yararlanır. Sınır gevşetilmedi.
 
 **Kişi adı neden gerekli?** Emanet kişiye bağımlılık hesaplar. Anahtarsız dökümde çözen boştur; o zaman boş sonuç değil,
 nedenini söyleyen hata çıkar. Anahtar komut satırına yazılmaz (kabuk geçmişinde kalır) ve yönlendirilen adrese gönderilmez.

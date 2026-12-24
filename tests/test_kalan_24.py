@@ -188,3 +188,19 @@ def test_belgeler_kodla_celismez():
     for belge in ("README.md", "DURUM.md", "deploy/KURULUM.md", "docs/BAGLAYICI_DIZINI.md", "kurulum/KURULUM.md"):
         for ayar in set(re.findall(r"\b(EMANET_[A-Z_]+|APP_URL|MCP_ENABLED)\b", (KOK / belge).read_text(encoding="utf-8"))):
             assert ayar in kod, f"{belge}: {ayar} kodda yok"
+
+
+# ------------------------------------------------------------------ Açılış (EM-06 düzeltilirken bulundu)
+def test_betik_ve_stil_sikistirilmis_gider_api_yaniti_sikistirilmaz():
+    """Üst bölüm kısalınca telefonda ilk ekranda asıl liste görünür oldu ve geç geldiği ölçüldü: app.js 283 KB düz gidiyordu."""
+    import gzip
+    from fastapi.testclient import TestClient
+    from emanet import api
+    c = TestClient(api.app, base_url="https://testserver")
+    for ad in ("app.js", "i18n-en.js", "stil.css"):
+        r = c.get("/" + ad, headers={"accept-encoding": "gzip"})
+        assert r.headers["content-encoding"] == "gzip" and r.headers["vary"] == "Accept-Encoding", ad
+        assert r.content == (KOK / "web" / ad).read_bytes() and int(r.headers["content-length"]) < len(r.content) / 2.5
+        duz = c.get("/" + ad, headers={"accept-encoding": "identity"})
+        assert "content-encoding" not in duz.headers and duz.content == r.content
+    assert "content-encoding" not in c.get("/api/oturum", headers={"accept-encoding": "gzip"}).headers
