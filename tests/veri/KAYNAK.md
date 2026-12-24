@@ -13,3 +13,5 @@ Gerçek bir BT servis masasının ServiceNow olay kaydından türetilmiş, çöz
   `resolved_by`, olay çözüldü durumuna geçtiği andaki atanan kişidir (kaynağın kullanılan kopyasında ayrı bir
   "resolved_by" sütunu yoktu). 714 olayda bu alan kaynakta "?" (boş) yazılıdır ve bilerek öyle bırakıldı.
 - **Kullanım:** `tests/test_kiyas_gercek.py`. Ayrıntı ve sonuçlar: `docs/KIYAS.md`.
+
+- `ariza_defteri_tr.csv`, `ariza_defteri_en.csv`: Arıza Defteri 0.8.0'ın örnek veriyle verdiği kayıt dökümü (`/v1/disa/arizalar.csv?gun=180`, sabit saat 2026-12-12 00:30). Kişiler kurgusaldır.

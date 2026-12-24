@@ -220,6 +220,7 @@ def test_m53_yarim_cagri_silinmez(sayfa):  # noqa: F811
     git(sayfa, "cagri")
     bekle(sayfa, "#metin")
     assert sayfa.input_value("#metin") == "Yazıcı etiketleri boş çıkarıyor"
+    sayfa.click("#menu-dugme")   # telefonda dil menüdedir (EM-06)
     sayfa.click("#dil")
     sayfa.wait_for_selector("html[lang=en] #metin")
     assert sayfa.input_value("#metin") == "Yazıcı etiketleri boş çıkarıyor"

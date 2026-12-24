@@ -1,0 +1,247 @@
+﻿Equipment,Failure type,Start,End,Reported by,Fixed by,Action taken,Description,Duration (min),Shift,Source,Record no,Failure type name,Fixed by (name)
+ST-01,ST-FLM,2026-06-17 13:01,2026-06-17 13:07,K-O05,K-O05,Film reloaded,,6,1,sample,S-20260617-001,Film break,Mia Wright
+ST-02,ST-PLN,2026-06-18 09:49,2026-06-18 12:07,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance done,,138,1,sample,S-20260618-001,Planned maintenance,Joe Bishop
+FL-04,FL-PLN,2026-06-19 09:06,2026-06-19 12:19,K-EYILDIRIM,K-MKAYA,Periodic maintenance and lubrication done,,193,1,sample,S-20260619-001,Planned maintenance,Daniel Hughes
+KV-01,KV-FTS,2026-06-19 18:18,2026-06-19 18:43,K-O07,K-UTEKIN,Photocell aligned,,25,2,sample,S-20260619-002,Photocell fault,Neil Porter
+KV-01,KV-BNT,2026-06-20 01:47,2026-06-20 02:17,K-O13,K-ODEMIR,Belt tension adjusted,,30,3,sample,S-20260620-001,Belt misalignment,Harry Webb
+FL-01,FL-AKU,2026-06-20 16:55,2026-06-20 18:28,K-O09,K-SAYDIN,Battery socket replaced,,93,2,sample,S-20260620-002,Battery socket / cable damaged,Liam Foster
+ST-02,ST-AYR,2026-06-20 17:07,2026-06-20 17:58,K-O09,K-MKAYA,Pre-stretch adjusted,,51,2,sample,S-20260620-003,Tension out of adjustment,Daniel Hughes
+KV-01,KV-PLN,2026-06-21 09:16,2026-06-21 13:58,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance and lubrication done,,282,1,sample,S-20260621-001,Planned maintenance,Joe Bishop
+FL-01,FL-PLN,2026-06-22 10:01,2026-06-22 15:18,K-EYILDIRIM,K-SAYDIN,Periodic maintenance and lubrication done,,317,1,sample,S-20260622-001,Planned maintenance,Liam Foster
+ST-02,ST-FLM,2026-06-22 11:12,2026-06-22 11:17,K-O02,K-O02,Film reloaded,,5,1,sample,S-20260622-002,Film break,Matt Jones
+KV-02,KV-PLN,2026-06-23 10:00,2026-06-23 17:29,K-EYILDIRIM,K-MKAYA,Periodic maintenance and lubrication done,,449,1,sample,S-20260623-001,Planned maintenance,Daniel Hughes
+KV-01,KV-HIZ,2026-06-23 10:58,2026-06-23 11:40,K-O03,K-UTEKIN,Rollers lubricated,,42,1,sample,S-20260623-002,Line running slow,Neil Porter
+FL-07,FL-CAT,2026-06-24 08:04,2026-06-24 08:33,K-O05,K-SAYDIN,Fork replaced,,29,1,sample,S-20260624-001,Fork damage / load damage,Liam Foster
+RT-03,RT-PLN,2026-06-24 09:04,2026-06-24 12:21,K-EYILDIRIM,K-SAYDIN,Periodic maintenance and lubrication done,,197,1,sample,S-20260624-002,Planned maintenance,Liam Foster
+FL-07,FL-PLN,2026-06-24 09:31,2026-06-24 12:04,K-EYILDIRIM,K-SAYDIN,Periodic maintenance and lubrication done,,153,1,sample,S-20260624-003,Planned maintenance,Liam Foster
+KV-03,KV-MTR,2026-06-24 16:47,2026-06-24 18:09,K-O08,K-ECELIK,Motor replaced,,82,2,sample,S-20260624-004,Motor / gearbox failure,Ben Archer
+KV-02,KV-SIK,2026-06-25 01:49,2026-06-25 01:55,K-O11,K-O11,"Jammed carton removed, line restarted",,6,3,sample,S-20260625-001,Carton jam,Will Allen
+ST-01,ST-FLM,2026-06-25 08:15,2026-06-25 08:18,K-O05,K-O05,Film reloaded,,3,1,sample,S-20260625-002,Film break,Mia Wright
+KV-02,KV-SIK,2026-06-26 10:27,2026-06-26 10:32,K-O04,K-O04,"Jammed carton removed, line restarted",,5,1,sample,S-20260626-001,Carton jam,Steve Clark
+KV-02,KV-BNT,2026-06-26 12:11,2026-06-26 13:05,K-O04,K-HYILDIZ,Belt aligned,,54,1,sample,S-20260626-002,Belt misalignment,Joe Bishop
+FL-06,FL-SNS,2026-06-27 20:31,2026-06-27 20:46,K-O09,K-ECELIK,Sensor cleaned,,15,2,sample,S-20260627-001,Warning light / sensor fault,Ben Archer
+RT-01,RT-PLN,2026-06-28 09:07,2026-06-28 11:34,K-EYILDIRIM,K-ODEMIR,Periodic maintenance and lubrication done,,147,1,sample,S-20260628-001,Planned maintenance,Harry Webb
+KV-03,KV-PLN,2026-06-28 10:10,2026-06-28 12:48,K-EYILDIRIM,K-ODEMIR,Periodic maintenance done,,158,1,sample,S-20260628-002,Planned maintenance,Harry Webb
+RT-04,RT-PLN,2026-06-29 10:03,2026-06-29 13:19,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance done,,196,1,sample,S-20260629-001,Planned maintenance,Joe Bishop
+KV-01,KV-HIZ,2026-06-29 18:46,2026-06-29 19:49,K-O08,K-UTEKIN,Rollers lubricated,,63,2,sample,S-20260629-002,Line running slow,Neil Porter
+FL-05,FL-HID,2026-06-29 19:55,2026-06-29 21:54,K-O07,K-SAYDIN,Hydraulic hose replaced,,119,2,sample,S-20260629-003,Hydraulic leak,Liam Foster
+FL-02,FL-SNS,2026-06-30 01:06,2026-06-30 03:02,K-O14,K-ECELIK,Sensor cable replaced,,116,3,sample,S-20260630-001,Warning light / sensor fault,Ben Archer
+FL-08,FL-PLN,2026-07-01 09:50,2026-07-01 12:25,K-EYILDIRIM,K-FERDEM,Periodic maintenance done,,155,1,sample,S-20260701-001,Planned maintenance,Colin Barnes
+KV-02,KV-SIK,2026-07-02 11:12,2026-07-02 11:17,K-O01,K-O01,"Jammed carton removed, line restarted",,5,1,sample,S-20260702-001,Carton jam,Chris Taylor
+FL-05,FL-HID,2026-07-02 14:34,2026-07-02 14:59,K-O02,K-SAYDIN,"Fitting tightened, oil topped up",,25,1,sample,S-20260702-002,Hydraulic leak,Liam Foster
+FL-05,FL-SNS,2026-07-02 16:10,2026-07-02 16:22,K-O09,K-UTEKIN,Sensor cable replaced,,12,2,sample,S-20260702-003,Warning light / sensor fault,Neil Porter
+RT-03,RT-HID,2026-07-03 12:25,2026-07-03 15:34,K-O05,K-FERDEM,Pressure valve adjusted,,189,1,sample,S-20260703-001,Hydraulic leak / low pressure,Colin Barnes
+SR-01,SR-TRY,2026-07-03 21:47,2026-07-03 23:17,K-O08,K-MKAYA,Tray mechanism adjusted,,90,2,sample,S-20260703-002,Tray / flap failure,Daniel Hughes
+FL-03,FL-PLN,2026-07-04 09:25,2026-07-04 11:21,K-EYILDIRIM,K-SAYDIN,Periodic maintenance done,,116,1,sample,S-20260704-001,Planned maintenance,Liam Foster
+RT-02,RT-PLN,2026-07-05 10:14,2026-07-05 11:34,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance and lubrication done,,80,1,sample,S-20260705-001,Planned maintenance,Joe Bishop
+KV-01,KV-SIK,2026-07-06 11:57,2026-07-06 12:06,K-O02,K-O02,"Jammed carton removed, line restarted",,9,1,sample,S-20260706-001,Carton jam,Matt Jones
+FL-07,FL-FRN,2026-07-08 11:04,2026-07-08 11:23,K-O01,K-MKAYA,Brake hydraulics bled,,19,1,sample,S-20260708-001,Brake out of adjustment,Daniel Hughes
+SR-01,SR-TRY,2026-07-09 09:53,2026-07-09 11:24,K-O01,K-HYILDIZ,Tray mechanism adjusted,,91,1,sample,S-20260709-001,Tray / flap failure,Joe Bishop
+FL-05,FL-PLN,2026-07-09 10:04,2026-07-09 14:36,K-EYILDIRIM,K-SAYDIN,Periodic maintenance and lubrication done,,272,1,sample,S-20260709-002,Planned maintenance,Liam Foster
+FL-02,FL-HID,2026-07-09 21:47,2026-07-10 00:08,K-O06,K-SAYDIN,"Fitting tightened, oil topped up",,141,2,sample,S-20260709-003,Hydraulic leak,Liam Foster
+KV-01,KV-SIK,2026-07-12 00:19,2026-07-12 00:31,K-O11,K-O11,"Jammed carton removed, line restarted",,12,3,sample,S-20260712-001,Carton jam,Will Allen
+FL-02,FL-PLN,2026-07-12 09:55,2026-07-12 11:23,K-EYILDIRIM,K-SAYDIN,Periodic maintenance and lubrication done,,88,1,sample,S-20260712-002,Planned maintenance,Liam Foster
+SR-01,SR-PLN,2026-07-13 09:14,2026-07-13 11:43,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance and lubrication done,,149,1,sample,S-20260713-001,Planned maintenance,Joe Bishop
+ST-01,ST-PLN,2026-07-15 09:36,2026-07-15 12:48,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance and lubrication done,,192,1,sample,S-20260715-001,Planned maintenance,Joe Bishop
+KV-02,KV-SIK,2026-07-16 20:58,2026-07-16 21:01,K-O09,K-O09,"Jammed carton removed, line restarted",,3,2,sample,S-20260716-001,Carton jam,Dan Roberts
+FL-01,FL-FRN,2026-07-17 12:16,2026-07-17 13:03,K-O04,K-HYILDIZ,Brake pads adjusted,,47,1,sample,S-20260717-001,Brake out of adjustment,Joe Bishop
+SR-01,SR-SIK,2026-07-19 08:31,2026-07-19 08:45,K-O01,K-O01,"Jam cleared, line restarted",,14,1,sample,S-20260719-001,Jam,Chris Taylor
+FL-04,FL-PLN,2026-07-19 10:30,2026-07-19 11:54,K-EYILDIRIM,K-BSAHIN,Periodic maintenance and lubrication done,,84,1,sample,S-20260719-002,Planned maintenance,Tyler Grey
+FL-07,FL-LAS,2026-07-20 03:14,2026-07-20 04:30,K-O13,K-FERDEM,Tyre replaced,,76,3,sample,S-20260720-001,Tyre damage,Colin Barnes
+FL-06,FL-CAT,2026-07-21 19:38,2026-07-21 21:52,K-O07,K-FERDEM,"Forks adjusted, damaged pallet set aside",,134,2,sample,S-20260721-001,Fork damage / load damage,Colin Barnes
+SR-01,SR-ACL,2026-07-22 08:04,2026-07-22 08:21,K-O05,K-MKAYA,Warm-up program run again,,17,1,sample,S-20260722-001,Warm-up / test run at start-up took long,Daniel Hughes
+FL-01,FL-PLN,2026-07-22 09:48,2026-07-22 12:51,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance done,,183,1,sample,S-20260722-002,Planned maintenance,Joe Bishop
+ST-01,ST-AYR,2026-07-22 09:58,2026-07-22 10:14,K-O04,K-BSAHIN,Pre-stretch adjusted,,16,1,sample,S-20260722-003,Tension out of adjustment,Tyler Grey
+FL-06,FL-PLN,2026-07-23 09:45,2026-07-23 12:26,K-EYILDIRIM,K-ODEMIR,Periodic maintenance and lubrication done,,161,1,sample,S-20260723-001,Planned maintenance,Harry Webb
+FL-07,FL-PLN,2026-07-24 09:20,2026-07-24 11:07,K-EYILDIRIM,K-ECELIK,Periodic maintenance and lubrication done,,107,1,sample,S-20260724-001,Planned maintenance,Ben Archer
+ST-01,ST-FLM,2026-07-24 19:15,2026-07-24 19:19,K-O10,K-O10,Film reloaded,,4,2,sample,S-20260724-002,Film break,Ellie Young
+RT-01,RT-HID,2026-07-25 16:29,2026-07-25 17:19,K-O09,K-FERDEM,Hydraulic hose replaced,,50,2,sample,S-20260725-001,Hydraulic leak / low pressure,Colin Barnes
+RT-01,RT-PLN,2026-07-28 09:52,2026-07-28 11:50,K-EYILDIRIM,K-ECELIK,Periodic maintenance done,,118,1,sample,S-20260728-001,Planned maintenance,Ben Archer
+ST-01,ST-FLM,2026-07-28 10:35,2026-07-28 10:40,K-O02,K-O02,Film reloaded,,5,1,sample,S-20260728-002,Film break,Matt Jones
+FL-03,FL-SNS,2026-07-28 20:14,2026-07-28 20:54,K-O10,K-ECELIK,Sensor cleaned,,40,2,sample,S-20260728-003,Warning light / sensor fault,Ben Archer
+KV-02,KV-PLN,2026-07-29 09:10,2026-07-29 10:08,K-EYILDIRIM,K-MKAYA,Periodic maintenance and lubrication done,,58,1,sample,S-20260729-001,Planned maintenance,Daniel Hughes
+RT-04,RT-PLN,2026-07-29 09:40,2026-07-29 13:05,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance done,,205,1,sample,S-20260729-002,Planned maintenance,Joe Bishop
+ST-02,ST-FLM,2026-07-29 16:04,2026-07-29 16:07,K-O07,K-O07,Film reloaded,,3,2,sample,S-20260729-003,Film break,Luke Martin
+FL-07,FL-FRN,2026-07-30 16:31,2026-07-30 18:02,K-O09,K-HYILDIZ,Brake pads adjusted,,91,2,sample,S-20260730-001,Brake out of adjustment,Joe Bishop
+SR-01,SR-TRY,2026-07-31 11:15,2026-07-31 12:47,K-O04,K-MKAYA,Tray mechanism adjusted,,92,1,sample,S-20260731-001,Tray / flap failure,Daniel Hughes
+RT-03,RT-HID,2026-07-31 21:31,2026-07-31 23:28,K-O09,K-SAYDIN,Hydraulic pump seal replaced,,117,2,sample,S-20260731-002,Hydraulic leak / low pressure,Liam Foster
+FL-05,FL-PLN,2026-08-01 09:57,2026-08-01 12:04,K-EYILDIRIM,K-SAYDIN,Periodic maintenance done,,127,1,sample,S-20260801-001,Planned maintenance,Liam Foster
+RT-03,RT-PLN,2026-08-01 09:59,2026-08-01 12:50,K-EYILDIRIM,K-ODEMIR,Periodic maintenance and lubrication done,,171,1,sample,S-20260801-002,Planned maintenance,Harry Webb
+FL-01,FL-FRN,2026-08-02 10:15,2026-08-02 10:58,K-O02,K-SAYDIN,Brake pads adjusted,,43,1,sample,S-20260802-001,Brake out of adjustment,Liam Foster
+SR-01,SR-SIK,2026-08-02 17:55,2026-08-02 18:15,K-O08,K-O08,"Jam cleared, line restarted",,20,2,sample,S-20260802-002,Jam,Kate Wood
+FL-03,FL-PLN,2026-08-03 09:32,2026-08-03 10:58,K-EYILDIRIM,K-MKAYA,Periodic maintenance done,,86,1,sample,S-20260803-001,Planned maintenance,Daniel Hughes
+SR-01,SR-OKU,2026-08-03 12:18,2026-08-03 12:39,K-O02,K-MKAYA,Reader window cleaned,,21,1,sample,S-20260803-002,Barcode reader fault (wrong chute),Daniel Hughes
+FL-01,FL-LAS,2026-08-03 13:46,2026-08-03 14:22,K-O01,K-SAYDIN,Tyre replaced,,36,1,sample,S-20260803-003,Tyre damage,Liam Foster
+FL-07,FL-CAT,2026-08-03 16:32,2026-08-03 17:53,K-O06,K-ODEMIR,Fork replaced,,81,2,sample,S-20260803-004,Fork damage / load damage,Harry Webb
+KV-03,KV-BNT,2026-08-04 00:36,2026-08-04 01:16,K-O11,K-ODEMIR,Belt aligned,,40,3,sample,S-20260804-001,Belt misalignment,Harry Webb
+FL-07,FL-LAS,2026-08-04 13:05,2026-08-04 16:18,K-O05,K-HYILDIZ,Tyre replaced,,193,1,sample,S-20260804-002,Tyre damage,Joe Bishop
+KV-01,KV-PLN,2026-08-05 09:02,2026-08-05 11:21,K-EYILDIRIM,K-ODEMIR,Periodic maintenance done,,139,1,sample,S-20260805-001,Planned maintenance,Harry Webb
+FL-02,FL-PLN,2026-08-05 09:58,2026-08-05 13:38,K-EYILDIRIM,K-FERDEM,Periodic maintenance done,,220,1,sample,S-20260805-002,Planned maintenance,Colin Barnes
+FL-08,FL-PLN,2026-08-06 10:08,2026-08-06 12:10,K-EYILDIRIM,K-ODEMIR,Periodic maintenance done,,122,1,sample,S-20260806-001,Planned maintenance,Harry Webb
+RT-03,RT-HID,2026-08-07 10:41,2026-08-07 15:39,K-O02,K-SAYDIN,Hydraulic pump seal replaced,,298,1,sample,S-20260807-001,Hydraulic leak / low pressure,Liam Foster
+RT-03,RT-HID,2026-08-07 18:54,2026-08-07 21:29,K-O08,K-HYILDIZ,Pressure valve adjusted,,155,2,sample,S-20260807-002,Hydraulic leak / low pressure,Joe Bishop
+FL-02,FL-LAS,2026-08-07 22:28,2026-08-08 00:20,K-O08,K-HYILDIZ,"Wheel nuts tightened, tyre checked",,112,2,sample,S-20260807-003,Tyre damage,Joe Bishop
+KV-02,KV-BNT,2026-08-08 10:43,2026-08-08 11:17,K-O05,K-BSAHIN,Belt aligned,,34,1,sample,S-20260808-001,Belt misalignment,Tyler Grey
+SR-01,SR-SIK,2026-08-11 21:44,2026-08-11 21:54,K-O08,K-O08,"Jam cleared, line restarted",,10,2,sample,S-20260811-001,Jam,Kate Wood
+KV-03,KV-SIK,2026-08-12 02:00,2026-08-12 02:07,K-O13,K-O13,"Jammed carton removed, line restarted",,7,3,sample,S-20260812-001,Carton jam,Jess Lane
+SR-01,SR-PLN,2026-08-12 09:43,2026-08-12 12:23,K-EYILDIRIM,K-ODEMIR,Periodic maintenance done,,160,1,sample,S-20260812-002,Planned maintenance,Harry Webb
+FL-05,FL-LAS,2026-08-12 19:44,2026-08-12 20:12,K-O06,K-HYILDIZ,Tyre replaced,,28,2,sample,S-20260812-003,Tyre damage,Joe Bishop
+ST-01,ST-FLM,2026-08-13 13:14,2026-08-13 13:19,K-O02,K-O02,Film reloaded,,5,1,sample,S-20260813-001,Film break,Matt Jones
+RT-02,RT-MAS,2026-08-14 01:33,2026-08-14 03:42,K-O13,K-SAYDIN,Mast chain tensioned and lubricated,,129,3,sample,S-20260814-001,Mast chain / lifting problem,Liam Foster
+RT-02,RT-PLN,2026-08-15 10:05,2026-08-15 12:22,K-EYILDIRIM,K-MKAYA,Periodic maintenance and lubrication done,,137,1,sample,S-20260815-001,Planned maintenance,Daniel Hughes
+SR-01,SR-SIK,2026-08-15 10:06,2026-08-15 10:16,K-O01,K-O01,"Jam cleared, line restarted",,10,1,sample,S-20260815-002,Jam,Chris Taylor
+ST-02,ST-PLN,2026-08-17 09:03,2026-08-17 13:12,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance done,,249,1,sample,S-20260817-001,Planned maintenance,Joe Bishop
+FL-04,FL-PLN,2026-08-18 09:16,2026-08-18 10:48,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance and lubrication done,,92,1,sample,S-20260818-001,Planned maintenance,Joe Bishop
+SR-01,SR-SIK,2026-08-19 16:28,2026-08-19 16:36,K-O07,K-O07,"Jam cleared, line restarted",,8,2,sample,S-20260819-001,Jam,Luke Martin
+SR-01,SR-SIK,2026-08-20 13:44,2026-08-20 14:05,K-O01,K-O01,"Jam cleared, line restarted",,21,1,sample,S-20260820-001,Jam,Chris Taylor
+FL-06,FL-PLN,2026-08-22 09:51,2026-08-22 12:58,K-EYILDIRIM,K-ODEMIR,Periodic maintenance and lubrication done,,187,1,sample,S-20260822-001,Planned maintenance,Harry Webb
+RT-03,RT-PLN,2026-08-23 09:16,2026-08-23 11:32,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance and lubrication done,,136,1,sample,S-20260823-001,Planned maintenance,Joe Bishop
+SR-01,SR-ACL,2026-08-23 09:19,2026-08-23 09:42,K-O05,K-MKAYA,Warm-up program run again,,23,1,sample,S-20260823-002,Warm-up / test run at start-up took long,Daniel Hughes
+FL-07,FL-PLN,2026-08-23 10:27,2026-08-23 11:39,K-EYILDIRIM,K-SAYDIN,Periodic maintenance done,,72,1,sample,S-20260823-003,Planned maintenance,Liam Foster
+ST-01,ST-FLM,2026-08-24 20:56,2026-08-24 21:07,K-O10,K-O10,Film reloaded,,11,2,sample,S-20260824-001,Film break,Ellie Young
+KV-03,KV-PLN,2026-08-25 09:20,2026-08-25 09:59,K-EYILDIRIM,K-SAYDIN,Periodic maintenance done,,39,1,sample,S-20260825-001,Planned maintenance,Liam Foster
+FL-01,FL-LAS,2026-08-25 16:32,2026-08-25 17:24,K-O07,K-HYILDIZ,"Wheel nuts tightened, tyre checked",,52,2,sample,S-20260825-002,Tyre damage,Joe Bishop
+FL-01,FL-PLN,2026-08-26 10:00,2026-08-26 14:44,K-EYILDIRIM,K-ODEMIR,Periodic maintenance and lubrication done,,284,1,sample,S-20260826-001,Planned maintenance,Harry Webb
+RT-01,RT-PLN,2026-08-27 09:29,2026-08-27 12:13,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance done,,164,1,sample,S-20260827-001,Planned maintenance,Joe Bishop
+RT-04,RT-PLN,2026-08-28 09:06,2026-08-28 10:00,K-EYILDIRIM,K-SAYDIN,Periodic maintenance and lubrication done,,54,1,sample,S-20260828-001,Planned maintenance,Liam Foster
+FL-02,FL-PLN,2026-08-28 10:04,2026-08-28 13:17,K-EYILDIRIM,K-ECELIK,Periodic maintenance done,,193,1,sample,S-20260828-002,Planned maintenance,Ben Archer
+KV-01,KV-BNT,2026-08-29 09:37,2026-08-29 10:44,K-O04,K-ODEMIR,Belt aligned,,67,1,sample,S-20260829-001,Belt misalignment,Harry Webb
+FL-05,FL-PLN,2026-08-31 09:05,2026-08-31 11:32,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance and lubrication done,,147,1,sample,S-20260831-001,Planned maintenance,Joe Bishop
+SR-01,SR-TRY,2026-08-31 14:43,2026-08-31 15:59,K-O02,K-MKAYA,Tray mechanism adjusted,,76,1,sample,S-20260831-002,Tray / flap failure,Daniel Hughes
+FL-03,FL-PLN,2026-09-02 09:14,2026-09-02 10:41,K-EYILDIRIM,K-BSAHIN,Periodic maintenance and lubrication done,,87,1,sample,S-20260902-001,Planned maintenance,Tyler Grey
+SR-01,SR-SIK,2026-09-02 20:34,2026-09-02 20:41,K-O10,K-O10,"Jam cleared, line restarted",,7,2,sample,S-20260902-002,Jam,Ellie Young
+RT-02,RT-PLN,2026-09-03 09:09,2026-09-03 10:22,K-EYILDIRIM,K-ECELIK,Periodic maintenance done,,73,1,sample,S-20260903-001,Planned maintenance,Ben Archer
+RT-04,RT-HID,2026-09-07 12:00,2026-09-07 13:19,K-O02,K-SAYDIN,Hydraulic pump seal replaced,,79,1,sample,S-20260907-001,Hydraulic leak / low pressure,Liam Foster
+SR-01,SR-TRY,2026-09-07 12:41,2026-09-07 13:26,K-O05,K-MKAYA,Tray mechanism adjusted,,45,1,sample,S-20260907-002,Tray / flap failure,Daniel Hughes
+FL-03,FL-SNS,2026-09-08 00:43,2026-09-08 01:02,K-O13,K-ODEMIR,Sensor cleaned,,19,3,sample,S-20260908-001,Warning light / sensor fault,Harry Webb
+SR-01,SR-PLN,2026-09-11 10:25,2026-09-11 12:26,K-EYILDIRIM,K-MKAYA,Periodic maintenance and lubrication done,,121,1,sample,S-20260911-001,Planned maintenance,Daniel Hughes
+KV-01,KV-FTS,2026-09-11 17:14,2026-09-11 18:37,K-O09,K-ODEMIR,Photocell replaced,,83,2,sample,S-20260911-002,Photocell fault,Harry Webb
+KV-02,KV-PLN,2026-09-12 09:26,2026-09-12 11:01,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance done,,95,1,sample,S-20260912-001,Planned maintenance,Joe Bishop
+FL-08,FL-PLN,2026-09-13 10:01,2026-09-13 11:17,K-EYILDIRIM,K-SAYDIN,Periodic maintenance done,,76,1,sample,S-20260913-001,Planned maintenance,Liam Foster
+FL-06,FL-PLN,2026-09-13 10:12,2026-09-13 12:29,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance and lubrication done,,137,1,sample,S-20260913-002,Planned maintenance,Joe Bishop
+ST-01,ST-PLN,2026-09-13 10:30,2026-09-13 11:35,K-EYILDIRIM,K-BSAHIN,Periodic maintenance done,,65,1,sample,S-20260913-003,Planned maintenance,Tyler Grey
+KV-02,KV-FTS,2026-09-16 02:21,2026-09-16 02:44,K-O13,K-ODEMIR,Photocell replaced,,23,3,sample,S-20260916-001,Photocell fault,Harry Webb
+KV-02,KV-SIK,2026-09-17 09:40,2026-09-17 09:44,K-O02,K-O02,"Jammed carton removed, line restarted",,4,1,sample,S-20260917-001,Carton jam,Matt Jones
+FL-04,FL-PLN,2026-09-17 09:52,2026-09-17 12:22,K-EYILDIRIM,K-SAYDIN,Periodic maintenance done,,150,1,sample,S-20260917-002,Planned maintenance,Liam Foster
+KV-01,KV-HIZ,2026-09-19 02:12,2026-09-19 03:04,K-O11,K-MKAYA,Rollers lubricated,,52,3,sample,S-20260919-001,Line running slow,Daniel Hughes
+KV-01,KV-PLN,2026-09-19 09:07,2026-09-19 11:10,K-EYILDIRIM,K-ODEMIR,Periodic maintenance and lubrication done,,123,1,sample,S-20260919-002,Planned maintenance,Harry Webb
+KV-01,KV-SIK,2026-09-20 10:17,2026-09-20 10:25,K-O03,K-O03,"Jammed carton removed, line restarted",,8,1,sample,S-20260920-001,Carton jam,Holly Green
+FL-01,FL-PLN,2026-09-20 10:30,2026-09-20 12:55,K-EYILDIRIM,K-ODEMIR,Periodic maintenance done,,145,1,sample,S-20260920-002,Planned maintenance,Harry Webb
+FL-05,FL-AKU,2026-09-21 01:07,2026-09-21 02:52,K-O12,K-BSAHIN,Battery cable and lug renewed,,105,3,sample,S-20260921-001,Battery socket / cable damaged,Tyler Grey
+FL-07,FL-SNS,2026-09-21 08:32,2026-09-21 09:29,K-O05,K-UTEKIN,"Fault code cleared, tested",,57,1,sample,S-20260921-002,Warning light / sensor fault,Neil Porter
+SR-01,SR-ACL,2026-09-21 09:49,2026-09-21 10:48,K-O05,K-MKAYA,Warm-up program run again,,59,1,sample,S-20260921-003,Warm-up / test run at start-up took long,Daniel Hughes
+KV-03,KV-SIK,2026-09-23 18:13,2026-09-23 18:26,K-O10,K-O10,"Jammed carton removed, line restarted",,13,2,sample,S-20260923-001,Carton jam,Ellie Young
+RT-01,RT-HID,2026-09-24 08:33,2026-09-24 11:22,K-O03,K-SAYDIN,Pressure valve adjusted,,169,1,sample,S-20260924-001,Hydraulic leak / low pressure,Liam Foster
+SR-01,SR-TRY,2026-09-24 18:14,2026-09-24 20:43,K-O07,K-MKAYA,Tray mechanism adjusted,,149,2,sample,S-20260924-002,Tray / flap failure,Daniel Hughes
+RT-03,RT-HID,2026-09-25 20:12,2026-09-25 22:41,K-O09,K-ECELIK,Hydraulic hose replaced,,149,2,sample,S-20260925-001,Hydraulic leak / low pressure,Ben Archer
+KV-03,KV-PLN,2026-09-26 09:01,2026-09-26 13:04,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance and lubrication done,,243,1,sample,S-20260926-001,Planned maintenance,Joe Bishop
+RT-04,RT-PLN,2026-09-27 09:30,2026-09-27 11:56,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance and lubrication done,,146,1,sample,S-20260927-001,Planned maintenance,Joe Bishop
+KV-03,KV-BNT,2026-09-27 10:14,2026-09-27 10:37,K-O03,K-SAYDIN,Belt tension adjusted,,23,1,sample,S-20260927-002,Belt misalignment,Liam Foster
+RT-04,RT-AYR,2026-09-28 01:43,2026-09-28 02:45,K-O12,K-UTEKIN,Height limits reset,,62,3,sample,S-20260928-001,Lift height adjustment,Neil Porter
+FL-08,FL-PLN,2026-09-29 09:22,2026-09-29 10:54,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance and lubrication done,,92,1,sample,S-20260929-001,Planned maintenance,Joe Bishop
+KV-01,KV-SIK,2026-09-30 16:22,2026-09-30 16:25,K-O10,K-O10,"Jammed carton removed, line restarted",,3,2,sample,S-20260930-001,Carton jam,Ellie Young
+RT-03,RT-PLN,2026-10-01 10:29,2026-10-01 11:30,K-EYILDIRIM,K-SAYDIN,Periodic maintenance done,,61,1,sample,S-20261001-001,Planned maintenance,Liam Foster
+FL-03,FL-PLN,2026-10-02 09:04,2026-10-02 13:50,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance and lubrication done,,286,1,sample,S-20261002-001,Planned maintenance,Joe Bishop
+RT-02,RT-PLN,2026-10-03 09:00,2026-10-03 10:40,K-EYILDIRIM,K-BSAHIN,Periodic maintenance done,,100,1,sample,S-20261003-001,Planned maintenance,Tyler Grey
+RT-01,RT-PLN,2026-10-03 09:09,2026-10-03 16:42,K-EYILDIRIM,K-SAYDIN,Periodic maintenance done,,453,1,sample,S-20261003-002,Planned maintenance,Liam Foster
+FL-07,FL-PLN,2026-10-03 10:00,2026-10-03 13:18,K-EYILDIRIM,K-SAYDIN,Periodic maintenance done,,198,1,sample,S-20261003-003,Planned maintenance,Liam Foster
+KV-02,KV-SIK,2026-10-04 09:38,2026-10-04 09:48,K-O03,K-O03,"Jammed carton removed, line restarted",,10,1,sample,S-20261004-001,Carton jam,Holly Green
+FL-02,FL-PLN,2026-10-09 09:51,2026-10-09 12:47,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance and lubrication done,,176,1,sample,S-20261009-001,Planned maintenance,Joe Bishop
+KV-01,KV-SIK,2026-10-10 16:10,2026-10-10 16:22,K-O07,K-O07,"Jammed carton removed, line restarted",,12,2,sample,S-20261010-001,Carton jam,Luke Martin
+RT-03,RT-SNS,2026-10-11 08:39,2026-10-11 09:44,K-O02,K-ODEMIR,Sensor replaced,,65,1,sample,S-20261011-001,Height sensor fault,Harry Webb
+FL-05,FL-PLN,2026-10-11 09:41,2026-10-11 12:59,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance and lubrication done,,198,1,sample,S-20261011-002,Planned maintenance,Joe Bishop
+KV-02,KV-BNT,2026-10-12 12:12,2026-10-12 13:03,K-O01,K-ODEMIR,Belt tension adjusted,,51,1,sample,S-20261012-001,Belt misalignment,Harry Webb
+KV-01,KV-HIZ,2026-10-12 13:49,2026-10-12 14:58,K-O03,K-UTEKIN,Rollers lubricated,,69,1,sample,S-20261012-002,Line running slow,Neil Porter
+SR-01,SR-TRY,2026-10-14 12:37,2026-10-14 13:38,K-O03,K-MKAYA,Flap motor replaced,,61,1,sample,S-20261014-001,Tray / flap failure,Daniel Hughes
+SR-01,SR-TRY,2026-10-14 21:08,2026-10-14 22:46,K-O08,K-MKAYA,Flap motor replaced,,98,2,sample,S-20261014-002,Tray / flap failure,Daniel Hughes
+SR-01,SR-OKU,2026-10-15 17:09,2026-10-15 18:09,K-O09,K-MKAYA,Reader replaced,,60,2,sample,S-20261015-001,Barcode reader fault (wrong chute),Daniel Hughes
+ST-02,ST-AYR,2026-10-16 09:02,2026-10-16 09:53,K-O02,K-ODEMIR,Pre-stretch adjusted,,51,1,sample,S-20261016-001,Tension out of adjustment,Harry Webb
+ST-02,ST-PLN,2026-10-16 09:30,2026-10-16 10:51,K-EYILDIRIM,K-SAYDIN,Periodic maintenance done,,81,1,sample,S-20261016-002,Planned maintenance,Liam Foster
+ST-02,ST-FLM,2026-10-20 11:06,2026-10-20 11:11,K-O02,K-O02,Film reloaded,,5,1,sample,S-20261020-001,Film break,Matt Jones
+RT-04,RT-SNS,2026-10-20 18:52,2026-10-20 19:20,K-O08,K-ECELIK,Sensor replaced,,28,2,sample,S-20261020-002,Height sensor fault,Ben Archer
+SR-01,SR-TRY,2026-10-21 13:32,2026-10-21 20:39,K-O01,K-HYILDIZ,Flap motor replaced,,427,1,sample,S-20261021-001,Tray / flap failure,Joe Bishop
+SR-01,SR-PLN,2026-10-22 09:46,2026-10-22 12:05,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance done,,139,1,sample,S-20261022-001,Planned maintenance,Joe Bishop
+RT-03,RT-PLN,2026-10-22 10:20,2026-10-22 12:15,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance done,,115,1,sample,S-20261022-002,Planned maintenance,Joe Bishop
+ST-01,ST-FLM,2026-10-22 19:59,2026-10-22 20:03,K-O08,K-O08,Film reloaded,,4,2,sample,S-20261022-003,Film break,Kate Wood
+KV-03,KV-FTS,2026-10-22 21:32,2026-10-22 21:43,K-O06,K-UTEKIN,Photocell cleaned,,11,2,sample,S-20261022-004,Photocell fault,Neil Porter
+KV-01,KV-SIK,2026-10-23 08:34,2026-10-23 08:48,K-O02,K-O02,"Jammed carton removed, line restarted",,14,1,sample,S-20261023-001,Carton jam,Matt Jones
+FL-06,FL-PLN,2026-10-23 09:38,2026-10-23 10:26,K-EYILDIRIM,K-SAYDIN,Periodic maintenance done,,48,1,sample,S-20261023-002,Planned maintenance,Liam Foster
+FL-08,FL-FRN,2026-10-23 16:32,2026-10-23 17:44,K-O06,K-FERDEM,Brake pads adjusted,,72,2,sample,S-20261023-003,Brake out of adjustment,Colin Barnes
+RT-03,RT-AKU,2026-10-24 10:36,2026-10-24 13:18,K-O01,K-ECELIK,Battery socket replaced,,162,1,sample,S-20261024-001,Battery socket / cable damaged,Ben Archer
+RT-04,RT-HID,2026-10-24 11:05,2026-10-24 11:51,K-O03,K-SAYDIN,Pressure valve adjusted,,46,1,sample,S-20261024-002,Hydraulic leak / low pressure,Liam Foster
+ST-01,ST-FLM,2026-10-25 08:39,2026-10-25 08:43,K-O05,K-O05,Film reloaded,,4,1,sample,S-20261025-001,Film break,Mia Wright
+FL-07,FL-FRN,2026-10-26 02:40,2026-10-26 03:21,K-O13,K-FERDEM,Brake hydraulics bled,,41,3,sample,S-20261026-001,Brake out of adjustment,Colin Barnes
+RT-01,RT-PLN,2026-10-26 09:36,2026-10-26 12:10,K-EYILDIRIM,K-SAYDIN,Periodic maintenance and lubrication done,,154,1,sample,S-20261026-002,Planned maintenance,Liam Foster
+FL-04,FL-PLN,2026-10-26 09:49,2026-10-26 15:37,K-EYILDIRIM,K-ECELIK,Periodic maintenance and lubrication done,,348,1,sample,S-20261026-003,Planned maintenance,Ben Archer
+FL-02,FL-PLN,2026-10-27 09:45,2026-10-27 14:35,K-EYILDIRIM,K-ODEMIR,Periodic maintenance done,,290,1,sample,S-20261027-001,Planned maintenance,Harry Webb
+KV-02,KV-PLN,2026-10-27 09:46,2026-10-27 11:46,K-EYILDIRIM,K-SAYDIN,Periodic maintenance and lubrication done,,120,1,sample,S-20261027-002,Planned maintenance,Liam Foster
+FL-01,FL-PLN,2026-10-27 10:15,2026-10-27 13:20,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance done,,185,1,sample,S-20261027-003,Planned maintenance,Joe Bishop
+FL-07,FL-PLN,2026-10-27 10:21,2026-10-27 11:17,K-EYILDIRIM,K-SAYDIN,Periodic maintenance and lubrication done,,56,1,sample,S-20261027-004,Planned maintenance,Liam Foster
+RT-04,RT-PLN,2026-10-27 10:24,2026-10-27 13:49,K-EYILDIRIM,K-SAYDIN,Periodic maintenance and lubrication done,,205,1,sample,S-20261027-005,Planned maintenance,Liam Foster
+FL-02,FL-SNS,2026-10-27 18:09,2026-10-27 18:42,K-O10,K-UTEKIN,"Fault code cleared, tested",,33,2,sample,S-20261027-006,Warning light / sensor fault,Neil Porter
+KV-02,KV-SIK,2026-10-27 21:31,2026-10-27 21:51,K-O06,K-O06,"Jammed carton removed, line restarted",,20,2,sample,S-20261027-007,Carton jam,Jake Harris
+FL-08,FL-PLN,2026-10-29 10:00,2026-10-29 10:57,K-EYILDIRIM,K-SAYDIN,Periodic maintenance and lubrication done,,57,1,sample,S-20261029-001,Planned maintenance,Liam Foster
+FL-05,FL-PLN,2026-10-30 09:39,2026-10-30 11:32,K-EYILDIRIM,K-ODEMIR,Periodic maintenance done,,113,1,sample,S-20261030-001,Planned maintenance,Harry Webb
+FL-03,FL-PLN,2026-11-01 09:51,2026-11-01 13:46,K-EYILDIRIM,K-BSAHIN,Periodic maintenance done,,235,1,sample,S-20261101-001,Planned maintenance,Tyler Grey
+RT-02,RT-PLN,2026-11-02 10:00,2026-11-02 11:39,K-EYILDIRIM,K-ODEMIR,Periodic maintenance done,,99,1,sample,S-20261102-001,Planned maintenance,Harry Webb
+RT-04,RT-SNS,2026-11-02 13:56,2026-11-02 14:44,K-O03,K-UTEKIN,Sensor cleaned and calibrated,,48,1,sample,S-20261102-002,Height sensor fault,Neil Porter
+KV-01,KV-SIK,2026-11-03 09:21,2026-11-03 09:35,K-O03,K-O03,"Jammed carton removed, line restarted",,14,1,sample,S-20261103-001,Carton jam,Holly Green
+KV-01,KV-PLN,2026-11-03 09:38,2026-11-03 11:56,K-EYILDIRIM,K-SAYDIN,Periodic maintenance done,,138,1,sample,S-20261103-002,Planned maintenance,Liam Foster
+SR-01,SR-ACL,2026-11-03 11:09,2026-11-03 11:29,K-O01,K-MKAYA,Start-up test completed,,20,1,sample,S-20261103-003,Warm-up / test run at start-up took long,Daniel Hughes
+KV-01,KV-SIK,2026-11-03 14:29,2026-11-03 14:44,K-O01,K-O01,"Jammed carton removed, line restarted",,15,1,sample,S-20261103-004,Carton jam,Chris Taylor
+KV-03,KV-BNT,2026-11-07 20:38,2026-11-07 21:32,K-O07,K-SAYDIN,Belt aligned,,54,2,sample,S-20261107-001,Belt misalignment,Liam Foster
+RT-01,RT-HID,2026-11-09 15:24,2026-11-09 18:58,K-O05,K-ECELIK,Hydraulic hose replaced,,214,1,sample,S-20261109-001,Hydraulic leak / low pressure,Ben Archer
+FL-03,FL-LAS,2026-11-09 20:34,2026-11-09 21:24,K-O09,K-ECELIK,Tyre replaced,,50,2,sample,S-20261109-002,Tyre damage,Ben Archer
+KV-02,KV-SIK,2026-11-09 21:49,2026-11-09 22:02,K-O06,K-O06,"Jammed carton removed, line restarted",,13,2,sample,S-20261109-003,Carton jam,Jake Harris
+KV-01,KV-HIZ,2026-11-10 09:19,2026-11-10 10:07,K-O02,K-UTEKIN,Drive (inverter) setting corrected,,48,1,sample,S-20261110-001,Line running slow,Neil Porter
+KV-03,KV-PLN,2026-11-10 09:32,2026-11-10 11:42,K-EYILDIRIM,K-MKAYA,Periodic maintenance and lubrication done,,130,1,sample,S-20261110-002,Planned maintenance,Daniel Hughes
+SR-01,SR-PLN,2026-11-10 09:37,2026-11-10 12:41,K-EYILDIRIM,K-MKAYA,Periodic maintenance and lubrication done,,184,1,sample,S-20261110-003,Planned maintenance,Daniel Hughes
+FL-05,FL-CAT,2026-11-10 09:38,2026-11-10 10:27,K-O02,K-MKAYA,"Forks adjusted, damaged pallet set aside",,49,1,sample,S-20261110-004,Fork damage / load damage,Daniel Hughes
+SR-01,SR-OKU,2026-11-10 10:30,2026-11-10 10:57,K-O04,K-MKAYA,Reader replaced,,27,1,sample,S-20261110-005,Barcode reader fault (wrong chute),Daniel Hughes
+SR-01,SR-SIK,2026-11-10 12:56,2026-11-10 13:01,K-O03,K-O03,"Jam cleared, line restarted",,5,1,sample,S-20261110-006,Jam,Holly Green
+ST-01,ST-PLN,2026-11-12 09:15,2026-11-12 11:14,K-EYILDIRIM,K-ODEMIR,Periodic maintenance and lubrication done,,119,1,sample,S-20261112-001,Planned maintenance,Harry Webb
+FL-06,FL-PLN,2026-11-12 09:22,2026-11-12 11:06,K-EYILDIRIM,K-MKAYA,Periodic maintenance and lubrication done,,104,1,sample,S-20261112-002,Planned maintenance,Daniel Hughes
+SR-01,SR-SIK,2026-11-13 12:44,2026-11-13 13:04,K-O01,K-O01,"Jam cleared, line restarted",,20,1,sample,S-20261113-001,Jam,Chris Taylor
+RT-03,RT-HID,2026-11-13 14:11,2026-11-13 19:44,K-O01,K-HYILDIZ,Pressure valve adjusted,,333,1,sample,S-20261113-002,Hydraulic leak / low pressure,Joe Bishop
+RT-03,RT-HID,2026-11-13 19:27,2026-11-13 20:34,K-O09,K-ECELIK,Hydraulic hose replaced,,67,2,sample,S-20261113-003,Hydraulic leak / low pressure,Ben Archer
+ST-01,ST-FLM,2026-11-13 19:35,2026-11-13 19:42,K-O09,K-O09,Film reloaded,,7,2,sample,S-20261113-004,Film break,Dan Roberts
+KV-02,KV-SIK,2026-11-14 00:36,2026-11-14 00:40,K-O12,K-O12,"Jammed carton removed, line restarted",,4,3,sample,S-20261114-001,Carton jam,Sean King
+RT-02,RT-AYR,2026-11-14 17:54,2026-11-14 18:12,K-O06,K-ECELIK,Height limits reset,,18,2,sample,S-20261114-002,Lift height adjustment,Ben Archer
+FL-04,FL-PLN,2026-11-16 10:23,2026-11-16 13:06,K-EYILDIRIM,K-SAYDIN,Periodic maintenance done,,163,1,sample,S-20261116-001,Planned maintenance,Liam Foster
+FL-07,FL-HID,2026-11-16 21:14,2026-11-16 23:59,K-O09,K-HYILDIZ,Cylinder seal replaced,,165,2,sample,S-20261116-002,Hydraulic leak,Joe Bishop
+ST-01,ST-FLM,2026-11-17 09:09,2026-11-17 09:16,K-O01,K-O01,Film reloaded,,7,1,sample,S-20261117-001,Film break,Chris Taylor
+FL-06,FL-CAT,2026-11-18 14:50,2026-11-18 15:57,K-O04,K-HYILDIZ,Fork replaced,,67,1,sample,S-20261118-001,Fork damage / load damage,Joe Bishop
+FL-01,FL-PLN,2026-11-19 09:20,2026-11-19 11:27,K-EYILDIRIM,K-SAYDIN,Periodic maintenance done,,127,1,sample,S-20261119-001,Planned maintenance,Liam Foster
+KV-02,KV-SIK,2026-11-19 13:53,2026-11-19 13:58,K-O01,K-O01,"Jammed carton removed, line restarted",,5,1,sample,S-20261119-002,Carton jam,Chris Taylor
+KV-03,KV-SIK,2026-11-19 17:32,2026-11-19 17:39,K-O07,K-O07,"Jammed carton removed, line restarted",,7,2,sample,S-20261119-003,Carton jam,Luke Martin
+FL-06,FL-SNS,2026-11-19 20:00,2026-11-19 20:17,K-O09,K-ECELIK,Sensor cable replaced,,17,2,sample,S-20261119-004,Warning light / sensor fault,Ben Archer
+FL-08,FL-AKU,2026-11-19 22:20,2026-11-19 23:35,K-O08,K-ODEMIR,Battery socket replaced,,75,2,sample,S-20261119-005,Battery socket / cable damaged,Harry Webb
+RT-03,RT-PLN,2026-11-21 10:00,2026-11-21 12:55,K-EYILDIRIM,K-SAYDIN,Periodic maintenance and lubrication done,,175,1,sample,S-20261121-001,Planned maintenance,Liam Foster
+SR-01,SR-TRY,2026-11-21 16:51,2026-11-21 18:56,K-O09,K-MKAYA,Flap motor replaced,,125,2,sample,S-20261121-002,Tray / flap failure,Daniel Hughes
+FL-03,FL-SNS,2026-11-23 14:26,2026-11-23 15:04,K-O01,K-UTEKIN,"Fault code cleared, tested",,38,1,sample,S-20261123-001,Warning light / sensor fault,Neil Porter
+KV-01,KV-SIK,2026-11-24 01:55,2026-11-24 02:08,K-O11,K-O11,"Jammed carton removed, line restarted",,13,3,sample,S-20261124-001,Carton jam,Will Allen
+SR-01,SR-TRY,2026-11-24 18:41,2026-11-24 19:50,K-O08,K-MKAYA,Tray mechanism adjusted,,69,2,sample,S-20261124-002,Tray / flap failure,Daniel Hughes
+KV-01,KV-BNT,2026-11-25 01:16,2026-11-25 01:50,K-O11,K-FERDEM,Belt tension adjusted,,34,3,sample,S-20261125-001,Belt misalignment,Colin Barnes
+RT-01,RT-PLN,2026-11-25 10:06,2026-11-25 10:57,K-EYILDIRIM,K-SAYDIN,Periodic maintenance done,,51,1,sample,S-20261125-002,Planned maintenance,Liam Foster
+FL-02,FL-PLN,2026-11-26 09:36,2026-11-26 11:46,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance done,,130,1,sample,S-20261126-001,Planned maintenance,Joe Bishop
+KV-01,KV-SIK,2026-11-27 10:59,2026-11-27 11:06,K-O01,K-O01,"Jammed carton removed, line restarted",,7,1,sample,S-20261127-001,Carton jam,Chris Taylor
+FL-08,FL-PLN,2026-11-28 09:08,2026-11-28 10:59,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance and lubrication done,,111,1,sample,S-20261128-001,Planned maintenance,Joe Bishop
+KV-03,KV-FTS,2026-11-28 19:05,2026-11-28 20:03,K-O09,K-HYILDIZ,Photocell cleaned,,58,2,sample,S-20261128-002,Photocell fault,Joe Bishop
+ST-01,ST-FLM,2026-11-29 19:33,2026-11-29 19:36,K-O06,K-O06,Film reloaded,,3,2,sample,S-20261129-001,Film break,Jake Harris
+KV-03,KV-BNT,2026-11-30 00:59,2026-11-30 01:25,K-O14,K-ODEMIR,Belt tension adjusted,,26,3,sample,S-20261130-001,Belt misalignment,Harry Webb
+KV-01,KV-BNT,2026-11-30 13:47,2026-11-30 13:57,K-O01,K-SAYDIN,Belt tension adjusted,,10,1,sample,S-20261130-002,Belt misalignment,Liam Foster
+KV-02,KV-BNT,2026-12-01 04:04,2026-12-01 04:56,K-O12,K-UTEKIN,Belt aligned,,52,3,sample,S-20261201-001,Belt misalignment,Neil Porter
+FL-03,FL-PLN,2026-12-01 10:28,2026-12-01 13:46,K-EYILDIRIM,K-HYILDIZ,Periodic maintenance done,,198,1,sample,S-20261201-002,Planned maintenance,Joe Bishop
+FL-07,FL-PLN,2026-12-01 10:29,2026-12-01 12:51,K-EYILDIRIM,K-ODEMIR,Periodic maintenance done,,142,1,sample,S-20261201-003,Planned maintenance,Harry Webb
+RT-02,RT-HID,2026-12-02 00:23,2026-12-02 02:49,K-O11,K-FERDEM,Pressure valve adjusted,,146,3,sample,S-20261202-001,Hydraulic leak / low pressure,Colin Barnes
+RT-02,RT-PLN,2026-12-02 09:18,2026-12-02 11:42,K-EYILDIRIM,K-ODEMIR,Periodic maintenance done,,144,1,sample,S-20261202-002,Planned maintenance,Harry Webb
+FL-04,FL-LAS,2026-12-06 18:09,2026-12-06 19:30,K-O09,K-BSAHIN,"Wheel nuts tightened, tyre checked",,81,2,sample,S-20261206-001,Tyre damage,Tyler Grey
+RT-04,RT-MAS,2026-12-07 02:08,2026-12-07 04:05,K-O11,K-HYILDIZ,Mast chain tensioned and lubricated,,117,3,sample,S-20261207-001,Mast chain / lifting problem,Joe Bishop
+KV-03,KV-SIK,2026-12-07 12:24,2026-12-07 12:33,K-O05,K-O05,"Jammed carton removed, line restarted",,9,1,sample,S-20261207-002,Carton jam,Mia Wright
+ST-01,ST-FLM,2026-12-07 12:30,2026-12-07 12:38,K-O02,K-O02,Film reloaded,,8,1,sample,S-20261207-003,Film break,Matt Jones
+RT-04,RT-PLN,2026-12-08 09:25,2026-12-08 14:50,K-EYILDIRIM,K-BSAHIN,Periodic maintenance done,,325,1,sample,S-20261208-001,Planned maintenance,Tyler Grey
+FL-01,FL-SNS,2026-12-08 20:48,2026-12-08 21:33,K-O10,K-MKAYA,Sensor cable replaced,,45,2,sample,S-20261208-002,Warning light / sensor fault,Daniel Hughes
+SR-01,SR-PLN,2026-12-10 09:29,2026-12-10 11:02,K-EYILDIRIM,K-MKAYA,Periodic maintenance done,,93,1,sample,S-20261210-001,Planned maintenance,Daniel Hughes
+KV-02,KV-PLN,2026-12-11 09:34,2026-12-11 11:17,K-EYILDIRIM,K-SAYDIN,Periodic maintenance done,,103,1,sample,S-20261211-001,Planned maintenance,Liam Foster
+RT-03,RT-HID,2026-12-11 12:08,2026-12-11 17:16,K-O03,K-ODEMIR,Hydraulic hose replaced,,308,1,sample,S-20261211-002,Hydraulic leak / low pressure,Harry Webb
+RT-03,RT-HID,2026-12-11 22:53,,K-O07,,,,,2,sample,S-20261211-003,Hydraulic leak / low pressure,

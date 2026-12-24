@@ -1955,7 +1955,7 @@ window.I18N_EN = {
  "ya da buraya yapıştır": "or paste here",
  "ya da en az 3 harf yazın": "or type at least 3 letters",
  "ya da kendin yaz": "or write your own",
- "ya da {0}kapanis{1} tarihi). İsteğe bağlı: vardiya, kritiklik, ogrenme_saati, talimat_var. ServiceNow (opened_at, resolved_at, assignment_group, category, resolved_by) ve Jira (Created, Resolved, Assignee, Component/s) dışa aktarımları olduğu gibi okunur; en çok 6 MB.": "or {0}kapanis{1} date). Optional: shift, criticality, learning_hours, has_instruction. ServiceNow (opened_at, resolved_at, assignment_group, category, resolved_by) and Jira (Created, Resolved, Assignee, Component/s) exports are read as they are; up to 6 MB.",
+ "ya da {0}kapanis{1} tarihi). İsteğe bağlı: vardiya, kritiklik, ogrenme_saati, talimat_var. ServiceNow (opened_at, resolved_at, assignment_group, category, resolved_by) ve Jira (Created, Resolved, Assignee, Component/s) dışa aktarımları ve Arıza Defteri'nin kayıt dökümü olduğu gibi okunur; en çok 6 MB.": "or {0}kapanis{1} date). Optional: shift, criticality, learning_hours, has_instruction. ServiceNow (opened_at, resolved_at, assignment_group, category, resolved_by) and Jira (Created, Resolved, Assignee, Component/s) exports and the Failure Log record export are read as they are; up to 6 MB.",
  "yalnızca sistemsel çağrılara bakar: BT Destek ve Depo Sistemleri (el terminali, yazıcı, WMS, ERP, rapor…). Her kapanan çağrı “ne yazıldı, kim çözdü, nasıl çözdü” kaydını bırakır ve model bunlardan öğrenir.": "looks only at system calls: IT Support and Warehouse Systems (handheld terminal, printer, WMS, ERP, reports…). Each closed call leaves a record of \"what was written, who resolved it, how\", and the model learns from these.",
  "yalnızca {0} çağrı çözdü": "resolved only {0, plural, one {# call} other {# calls}}",
  "yapıldı": "done",
@@ -2650,5 +2650,13 @@ window.I18N_EN = {
  "Toplu arızanın #{0} numaralı çağrısı çözüldü. Bu çağrıda başka cihaz var ({1}): cihazı deneyin, düzeldiyse kapatın.": "Ticket #{0} of the mass incident was resolved. This ticket has a different device ({1}): test the device and close it if it works.",
  "EMANET_VARDIYA_SAATLERI üç saat olmalı: gündüz, akşam ve gece başlangıcı, ör. 07:00,15:00,23:00": "EMANET_VARDIYA_SAATLERI must be three times: start of day, evening and night shift, e.g. 07:00,15:00,23:00",
  "EMANET_VARDIYA_SAATLERI sırası gündüz, akşam, gece olmalı ve üç saat birbirinden farklı olmalı": "EMANET_VARDIYA_SAATLERI must be in the order day, evening, night and the three times must differ",
- "Bu çağrı zaten açılmıştı: #{0}": "This call had already been opened: #{0}"
+ "Bu çağrı zaten açılmıştı: #{0}": "This call had already been opened: #{0}",
+ "Menü": "Menu",
+ "Sorunu kendi cümlenle yaz; sonra birkaç kısa soru gelir.": "Write the problem in your own words; a few short questions follow.",
+ "Bu Arıza Defteri dökümünde çözen kişi yok: dosya anahtarsız indirilmiş. Okuma ya da yönetici anahtarıyla yeniden indir; kişi olmadan bağımlılık hesaplanmaz.": "This Failure Log export has no person who fixed the failure: it was downloaded without a key. Download it again with a read or administrator key; dependency cannot be calculated without people.",
+ "Arıza Defteri dökümü tanındı: birim \"Bakım\", konu arıza türü, süre bitişten hesaplandı.": "Failure Log export recognised: team \"Maintenance\", topic is the failure type, duration calculated from the end time.",
+ "arıza sürüyor": "failure still open",
+ "Bu çağrı zaten açık (#{0}); ikinci kez açılmadı. Ayrı bir sorunsa metinde farkı yaz.": "This call is already open (#{0}); it was not opened again. If it is a separate problem, state the difference in the text.",
+ "idempotency_key 8-64 karakter olmalı (harf, rakam, tire).": "idempotency_key must be 8-64 characters (letters, digits, hyphen).",
+ "Bu idempotency_key başka bir çağrıda kullanılmış; yeni çağrı için yeni anahtar ver.": "This idempotency_key was used for another call; provide a new key for a new call."
 };

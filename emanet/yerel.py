@@ -6,6 +6,7 @@ istenmez; gerçek veriyle denemek isteyen uygulamayı kendi makinesinde bu komut
 Kullanım:
     python -m emanet.yerel cagrilar.csv                    # veri/yerel.db kurulur, rapor yazılır
     python -m emanet.yerel cagrilar.csv --dokum bakim.csv  # teknik arıza dökümü de eklenir (Emanet)
+    EMANET_ARIZA_OKUMA_ANAHTARI=… python -m emanet.yerel cagrilar.csv --dokum https://ariza.kurum.local   # Arıza Defteri'nden okur
     python -m emanet.yerel cagrilar.csv --takma-ad         # kişi adları "Kişi 01"... olarak saklanır
     python -m emanet.yerel cagrilar.csv --bugune-kaydir    # tarihler, son kayıt bugün olacak şekilde kaydırılır
     python -m emanet.yerel --ornek ornek_cagrilar.csv      # biçimi görmek için örnek dosya üretir
@@ -23,10 +24,13 @@ from __future__ import annotations
 
 import argparse
 import csv
+import os
 import re
 import sqlite3
 import statistics
 import sys
+import urllib.error
+import urllib.request
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -282,10 +286,35 @@ def ornek_uret(yol: Path) -> int:
     return len(satirlar)
 
 
+DOKUM_GUN = 180          # risk haritası son 90 güne bakar; seyir için iki katı
+
+
+def ariza_defterinden(adres: str, anahtar: str | None = None) -> str:
+    """Arıza Defteri'nin kayıt dökümünü okur (EM-04). Çözen kişiler yalnız okuma anahtarıyla gelir; anahtar komut satırına
+    yazılmaz (kabuk geçmişinde kalır), EMANET_ARIZA_OKUMA_ANAHTARI ortam değişkeninden alınır. Yönlendirme izlenmez: anahtar
+    başka bir adrese gitmesin."""
+    class Yonlendirme(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a, **k):
+            return None
+    anahtar = anahtar if anahtar is not None else os.environ.get("EMANET_ARIZA_OKUMA_ANAHTARI", "").strip()
+    istek = urllib.request.Request(f"{adres.rstrip('/')}/v1/disa/arizalar.csv?gun={DOKUM_GUN}",
+                                   headers={"Authorization": f"Bearer {anahtar}"} if anahtar else {})
+    try:
+        with urllib.request.build_opener(Yonlendirme).open(istek, timeout=30) as y:
+            govde = y.read(sutunlar.EN_BUYUK_DOKUM + 1)
+    except urllib.error.HTTPError as e:
+        raise ValueError(f"Arıza Defteri {e.code} döndü: {adres}") from None
+    except OSError as e:
+        raise ValueError(f"Arıza Defteri'ne ulaşılamadı: {adres} ({getattr(e, 'reason', e)})") from None
+    if len(govde) > sutunlar.EN_BUYUK_DOKUM:
+        raise ValueError("Arıza Defteri dökümü 50 MB'tan büyük")
+    return metin_coz(govde)["metin"]
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m emanet.yerel", description="Kendi çağrı verinle Usta ve Emanet'i yerelde kur.")
     p.add_argument("cagrilar", nargs="?", help="çağrı dökümü (CSV)")
-    p.add_argument("--dokum", help="isteğe bağlı teknik arıza dökümü (tarih;birim;konu;cozen;sure_dk)")
+    p.add_argument("--dokum", help="isteğe bağlı teknik arıza dökümü: CSV (tarih;birim;konu;cozen;sure_dk) ya da Arıza Defteri'nin adresi (https://…; anahtar EMANET_ARIZA_OKUMA_ANAHTARI)")
     p.add_argument("--db", default="veri/yerel.db", help="oluşturulacak veritabanı (varsayılan veri/yerel.db)")
     p.add_argument("--takma-ad", action="store_true", help="kişi adlarını 'Kişi 01'... olarak sakla")
     p.add_argument("--bugune-kaydir", action="store_true", help="tarihleri son kayıt bugün olacak şekilde kaydır")
@@ -297,7 +326,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not a.cagrilar:
         p.error("çağrı dosyası gerekli (ya da --ornek)")
-    def oku_(y):   # Türkçe Excel'in CSV'si Windows-1254'tür; errors="replace" ile "Ş" "�" oluyordu (22 Aralık 2026)
+    def oku_(y):
+        if re.match(r"https?://", y):
+            return ariza_defterinden(y)
+        # Türkçe Excel'in CSV'si Windows-1254'tür; errors="replace" ile "Ş" "�" oluyordu (22 Aralık 2026)
         try:
             return metin_coz(Path(y).read_bytes())["metin"]
         except IceAktarmaHatasi as e:

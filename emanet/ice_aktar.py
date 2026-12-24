@@ -6,6 +6,8 @@ Bu yüzden rapor düzeyinde bir Excel/CSV dökümü yeterlidir.
 Zorunlu sütunlar : tarih, birim, konu, cozen ve süre (sure_dk ya da kapanis)
 İsteğe bağlı     : vardiya (gunduz|aksam|gece), kritiklik (1-3), ogrenme_saati, talimat_var (0/1)
 
+Arıza Defteri'nin kayıt dökümü (/v1/disa/arizalar.csv) olduğu gibi tanınır (ariza_defteri()).
+
 Okuma ortak içe aktarma paketiyledir (ice_aktarma.py): Windows-1254/UTF-8/UTF-16, ayraç bütün tablodan bir kez (; , sekme |),
 başlık ilk satırda olmayabilir. Süre "1.500" gibi iki türlü okunabiliyorsa tahmin edilmez, satır nedeniyle atlanır. Sütun adları ve tarih biçimleri sutunlar.py'dedir: Türkçe adların
 yanında ServiceNow ("opened_at", "resolved_at", "assignment_group", "category", "resolved_by") ve Jira ("Created",
@@ -13,7 +15,7 @@ yanında ServiceNow ("opened_at", "resolved_at", "assignment_group", "category",
 sayılır ve bu, sonuçta not olarak söylenir.
 """
 from __future__ import annotations
-from .i18n import __
+from .i18n import __, veri
 from . import vardiya as vardiya_saati
 
 import bisect
@@ -35,12 +37,51 @@ _tarih = tarih_oku              # yerel.py ve eski çağrılar için
 _vardiya = vardiya_saati.bul
 
 
+def ariza_defteri(t: dict) -> tuple[dict, list[str]] | None:
+    """Arıza Defteri'nin kayıt dökümü mü (GET /v1/disa/arizalar.csv, Türkçe ya da İngilizce)? Öyleyse Emanet'in sütunlarına
+    çevirir ve (eşleşme, notlar) döner; değilse None (EM-04, 24 Aralık 2026). Bu dökümde birim sütunu yoktur: işi yapan ekip
+    bakımdır. Konu "RT-HID Hidrolik kaçak"tır (aynı ad iki ekipman tipinde olabilir). Süren arıza ve çözeni yazılmamış kayıt
+    nedeniyle atlanır; vardiya numarası kurumdan kuruma değiştiği için kullanılmaz, saatten bulunur."""
+    yer = {k: i for i, k in enumerate(t["anahtarlar"])}
+
+    def sutun(*adlar):
+        return next((yer[a] for a in adlar if a in yer), None)
+    no, tur = sutun("kayit_no", "record_no"), sutun("ariza_turu", "failure_type")
+    bas, bit, cozen = sutun("baslangic", "start"), sutun("bitis", "end"), sutun("cozen", "fixed_by")
+    if None in (no, tur, bas, bit, cozen, sutun("ekipman", "equipment")):
+        return None
+    tur_adi, cozen_adi = sutun("ariza_turu_adi", "failure_type_name"), sutun("cozen_adi", "fixed_by_name")
+    if t["satirlar"] and not any(r["hucreler"][cozen] for r in t["satirlar"]):
+        raise ValueError(__('Bu Arıza Defteri dökümünde çözen kişi yok: dosya anahtarsız indirilmiş. Okuma ya da yönetici anahtarıyla yeniden indir; kişi olmadan bağımlılık hesaplanmaz.'))
+    # Aynı adlı iki kişi tek kişi sayılmasın: adı birden çok kodda geçen kişi koduyla yazılır
+    kodlar: dict[str, set] = {}
+    if cozen_adi is not None:
+        for r in t["satirlar"]:
+            kodlar.setdefault(r["hucreler"][cozen_adi], set()).add(r["hucreler"][cozen])
+    satirlar = []
+    for r in t["satirlar"]:
+        h = r["hucreler"]
+        if not h[bit]:
+            t["atlananlar"].append(dict(satir=r["satir"], neden="suren"))
+            continue
+        ad = h[cozen_adi] if cozen_adi is not None and h[cozen_adi] else h[cozen]
+        kisi = f"{ad} ({h[cozen]})" if h[cozen] and len(kodlar.get(ad, ())) > 1 else ad
+        konu = f"{h[tur]} {h[tur_adi]}".strip() if tur_adi is not None else h[tur]
+        satirlar.append(dict(r, hucreler=[*h, veri("Bakım"), konu, kisi]))
+    n = len(t["basliklar"])
+    t["satirlar"] = satirlar
+    es = dict(tarih=bas, kapanis=bit, birim=n, konu=n + 1, cozen=n + 2)
+    return es, [__('Arıza Defteri dökümü tanındı: birim "Bakım", konu arıza türü, süre bitişten hesaplandı.')]
+
+
 def oku(metin: str | bytes) -> tuple[list[dict], list[str], dict]:
     """CSV metnini (ya da dosya baytlarını) satırlara çevirir. Okuma ortak paketle yapılır (sutunlar.tablo). Hatalı
     satırlar atlanır; ilk 10'u satır numarasıyla, hepsi nedenine göre sayılarak listelenir ("çözen boş: 718 satır").
     EN_FAZLA_SATIR aşılırsa döküm kesilmez, hata verilir."""
     t = tablo(metin, EN_FAZLA_SATIR)
-    es, kaynak_adlar, notlar = dict(t["eslesme"]), {}, []
+    if {"kayit_no", "record_no"} & set(t["anahtarlar"]):   # Arıza Defteri'nin "Kaynak" sütunundaki "örnek" şablon satırı değildir
+        t = tablo(metin, EN_FAZLA_SATIR, ornek_denetimi=False)
+    es, notlar = ariza_defteri(t) or (dict(t["eslesme"]), [])
     if "cozen" not in es and "atanan" in es:
         es["cozen"] = es.pop("atanan")
         notlar.append(__('Çözen sütunu yok; \'{0}\' (atanan kişi) çözen sayıldı.', [t["basliklar"][es["cozen"]]]))
