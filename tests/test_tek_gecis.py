@@ -16,9 +16,10 @@ from emanet import api, takip
 
 @pytest.fixture(scope="module")
 def c():
-    with TestClient(api.app) as istemci:
-        assert istemci.get("/api/tanimlar").status_code == 200   # ısınma: veri üretilir
-        yield istemci
+    # Yaşam döngüsü başlatılmaz: MCP oturum yöneticisi süreç başına bir kez çalışır, başka test modülü onu başlatmış olabilir
+    istemci = TestClient(api.app)
+    assert istemci.get("/api/tanimlar").status_code == 200   # ısınma: veri üretilir
+    return istemci
 
 
 @pytest.mark.skipif(not api.ZIYARETCI_ACIK, reason="tek geçiş ziyaretçi demosuna özgü")
