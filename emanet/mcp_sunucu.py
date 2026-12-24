@@ -11,8 +11,9 @@ from .i18n import __
 
 import functools
 import os
+import re
 import threading
-from datetime import date
+from datetime import date, datetime, timedelta
 
 import anyio.to_thread
 from mcp.server.mcpserver import MCPServer
@@ -270,11 +271,44 @@ def _yol_sade(y: dict) -> dict:
         bakilan_benzer_cagri=y["bakilan"], notsuz_cagri=y["notsuz"])
 
 
+TEKRAR_DK = 10
+
+
+def _gonderim_kimligi(kim: dict | None, anahtar: str | None) -> str | None:
+    """Anahtar hesaba bağlıdır: başkasının anahtarı onun çağrısını göstermez (web formundaki istemci_id ile aynı kural)."""
+    if anahtar is None:
+        return None
+    if not re.fullmatch(r"[A-Za-z0-9-]{8,64}", anahtar):
+        raise ValueError(__('idempotency_key 8-64 karakter olmalı (harf, rakam, tire).'))
+    return f"{kim['id'] if kim else '-'}:mcp:{anahtar}"
+
+
+def _tekrar_bul(con, kim: dict | None, metin: str, yer: str | None, acan_kisi: str | None, gonderim: str | None) -> int | None:
+    """Zaman aşımından sonra Claude aynı çağrıyı yeniden açabiliyordu (EM-05'in MCP yarısı, 24 Aralık 2026). Anahtar varsa
+    yalnız ona bakılır. Yoksa aynı kişinin son 10 dakikada aynı metinle açtığı, kapanmamış çağrı aranır; ikisinde de yer
+    yazılıysa o da aynı olmalıdır (aynı yazıcı sorunu iki hatta olabilir)."""
+    sade = lambda m: " ".join(usta.kucult(m).split())
+    if gonderim:
+        r = con.execute("SELECT id, metin FROM cagri WHERE istemci_id=?", (gonderim,)).fetchone()
+        if r and sade(r["metin"]) != sade(metin):
+            raise ValueError(__('Bu idempotency_key başka bir çağrıda kullanılmış; yeni çağrı için yeni anahtar ver.'))
+        return r["id"] if r else None
+    if kim and kim["rol"] == yetki.T:
+        acan_kisi = kim["ad"]
+    sinir = (datetime.now() - timedelta(minutes=TEKRAR_DK)).isoformat(timespec="minutes")
+    for r in con.execute("SELECT id, metin, yer FROM cagri WHERE acilis>=? AND durum!='kapali' AND kaynak='usta' "
+                         "AND acan_kullanici_id IS ? AND acan_kisi IS ? ORDER BY id DESC", (sinir, kim["id"] if kim else None, acan_kisi)):
+        if sade(r["metin"]) == sade(metin) and not (yer and r["yer"] and sade(yer) != sade(r["yer"])):
+            return r["id"]
+    return None
+
+
 @arac
 def cagri_ac(metin: str, acan_birim: str = "Depolama", aciliyet: int = 2, vardiya: str | None = None,
              konu: str | None = None, acan_kisi: str | None = None, yer: str | None = None,
              etki: str | None = None, kapsam: str | None = None, sevkiyat: bool = False,
-             cevaplar: dict[str, str] | None = None, tesis: str | None = None) -> dict:
+             cevaplar: dict[str, str] | None = None, tesis: str | None = None,
+             idempotency_key: str | None = None) -> dict:
     """Sistemsel bir destek çağrısı (BT veya depo sistemi) açar. Makine öğrenmesi modeli konuyu tahmin eder,
     vardiyada olan en uygun kişiye atar ve geçmişte nasıl çözüldüğünü döndürür.
 
@@ -285,9 +319,17 @@ def cagri_ac(metin: str, acan_birim: str = "Depolama", aciliyet: int = 2, vardiy
     aciliyet bunlardan hesaplanır. sevkiyat: bekleyen araç ya da sevkiyat saati varsa True. yer: örn. "paketleme hattı 2".
     cevaplar: konuya özel soruların cevapları (sonuçtaki 'sorulmayanlar' listesindeki kodlarla).
     tesis: çağrının geldiği depo (örn. "Tuzla"); cihaz ve ağ arızaları önce o tesisteki kişiye gider.
+    Aynı kişi aynı metinle 10 dakika içinde yeniden açarsa yeni çağrı açılmaz, var olan döner (tekrar: true).
+    idempotency_key (isteğe bağlı, 8-64 harf/rakam/tire): yanıtı gelmeyen isteği aynı anahtarla tekrarla; yeni anahtar yeni çağrıdır.
     """
     with KILIT:
         con = baglanti()
+        kim = yetki.kim()
+        gonderim = _gonderim_kimligi(kim, idempotency_key)
+        var = _tekrar_bul(con, kim, metin, yer, acan_kisi, gonderim)
+        if var:
+            return dict(tekrar=True, cagri=_sade_cagri(usta.cagri_detay(con, var)),
+                        mesaj=__('Bu çağrı zaten açık (#{0}); ikinci kez açılmadı. Ayrı bir sorunsa metinde farkı yaz.', [var]))
         kid = _konu_bul(con, konu) if konu else None
         if kid is None:
             o = usta.kategori_oner(con, metin)
@@ -320,14 +362,15 @@ def cagri_ac(metin: str, acan_birim: str = "Depolama", aciliyet: int = 2, vardiy
         alan = cagri_formu.alan_bul(k["kod"], cevap, kurallar=yonlendirme.belirti_kurallari(con))["alan"]   # belirtiye göre ekip
         # "Zaten bildirildi" (web formuyla aynı fonksiyon): başkasının metni değil, numara, yer ve kaç dakika önce
         zaten = [b["ozet"] for b in cagri_formu.benzer_acik(con, kid_son, yer, lokasyon_id=lok)]
-        kim = yetki.kim()
         if kim and kim["rol"] == yetki.T:   # çağrı açan başkası adına açamaz
             acan_birim, acan_kisi = kim.get("acan_birim") or acan_birim, kim["ad"]
         c = usta.cagri_ac(con, metin, acan_birim, aciliyet, kid, vardiya=vardiya, acan_kisi=acan_kisi, yer=yer,
                           ek_bilgi=ek, cihaz=cihaz, lokasyon_id=lok, alan=alan)
         if kim:
             con.execute("UPDATE cagri SET acan_kullanici_id=? WHERE id=?", (kim["id"], c["id"]))
-            con.commit()
+        if gonderim:
+            con.execute("UPDATE cagri SET istemci_id=? WHERE id=?", (gonderim, c["id"]))
+        con.commit()
         sorulmayan = [dict(kod=s["kod"], soru=s["soru"], secenekler=s.get("secenekler"), zorunlu=bool(s.get("zorunlu")))
                       for s in cagri_formu.sorular(k["kod"]) if s["kod"] not in cevap]
     o = c.get("otomasyon")

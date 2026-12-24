@@ -142,14 +142,14 @@ class Model:
         # 1) konu
         self.konu_vek = _metin_vektorleyici()
         X = self.konu_vek.fit_transform(metinler)
-        self.konu = LogisticRegression(C=8.0, max_iter=3000)
+        self.konu = LogisticRegression(alpha=1 / 8, max_iter=3000)   # alpha = 1/C; C scikit-learn 1.14'te kalkıyor (EM-08)
         self.konu.fit(X, [s["kategori_id"] for s in satirlar])
         self.X = X                                   # benzer çağrı araması için (satırlar L2 birim uzunlukta)
 
         # 2) kişi: metin + bağlam (konu, vardiya, açan birim)
         self.baglam = OneHotEncoder(handle_unknown="ignore")
         B = self.baglam.fit_transform([[s["kategori_id"], s["vardiya"] or "", s["acan_birim"]] for s in satirlar])
-        self.kisi = LogisticRegression(C=4.0, max_iter=3000)
+        self.kisi = LogisticRegression(alpha=1 / 4, max_iter=3000)
         kal = kalite_agirliklari(satirlar) if kalite else [1.0] * len(satirlar)
         self.kisi.fit(hstack([X, B * 2.0]).tocsr(), [s["cozen_kisi_id"] for s in satirlar],
                       sample_weight=[s.get("agirlik", 1.0) * k for s, k in zip(satirlar, kal)])

@@ -7,6 +7,7 @@ from . import adlar_en
 from .katalog import EVREN
 from .i18n import __, desen_cevir, dil_ayarla, dil_geri_al, etkin_dil, katalog_yukle
 
+import gzip
 import contextlib
 import contextvars
 import hashlib
@@ -26,7 +27,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
@@ -2162,6 +2163,22 @@ def healthz():
     return {"ok": True, "surum": __version__, "calisma_sn": round(time.monotonic() - _BASLANGIC)}
 
 
+_SIKISIK: dict[str, tuple[int, bytes]] = {}
+
+
+def _duz_dosya(request: Request, ad: str, tur: str):
+    """Betik ve stil. Tarayıcı gzip kabul ediyorsa sıkıştırılmış gider (app.js 283 → 84 KB; 24 Aralık 2026): vekilinde sıkıştırma
+    açmamış kurumda telefon, yavaş ağda ilk ekranı bir saniyeden çok bekliyordu. Bir kez sıkıştırılır, dosya değişince yenilenir.
+    Yalnız herkese açık düz dosyalar içindir: API yanıtı burada sıkıştırılmaz."""
+    basliklar = {"Cache-Control": "no-cache", "Vary": "Accept-Encoding"}
+    if "gzip" not in request.headers.get("accept-encoding", ""):
+        return FileResponse(WEB / ad, media_type=tur, headers=basliklar)
+    zaman = (WEB / ad).stat().st_mtime_ns
+    if _SIKISIK.get(ad, (0,))[0] != zaman:
+        _SIKISIK[ad] = (zaman, gzip.compress((WEB / ad).read_bytes(), 6, mtime=0))
+    return Response(_SIKISIK[ad][1], media_type=tur, headers={**basliklar, "Content-Encoding": "gzip"})
+
+
 @api.get("/")
 def anasayfa():
     return FileResponse(WEB / "index.html", media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
@@ -2169,51 +2186,51 @@ def anasayfa():
 
 # Sayfanın kendi dosyaları (satır içi betik yok; CSP script-src 'self'). Yol kullanıcıdan alınmaz.
 @api.get("/app.js")
-def betik():
-    return FileResponse(WEB / "app.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
+def betik(request: Request):
+    return _duz_dosya(request, "app.js", "text/javascript; charset=utf-8")
 
 
 # Ortak içe aktarma paketi (ES modülü; kaynak ysfdurak.com/sablonlar/ice-aktarma): döküm dosyasının kodlamasını çözer
 @api.get("/ice-aktarma.mjs")
-def ice_aktarma_betigi():
-    return FileResponse(WEB / "ice-aktarma.mjs", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
+def ice_aktarma_betigi(request: Request):
+    return _duz_dosya(request, "ice-aktarma.mjs", "text/javascript; charset=utf-8")
 
 
 # Ortak çatı parçaları (kaynak ysfdurak.com/sablonlar/ortak-cati): sayı alanı koruması, Türkiye günü
 @api.get("/ortak-arayuz.js")
-def ortak_arayuz_betigi():
-    return FileResponse(WEB / "ortak-arayuz.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
+def ortak_arayuz_betigi(request: Request):
+    return _duz_dosya(request, "ortak-arayuz.js", "text/javascript; charset=utf-8")
 
 
 @api.get("/ortak-zaman.js")
-def ortak_zaman_betigi():
-    return FileResponse(WEB / "ortak-zaman.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
+def ortak_zaman_betigi(request: Request):
+    return _duz_dosya(request, "ortak-zaman.js", "text/javascript; charset=utf-8")
 
 
 # Arayüz çevirisi (anahtar tabanlı: __() + İngilizce katalog; kaynak ysfdurak.com/araclar/i18n)
 @api.get("/i18n.js")
-def ceviri_betigi():
-    return FileResponse(WEB / "i18n.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
+def ceviri_betigi(request: Request):
+    return _duz_dosya(request, "i18n.js", "text/javascript; charset=utf-8")
 
 
 # Resmî demo dışında (kurum kurulumu) ortak ölçüm yerine ağ isteği göndermeyen geri bildirim düğmesi
 # (kaynak: ysfdurak.com/sablonlar/geri-bildirim; ayarı index.html'deki <meta name="geri-bildirim">)
 @api.get("/geri-bildirim.js")
-def geri_bildirim_betigi():
-    return FileResponse(WEB / "geri-bildirim.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
+def geri_bildirim_betigi(request: Request):
+    return _duz_dosya(request, "geri-bildirim.js", "text/javascript; charset=utf-8")
 
 
 @api.get("/i18n-yukle.js")
-def ceviri_yukleyici():
+def ceviri_yukleyici(request: Request):
     """İngilizce kataloğu yalnız İngilizce açılışta yükleyen küçük betik."""
-    return FileResponse(WEB / "i18n-yukle.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
+    return _duz_dosya(request, "i18n-yukle.js", "text/javascript; charset=utf-8")
 
 
 @api.get("/i18n-en.js")
-def ceviri_sozlugu():
-    return FileResponse(WEB / "i18n-en.js", media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-cache"})
+def ceviri_sozlugu(request: Request):
+    return _duz_dosya(request, "i18n-en.js", "text/javascript; charset=utf-8")
 
 
 @api.get("/stil.css")
-def stil():
-    return FileResponse(WEB / "stil.css", media_type="text/css; charset=utf-8", headers={"Cache-Control": "no-cache"})
+def stil(request: Request):
+    return _duz_dosya(request, "stil.css", "text/css; charset=utf-8")

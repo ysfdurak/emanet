@@ -1,0 +1,247 @@
+﻿Ekipman;Arıza türü;Başlangıç;Bitiş;Bildiren;Çözen;Yapılan işlem;Açıklama;Süre (dk);Vardiya;Kaynak;Kayıt no;Arıza türü adı;Çözen adı
+ST-01;ST-FLM;2026-06-17 13:01;2026-06-17 13:07;K-O05;K-O05;Film yeniden takıldı;;6;1;örnek;S-20260617-001;Film kopması;Zeynep Polat
+ST-02;ST-PLN;2026-06-18 09:49;2026-06-18 12:07;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım yapıldı;;138;1;örnek;S-20260618-001;Planlı bakım;Hakan Yıldız
+FL-04;FL-PLN;2026-06-19 09:06;2026-06-19 12:19;K-EYILDIRIM;K-MKAYA;Periyodik bakım ve yağlama yapıldı;;193;1;örnek;S-20260619-001;Planlı bakım;Murat Kaya
+KV-01;KV-FTS;2026-06-19 18:18;2026-06-19 18:43;K-O07;K-UTEKIN;Fotosel hizalandı;;25;2;örnek;S-20260619-002;Fotosel arızası;Uğur Tekin
+KV-01;KV-BNT;2026-06-20 01:47;2026-06-20 02:17;K-O13;K-ODEMIR;Bant gerginliği ayarlandı;;30;3;örnek;S-20260620-001;Bant kayması;Oğuz Demir
+FL-01;FL-AKU;2026-06-20 16:55;2026-06-20 18:28;K-O09;K-SAYDIN;Akü soketi değiştirildi;;93;2;örnek;S-20260620-002;Akü soketi / kablosu hasarlı;Serkan Aydın
+ST-02;ST-AYR;2026-06-20 17:07;2026-06-20 17:58;K-O09;K-MKAYA;Ön gerdirme ayarlandı;;51;2;örnek;S-20260620-003;Gerginlik ayarı bozuk;Murat Kaya
+KV-01;KV-PLN;2026-06-21 09:16;2026-06-21 13:58;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım ve yağlama yapıldı;;282;1;örnek;S-20260621-001;Planlı bakım;Hakan Yıldız
+FL-01;FL-PLN;2026-06-22 10:01;2026-06-22 15:18;K-EYILDIRIM;K-SAYDIN;Periyodik bakım ve yağlama yapıldı;;317;1;örnek;S-20260622-001;Planlı bakım;Serkan Aydın
+ST-02;ST-FLM;2026-06-22 11:12;2026-06-22 11:17;K-O02;K-O02;Film yeniden takıldı;;5;1;örnek;S-20260622-002;Film kopması;Mehmet Kurt
+KV-02;KV-PLN;2026-06-23 10:00;2026-06-23 17:29;K-EYILDIRIM;K-MKAYA;Periyodik bakım ve yağlama yapıldı;;449;1;örnek;S-20260623-001;Planlı bakım;Murat Kaya
+KV-01;KV-HIZ;2026-06-23 10:58;2026-06-23 11:40;K-O03;K-UTEKIN;Makaralar yağlandı;;42;1;örnek;S-20260623-002;Hat yavaş çalışıyor;Uğur Tekin
+FL-07;FL-CAT;2026-06-24 08:04;2026-06-24 08:33;K-O05;K-SAYDIN;Çatal değiştirildi;;29;1;örnek;S-20260624-001;Çatal hasarı / yükte hasar;Serkan Aydın
+RT-03;RT-PLN;2026-06-24 09:04;2026-06-24 12:21;K-EYILDIRIM;K-SAYDIN;Periyodik bakım ve yağlama yapıldı;;197;1;örnek;S-20260624-002;Planlı bakım;Serkan Aydın
+FL-07;FL-PLN;2026-06-24 09:31;2026-06-24 12:04;K-EYILDIRIM;K-SAYDIN;Periyodik bakım ve yağlama yapıldı;;153;1;örnek;S-20260624-003;Planlı bakım;Serkan Aydın
+KV-03;KV-MTR;2026-06-24 16:47;2026-06-24 18:09;K-O08;K-ECELIK;Motor değiştirildi;;82;2;örnek;S-20260624-004;Motor / redüktör arızası;Emre Çelik
+KV-02;KV-SIK;2026-06-25 01:49;2026-06-25 01:55;K-O11;K-O11;Sıkışan koli alındı, hat yeniden başlatıldı;;6;3;örnek;S-20260625-001;Koli sıkışması;İsmail Uçar
+ST-01;ST-FLM;2026-06-25 08:15;2026-06-25 08:18;K-O05;K-O05;Film yeniden takıldı;;3;1;örnek;S-20260625-002;Film kopması;Zeynep Polat
+KV-02;KV-SIK;2026-06-26 10:27;2026-06-26 10:32;K-O04;K-O04;Sıkışan koli alındı, hat yeniden başlatıldı;;5;1;örnek;S-20260626-001;Koli sıkışması;Kemal Aksoy
+KV-02;KV-BNT;2026-06-26 12:11;2026-06-26 13:05;K-O04;K-HYILDIZ;Bant hizalandı;;54;1;örnek;S-20260626-002;Bant kayması;Hakan Yıldız
+FL-06;FL-SNS;2026-06-27 20:31;2026-06-27 20:46;K-O09;K-ECELIK;Sensör temizlendi;;15;2;örnek;S-20260627-001;Uyarı ışığı / sensör hatası;Emre Çelik
+RT-01;RT-PLN;2026-06-28 09:07;2026-06-28 11:34;K-EYILDIRIM;K-ODEMIR;Periyodik bakım ve yağlama yapıldı;;147;1;örnek;S-20260628-001;Planlı bakım;Oğuz Demir
+KV-03;KV-PLN;2026-06-28 10:10;2026-06-28 12:48;K-EYILDIRIM;K-ODEMIR;Periyodik bakım yapıldı;;158;1;örnek;S-20260628-002;Planlı bakım;Oğuz Demir
+RT-04;RT-PLN;2026-06-29 10:03;2026-06-29 13:19;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım yapıldı;;196;1;örnek;S-20260629-001;Planlı bakım;Hakan Yıldız
+KV-01;KV-HIZ;2026-06-29 18:46;2026-06-29 19:49;K-O08;K-UTEKIN;Makaralar yağlandı;;63;2;örnek;S-20260629-002;Hat yavaş çalışıyor;Uğur Tekin
+FL-05;FL-HID;2026-06-29 19:55;2026-06-29 21:54;K-O07;K-SAYDIN;Hidrolik hortum değiştirildi;;119;2;örnek;S-20260629-003;Hidrolik kaçak;Serkan Aydın
+FL-02;FL-SNS;2026-06-30 01:06;2026-06-30 03:02;K-O14;K-ECELIK;Sensör kablosu değiştirildi;;116;3;örnek;S-20260630-001;Uyarı ışığı / sensör hatası;Emre Çelik
+FL-08;FL-PLN;2026-07-01 09:50;2026-07-01 12:25;K-EYILDIRIM;K-FERDEM;Periyodik bakım yapıldı;;155;1;örnek;S-20260701-001;Planlı bakım;Fatih Erdem
+KV-02;KV-SIK;2026-07-02 11:12;2026-07-02 11:17;K-O01;K-O01;Sıkışan koli alındı, hat yeniden başlatıldı;;5;1;örnek;S-20260702-001;Koli sıkışması;Ali Yılmaz
+FL-05;FL-HID;2026-07-02 14:34;2026-07-02 14:59;K-O02;K-SAYDIN;Rakor sıkıldı, yağ tamamlandı;;25;1;örnek;S-20260702-002;Hidrolik kaçak;Serkan Aydın
+FL-05;FL-SNS;2026-07-02 16:10;2026-07-02 16:22;K-O09;K-UTEKIN;Sensör kablosu değiştirildi;;12;2;örnek;S-20260702-003;Uyarı ışığı / sensör hatası;Uğur Tekin
+RT-03;RT-HID;2026-07-03 12:25;2026-07-03 15:34;K-O05;K-FERDEM;Basınç valfi ayarlandı;;189;1;örnek;S-20260703-001;Hidrolik kaçak / basınç düşük;Fatih Erdem
+SR-01;SR-TRY;2026-07-03 21:47;2026-07-03 23:17;K-O08;K-MKAYA;Tray mekanizması ayarlandı;;90;2;örnek;S-20260703-002;Tray / klape arızası;Murat Kaya
+FL-03;FL-PLN;2026-07-04 09:25;2026-07-04 11:21;K-EYILDIRIM;K-SAYDIN;Periyodik bakım yapıldı;;116;1;örnek;S-20260704-001;Planlı bakım;Serkan Aydın
+RT-02;RT-PLN;2026-07-05 10:14;2026-07-05 11:34;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım ve yağlama yapıldı;;80;1;örnek;S-20260705-001;Planlı bakım;Hakan Yıldız
+KV-01;KV-SIK;2026-07-06 11:57;2026-07-06 12:06;K-O02;K-O02;Sıkışan koli alındı, hat yeniden başlatıldı;;9;1;örnek;S-20260706-001;Koli sıkışması;Mehmet Kurt
+FL-07;FL-FRN;2026-07-08 11:04;2026-07-08 11:23;K-O01;K-MKAYA;Fren hidroliği havası alındı;;19;1;örnek;S-20260708-001;Fren ayarı bozuk;Murat Kaya
+SR-01;SR-TRY;2026-07-09 09:53;2026-07-09 11:24;K-O01;K-HYILDIZ;Tray mekanizması ayarlandı;;91;1;örnek;S-20260709-001;Tray / klape arızası;Hakan Yıldız
+FL-05;FL-PLN;2026-07-09 10:04;2026-07-09 14:36;K-EYILDIRIM;K-SAYDIN;Periyodik bakım ve yağlama yapıldı;;272;1;örnek;S-20260709-002;Planlı bakım;Serkan Aydın
+FL-02;FL-HID;2026-07-09 21:47;2026-07-10 00:08;K-O06;K-SAYDIN;Rakor sıkıldı, yağ tamamlandı;;141;2;örnek;S-20260709-003;Hidrolik kaçak;Serkan Aydın
+KV-01;KV-SIK;2026-07-12 00:19;2026-07-12 00:31;K-O11;K-O11;Sıkışan koli alındı, hat yeniden başlatıldı;;12;3;örnek;S-20260712-001;Koli sıkışması;İsmail Uçar
+FL-02;FL-PLN;2026-07-12 09:55;2026-07-12 11:23;K-EYILDIRIM;K-SAYDIN;Periyodik bakım ve yağlama yapıldı;;88;1;örnek;S-20260712-002;Planlı bakım;Serkan Aydın
+SR-01;SR-PLN;2026-07-13 09:14;2026-07-13 11:43;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım ve yağlama yapıldı;;149;1;örnek;S-20260713-001;Planlı bakım;Hakan Yıldız
+ST-01;ST-PLN;2026-07-15 09:36;2026-07-15 12:48;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım ve yağlama yapıldı;;192;1;örnek;S-20260715-001;Planlı bakım;Hakan Yıldız
+KV-02;KV-SIK;2026-07-16 20:58;2026-07-16 21:01;K-O09;K-O09;Sıkışan koli alındı, hat yeniden başlatıldı;;3;2;örnek;S-20260716-001;Koli sıkışması;Volkan Şen
+FL-01;FL-FRN;2026-07-17 12:16;2026-07-17 13:03;K-O04;K-HYILDIZ;Fren balatası ayarlandı;;47;1;örnek;S-20260717-001;Fren ayarı bozuk;Hakan Yıldız
+SR-01;SR-SIK;2026-07-19 08:31;2026-07-19 08:45;K-O01;K-O01;Sıkışma giderildi, hat yeniden başlatıldı;;14;1;örnek;S-20260719-001;Sıkışma;Ali Yılmaz
+FL-04;FL-PLN;2026-07-19 10:30;2026-07-19 11:54;K-EYILDIRIM;K-BSAHIN;Periyodik bakım ve yağlama yapıldı;;84;1;örnek;S-20260719-002;Planlı bakım;Burak Şahin
+FL-07;FL-LAS;2026-07-20 03:14;2026-07-20 04:30;K-O13;K-FERDEM;Lastik değiştirildi;;76;3;örnek;S-20260720-001;Lastik hasarı;Fatih Erdem
+FL-06;FL-CAT;2026-07-21 19:38;2026-07-21 21:52;K-O07;K-FERDEM;Çatal ayarı yapıldı, hasarlı palet ayrıldı;;134;2;örnek;S-20260721-001;Çatal hasarı / yükte hasar;Fatih Erdem
+SR-01;SR-ACL;2026-07-22 08:04;2026-07-22 08:21;K-O05;K-MKAYA;Isınma programı tekrar çalıştırıldı;;17;1;örnek;S-20260722-001;Açılışta ısınma / test turu uzun sürdü;Murat Kaya
+FL-01;FL-PLN;2026-07-22 09:48;2026-07-22 12:51;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım yapıldı;;183;1;örnek;S-20260722-002;Planlı bakım;Hakan Yıldız
+ST-01;ST-AYR;2026-07-22 09:58;2026-07-22 10:14;K-O04;K-BSAHIN;Ön gerdirme ayarlandı;;16;1;örnek;S-20260722-003;Gerginlik ayarı bozuk;Burak Şahin
+FL-06;FL-PLN;2026-07-23 09:45;2026-07-23 12:26;K-EYILDIRIM;K-ODEMIR;Periyodik bakım ve yağlama yapıldı;;161;1;örnek;S-20260723-001;Planlı bakım;Oğuz Demir
+FL-07;FL-PLN;2026-07-24 09:20;2026-07-24 11:07;K-EYILDIRIM;K-ECELIK;Periyodik bakım ve yağlama yapıldı;;107;1;örnek;S-20260724-001;Planlı bakım;Emre Çelik
+ST-01;ST-FLM;2026-07-24 19:15;2026-07-24 19:19;K-O10;K-O10;Film yeniden takıldı;;4;2;örnek;S-20260724-002;Film kopması;Derya Tekin
+RT-01;RT-HID;2026-07-25 16:29;2026-07-25 17:19;K-O09;K-FERDEM;Hidrolik hortum değiştirildi;;50;2;örnek;S-20260725-001;Hidrolik kaçak / basınç düşük;Fatih Erdem
+RT-01;RT-PLN;2026-07-28 09:52;2026-07-28 11:50;K-EYILDIRIM;K-ECELIK;Periyodik bakım yapıldı;;118;1;örnek;S-20260728-001;Planlı bakım;Emre Çelik
+ST-01;ST-FLM;2026-07-28 10:35;2026-07-28 10:40;K-O02;K-O02;Film yeniden takıldı;;5;1;örnek;S-20260728-002;Film kopması;Mehmet Kurt
+FL-03;FL-SNS;2026-07-28 20:14;2026-07-28 20:54;K-O10;K-ECELIK;Sensör temizlendi;;40;2;örnek;S-20260728-003;Uyarı ışığı / sensör hatası;Emre Çelik
+KV-02;KV-PLN;2026-07-29 09:10;2026-07-29 10:08;K-EYILDIRIM;K-MKAYA;Periyodik bakım ve yağlama yapıldı;;58;1;örnek;S-20260729-001;Planlı bakım;Murat Kaya
+RT-04;RT-PLN;2026-07-29 09:40;2026-07-29 13:05;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım yapıldı;;205;1;örnek;S-20260729-002;Planlı bakım;Hakan Yıldız
+ST-02;ST-FLM;2026-07-29 16:04;2026-07-29 16:07;K-O07;K-O07;Film yeniden takıldı;;3;2;örnek;S-20260729-003;Film kopması;Hüseyin Kılıç
+FL-07;FL-FRN;2026-07-30 16:31;2026-07-30 18:02;K-O09;K-HYILDIZ;Fren balatası ayarlandı;;91;2;örnek;S-20260730-001;Fren ayarı bozuk;Hakan Yıldız
+SR-01;SR-TRY;2026-07-31 11:15;2026-07-31 12:47;K-O04;K-MKAYA;Tray mekanizması ayarlandı;;92;1;örnek;S-20260731-001;Tray / klape arızası;Murat Kaya
+RT-03;RT-HID;2026-07-31 21:31;2026-07-31 23:28;K-O09;K-SAYDIN;Hidrolik pompa contası değiştirildi;;117;2;örnek;S-20260731-002;Hidrolik kaçak / basınç düşük;Serkan Aydın
+FL-05;FL-PLN;2026-08-01 09:57;2026-08-01 12:04;K-EYILDIRIM;K-SAYDIN;Periyodik bakım yapıldı;;127;1;örnek;S-20260801-001;Planlı bakım;Serkan Aydın
+RT-03;RT-PLN;2026-08-01 09:59;2026-08-01 12:50;K-EYILDIRIM;K-ODEMIR;Periyodik bakım ve yağlama yapıldı;;171;1;örnek;S-20260801-002;Planlı bakım;Oğuz Demir
+FL-01;FL-FRN;2026-08-02 10:15;2026-08-02 10:58;K-O02;K-SAYDIN;Fren balatası ayarlandı;;43;1;örnek;S-20260802-001;Fren ayarı bozuk;Serkan Aydın
+SR-01;SR-SIK;2026-08-02 17:55;2026-08-02 18:15;K-O08;K-O08;Sıkışma giderildi, hat yeniden başlatıldı;;20;2;örnek;S-20260802-002;Sıkışma;Gülay Erdem
+FL-03;FL-PLN;2026-08-03 09:32;2026-08-03 10:58;K-EYILDIRIM;K-MKAYA;Periyodik bakım yapıldı;;86;1;örnek;S-20260803-001;Planlı bakım;Murat Kaya
+SR-01;SR-OKU;2026-08-03 12:18;2026-08-03 12:39;K-O02;K-MKAYA;Okuyucu camı temizlendi;;21;1;örnek;S-20260803-002;Barkod okuyucu hatası (yanlış oluk);Murat Kaya
+FL-01;FL-LAS;2026-08-03 13:46;2026-08-03 14:22;K-O01;K-SAYDIN;Lastik değiştirildi;;36;1;örnek;S-20260803-003;Lastik hasarı;Serkan Aydın
+FL-07;FL-CAT;2026-08-03 16:32;2026-08-03 17:53;K-O06;K-ODEMIR;Çatal değiştirildi;;81;2;örnek;S-20260803-004;Çatal hasarı / yükte hasar;Oğuz Demir
+KV-03;KV-BNT;2026-08-04 00:36;2026-08-04 01:16;K-O11;K-ODEMIR;Bant hizalandı;;40;3;örnek;S-20260804-001;Bant kayması;Oğuz Demir
+FL-07;FL-LAS;2026-08-04 13:05;2026-08-04 16:18;K-O05;K-HYILDIZ;Lastik değiştirildi;;193;1;örnek;S-20260804-002;Lastik hasarı;Hakan Yıldız
+KV-01;KV-PLN;2026-08-05 09:02;2026-08-05 11:21;K-EYILDIRIM;K-ODEMIR;Periyodik bakım yapıldı;;139;1;örnek;S-20260805-001;Planlı bakım;Oğuz Demir
+FL-02;FL-PLN;2026-08-05 09:58;2026-08-05 13:38;K-EYILDIRIM;K-FERDEM;Periyodik bakım yapıldı;;220;1;örnek;S-20260805-002;Planlı bakım;Fatih Erdem
+FL-08;FL-PLN;2026-08-06 10:08;2026-08-06 12:10;K-EYILDIRIM;K-ODEMIR;Periyodik bakım yapıldı;;122;1;örnek;S-20260806-001;Planlı bakım;Oğuz Demir
+RT-03;RT-HID;2026-08-07 10:41;2026-08-07 15:39;K-O02;K-SAYDIN;Hidrolik pompa contası değiştirildi;;298;1;örnek;S-20260807-001;Hidrolik kaçak / basınç düşük;Serkan Aydın
+RT-03;RT-HID;2026-08-07 18:54;2026-08-07 21:29;K-O08;K-HYILDIZ;Basınç valfi ayarlandı;;155;2;örnek;S-20260807-002;Hidrolik kaçak / basınç düşük;Hakan Yıldız
+FL-02;FL-LAS;2026-08-07 22:28;2026-08-08 00:20;K-O08;K-HYILDIZ;Jant somunları sıkıldı, lastik kontrol edildi;;112;2;örnek;S-20260807-003;Lastik hasarı;Hakan Yıldız
+KV-02;KV-BNT;2026-08-08 10:43;2026-08-08 11:17;K-O05;K-BSAHIN;Bant hizalandı;;34;1;örnek;S-20260808-001;Bant kayması;Burak Şahin
+SR-01;SR-SIK;2026-08-11 21:44;2026-08-11 21:54;K-O08;K-O08;Sıkışma giderildi, hat yeniden başlatıldı;;10;2;örnek;S-20260811-001;Sıkışma;Gülay Erdem
+KV-03;KV-SIK;2026-08-12 02:00;2026-08-12 02:07;K-O13;K-O13;Sıkışan koli alındı, hat yeniden başlatıldı;;7;3;örnek;S-20260812-001;Koli sıkışması;Sibel Avcı
+SR-01;SR-PLN;2026-08-12 09:43;2026-08-12 12:23;K-EYILDIRIM;K-ODEMIR;Periyodik bakım yapıldı;;160;1;örnek;S-20260812-002;Planlı bakım;Oğuz Demir
+FL-05;FL-LAS;2026-08-12 19:44;2026-08-12 20:12;K-O06;K-HYILDIZ;Lastik değiştirildi;;28;2;örnek;S-20260812-003;Lastik hasarı;Hakan Yıldız
+ST-01;ST-FLM;2026-08-13 13:14;2026-08-13 13:19;K-O02;K-O02;Film yeniden takıldı;;5;1;örnek;S-20260813-001;Film kopması;Mehmet Kurt
+RT-02;RT-MAS;2026-08-14 01:33;2026-08-14 03:42;K-O13;K-SAYDIN;Direk zinciri gerildi ve yağlandı;;129;3;örnek;S-20260814-001;Direk zinciri / kaldırma sorunu;Serkan Aydın
+RT-02;RT-PLN;2026-08-15 10:05;2026-08-15 12:22;K-EYILDIRIM;K-MKAYA;Periyodik bakım ve yağlama yapıldı;;137;1;örnek;S-20260815-001;Planlı bakım;Murat Kaya
+SR-01;SR-SIK;2026-08-15 10:06;2026-08-15 10:16;K-O01;K-O01;Sıkışma giderildi, hat yeniden başlatıldı;;10;1;örnek;S-20260815-002;Sıkışma;Ali Yılmaz
+ST-02;ST-PLN;2026-08-17 09:03;2026-08-17 13:12;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım yapıldı;;249;1;örnek;S-20260817-001;Planlı bakım;Hakan Yıldız
+FL-04;FL-PLN;2026-08-18 09:16;2026-08-18 10:48;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım ve yağlama yapıldı;;92;1;örnek;S-20260818-001;Planlı bakım;Hakan Yıldız
+SR-01;SR-SIK;2026-08-19 16:28;2026-08-19 16:36;K-O07;K-O07;Sıkışma giderildi, hat yeniden başlatıldı;;8;2;örnek;S-20260819-001;Sıkışma;Hüseyin Kılıç
+SR-01;SR-SIK;2026-08-20 13:44;2026-08-20 14:05;K-O01;K-O01;Sıkışma giderildi, hat yeniden başlatıldı;;21;1;örnek;S-20260820-001;Sıkışma;Ali Yılmaz
+FL-06;FL-PLN;2026-08-22 09:51;2026-08-22 12:58;K-EYILDIRIM;K-ODEMIR;Periyodik bakım ve yağlama yapıldı;;187;1;örnek;S-20260822-001;Planlı bakım;Oğuz Demir
+RT-03;RT-PLN;2026-08-23 09:16;2026-08-23 11:32;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım ve yağlama yapıldı;;136;1;örnek;S-20260823-001;Planlı bakım;Hakan Yıldız
+SR-01;SR-ACL;2026-08-23 09:19;2026-08-23 09:42;K-O05;K-MKAYA;Isınma programı tekrar çalıştırıldı;;23;1;örnek;S-20260823-002;Açılışta ısınma / test turu uzun sürdü;Murat Kaya
+FL-07;FL-PLN;2026-08-23 10:27;2026-08-23 11:39;K-EYILDIRIM;K-SAYDIN;Periyodik bakım yapıldı;;72;1;örnek;S-20260823-003;Planlı bakım;Serkan Aydın
+ST-01;ST-FLM;2026-08-24 20:56;2026-08-24 21:07;K-O10;K-O10;Film yeniden takıldı;;11;2;örnek;S-20260824-001;Film kopması;Derya Tekin
+KV-03;KV-PLN;2026-08-25 09:20;2026-08-25 09:59;K-EYILDIRIM;K-SAYDIN;Periyodik bakım yapıldı;;39;1;örnek;S-20260825-001;Planlı bakım;Serkan Aydın
+FL-01;FL-LAS;2026-08-25 16:32;2026-08-25 17:24;K-O07;K-HYILDIZ;Jant somunları sıkıldı, lastik kontrol edildi;;52;2;örnek;S-20260825-002;Lastik hasarı;Hakan Yıldız
+FL-01;FL-PLN;2026-08-26 10:00;2026-08-26 14:44;K-EYILDIRIM;K-ODEMIR;Periyodik bakım ve yağlama yapıldı;;284;1;örnek;S-20260826-001;Planlı bakım;Oğuz Demir
+RT-01;RT-PLN;2026-08-27 09:29;2026-08-27 12:13;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım yapıldı;;164;1;örnek;S-20260827-001;Planlı bakım;Hakan Yıldız
+RT-04;RT-PLN;2026-08-28 09:06;2026-08-28 10:00;K-EYILDIRIM;K-SAYDIN;Periyodik bakım ve yağlama yapıldı;;54;1;örnek;S-20260828-001;Planlı bakım;Serkan Aydın
+FL-02;FL-PLN;2026-08-28 10:04;2026-08-28 13:17;K-EYILDIRIM;K-ECELIK;Periyodik bakım yapıldı;;193;1;örnek;S-20260828-002;Planlı bakım;Emre Çelik
+KV-01;KV-BNT;2026-08-29 09:37;2026-08-29 10:44;K-O04;K-ODEMIR;Bant hizalandı;;67;1;örnek;S-20260829-001;Bant kayması;Oğuz Demir
+FL-05;FL-PLN;2026-08-31 09:05;2026-08-31 11:32;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım ve yağlama yapıldı;;147;1;örnek;S-20260831-001;Planlı bakım;Hakan Yıldız
+SR-01;SR-TRY;2026-08-31 14:43;2026-08-31 15:59;K-O02;K-MKAYA;Tray mekanizması ayarlandı;;76;1;örnek;S-20260831-002;Tray / klape arızası;Murat Kaya
+FL-03;FL-PLN;2026-09-02 09:14;2026-09-02 10:41;K-EYILDIRIM;K-BSAHIN;Periyodik bakım ve yağlama yapıldı;;87;1;örnek;S-20260902-001;Planlı bakım;Burak Şahin
+SR-01;SR-SIK;2026-09-02 20:34;2026-09-02 20:41;K-O10;K-O10;Sıkışma giderildi, hat yeniden başlatıldı;;7;2;örnek;S-20260902-002;Sıkışma;Derya Tekin
+RT-02;RT-PLN;2026-09-03 09:09;2026-09-03 10:22;K-EYILDIRIM;K-ECELIK;Periyodik bakım yapıldı;;73;1;örnek;S-20260903-001;Planlı bakım;Emre Çelik
+RT-04;RT-HID;2026-09-07 12:00;2026-09-07 13:19;K-O02;K-SAYDIN;Hidrolik pompa contası değiştirildi;;79;1;örnek;S-20260907-001;Hidrolik kaçak / basınç düşük;Serkan Aydın
+SR-01;SR-TRY;2026-09-07 12:41;2026-09-07 13:26;K-O05;K-MKAYA;Tray mekanizması ayarlandı;;45;1;örnek;S-20260907-002;Tray / klape arızası;Murat Kaya
+FL-03;FL-SNS;2026-09-08 00:43;2026-09-08 01:02;K-O13;K-ODEMIR;Sensör temizlendi;;19;3;örnek;S-20260908-001;Uyarı ışığı / sensör hatası;Oğuz Demir
+SR-01;SR-PLN;2026-09-11 10:25;2026-09-11 12:26;K-EYILDIRIM;K-MKAYA;Periyodik bakım ve yağlama yapıldı;;121;1;örnek;S-20260911-001;Planlı bakım;Murat Kaya
+KV-01;KV-FTS;2026-09-11 17:14;2026-09-11 18:37;K-O09;K-ODEMIR;Fotosel değiştirildi;;83;2;örnek;S-20260911-002;Fotosel arızası;Oğuz Demir
+KV-02;KV-PLN;2026-09-12 09:26;2026-09-12 11:01;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım yapıldı;;95;1;örnek;S-20260912-001;Planlı bakım;Hakan Yıldız
+FL-08;FL-PLN;2026-09-13 10:01;2026-09-13 11:17;K-EYILDIRIM;K-SAYDIN;Periyodik bakım yapıldı;;76;1;örnek;S-20260913-001;Planlı bakım;Serkan Aydın
+FL-06;FL-PLN;2026-09-13 10:12;2026-09-13 12:29;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım ve yağlama yapıldı;;137;1;örnek;S-20260913-002;Planlı bakım;Hakan Yıldız
+ST-01;ST-PLN;2026-09-13 10:30;2026-09-13 11:35;K-EYILDIRIM;K-BSAHIN;Periyodik bakım yapıldı;;65;1;örnek;S-20260913-003;Planlı bakım;Burak Şahin
+KV-02;KV-FTS;2026-09-16 02:21;2026-09-16 02:44;K-O13;K-ODEMIR;Fotosel değiştirildi;;23;3;örnek;S-20260916-001;Fotosel arızası;Oğuz Demir
+KV-02;KV-SIK;2026-09-17 09:40;2026-09-17 09:44;K-O02;K-O02;Sıkışan koli alındı, hat yeniden başlatıldı;;4;1;örnek;S-20260917-001;Koli sıkışması;Mehmet Kurt
+FL-04;FL-PLN;2026-09-17 09:52;2026-09-17 12:22;K-EYILDIRIM;K-SAYDIN;Periyodik bakım yapıldı;;150;1;örnek;S-20260917-002;Planlı bakım;Serkan Aydın
+KV-01;KV-HIZ;2026-09-19 02:12;2026-09-19 03:04;K-O11;K-MKAYA;Makaralar yağlandı;;52;3;örnek;S-20260919-001;Hat yavaş çalışıyor;Murat Kaya
+KV-01;KV-PLN;2026-09-19 09:07;2026-09-19 11:10;K-EYILDIRIM;K-ODEMIR;Periyodik bakım ve yağlama yapıldı;;123;1;örnek;S-20260919-002;Planlı bakım;Oğuz Demir
+KV-01;KV-SIK;2026-09-20 10:17;2026-09-20 10:25;K-O03;K-O03;Sıkışan koli alındı, hat yeniden başlatıldı;;8;1;örnek;S-20260920-001;Koli sıkışması;Fatma Doğan
+FL-01;FL-PLN;2026-09-20 10:30;2026-09-20 12:55;K-EYILDIRIM;K-ODEMIR;Periyodik bakım yapıldı;;145;1;örnek;S-20260920-002;Planlı bakım;Oğuz Demir
+FL-05;FL-AKU;2026-09-21 01:07;2026-09-21 02:52;K-O12;K-BSAHIN;Akü kablosu ve pabucu yenilendi;;105;3;örnek;S-20260921-001;Akü soketi / kablosu hasarlı;Burak Şahin
+FL-07;FL-SNS;2026-09-21 08:32;2026-09-21 09:29;K-O05;K-UTEKIN;Hata kodu silindi, test edildi;;57;1;örnek;S-20260921-002;Uyarı ışığı / sensör hatası;Uğur Tekin
+SR-01;SR-ACL;2026-09-21 09:49;2026-09-21 10:48;K-O05;K-MKAYA;Isınma programı tekrar çalıştırıldı;;59;1;örnek;S-20260921-003;Açılışta ısınma / test turu uzun sürdü;Murat Kaya
+KV-03;KV-SIK;2026-09-23 18:13;2026-09-23 18:26;K-O10;K-O10;Sıkışan koli alındı, hat yeniden başlatıldı;;13;2;örnek;S-20260923-001;Koli sıkışması;Derya Tekin
+RT-01;RT-HID;2026-09-24 08:33;2026-09-24 11:22;K-O03;K-SAYDIN;Basınç valfi ayarlandı;;169;1;örnek;S-20260924-001;Hidrolik kaçak / basınç düşük;Serkan Aydın
+SR-01;SR-TRY;2026-09-24 18:14;2026-09-24 20:43;K-O07;K-MKAYA;Tray mekanizması ayarlandı;;149;2;örnek;S-20260924-002;Tray / klape arızası;Murat Kaya
+RT-03;RT-HID;2026-09-25 20:12;2026-09-25 22:41;K-O09;K-ECELIK;Hidrolik hortum değiştirildi;;149;2;örnek;S-20260925-001;Hidrolik kaçak / basınç düşük;Emre Çelik
+KV-03;KV-PLN;2026-09-26 09:01;2026-09-26 13:04;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım ve yağlama yapıldı;;243;1;örnek;S-20260926-001;Planlı bakım;Hakan Yıldız
+RT-04;RT-PLN;2026-09-27 09:30;2026-09-27 11:56;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım ve yağlama yapıldı;;146;1;örnek;S-20260927-001;Planlı bakım;Hakan Yıldız
+KV-03;KV-BNT;2026-09-27 10:14;2026-09-27 10:37;K-O03;K-SAYDIN;Bant gerginliği ayarlandı;;23;1;örnek;S-20260927-002;Bant kayması;Serkan Aydın
+RT-04;RT-AYR;2026-09-28 01:43;2026-09-28 02:45;K-O12;K-UTEKIN;Yükseklik limitleri yeniden ayarlandı;;62;3;örnek;S-20260928-001;Kaldırma yüksekliği ayarı;Uğur Tekin
+FL-08;FL-PLN;2026-09-29 09:22;2026-09-29 10:54;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım ve yağlama yapıldı;;92;1;örnek;S-20260929-001;Planlı bakım;Hakan Yıldız
+KV-01;KV-SIK;2026-09-30 16:22;2026-09-30 16:25;K-O10;K-O10;Sıkışan koli alındı, hat yeniden başlatıldı;;3;2;örnek;S-20260930-001;Koli sıkışması;Derya Tekin
+RT-03;RT-PLN;2026-10-01 10:29;2026-10-01 11:30;K-EYILDIRIM;K-SAYDIN;Periyodik bakım yapıldı;;61;1;örnek;S-20261001-001;Planlı bakım;Serkan Aydın
+FL-03;FL-PLN;2026-10-02 09:04;2026-10-02 13:50;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım ve yağlama yapıldı;;286;1;örnek;S-20261002-001;Planlı bakım;Hakan Yıldız
+RT-02;RT-PLN;2026-10-03 09:00;2026-10-03 10:40;K-EYILDIRIM;K-BSAHIN;Periyodik bakım yapıldı;;100;1;örnek;S-20261003-001;Planlı bakım;Burak Şahin
+RT-01;RT-PLN;2026-10-03 09:09;2026-10-03 16:42;K-EYILDIRIM;K-SAYDIN;Periyodik bakım yapıldı;;453;1;örnek;S-20261003-002;Planlı bakım;Serkan Aydın
+FL-07;FL-PLN;2026-10-03 10:00;2026-10-03 13:18;K-EYILDIRIM;K-SAYDIN;Periyodik bakım yapıldı;;198;1;örnek;S-20261003-003;Planlı bakım;Serkan Aydın
+KV-02;KV-SIK;2026-10-04 09:38;2026-10-04 09:48;K-O03;K-O03;Sıkışan koli alındı, hat yeniden başlatıldı;;10;1;örnek;S-20261004-001;Koli sıkışması;Fatma Doğan
+FL-02;FL-PLN;2026-10-09 09:51;2026-10-09 12:47;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım ve yağlama yapıldı;;176;1;örnek;S-20261009-001;Planlı bakım;Hakan Yıldız
+KV-01;KV-SIK;2026-10-10 16:10;2026-10-10 16:22;K-O07;K-O07;Sıkışan koli alındı, hat yeniden başlatıldı;;12;2;örnek;S-20261010-001;Koli sıkışması;Hüseyin Kılıç
+RT-03;RT-SNS;2026-10-11 08:39;2026-10-11 09:44;K-O02;K-ODEMIR;Sensör değiştirildi;;65;1;örnek;S-20261011-001;Yükseklik sensörü hatası;Oğuz Demir
+FL-05;FL-PLN;2026-10-11 09:41;2026-10-11 12:59;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım ve yağlama yapıldı;;198;1;örnek;S-20261011-002;Planlı bakım;Hakan Yıldız
+KV-02;KV-BNT;2026-10-12 12:12;2026-10-12 13:03;K-O01;K-ODEMIR;Bant gerginliği ayarlandı;;51;1;örnek;S-20261012-001;Bant kayması;Oğuz Demir
+KV-01;KV-HIZ;2026-10-12 13:49;2026-10-12 14:58;K-O03;K-UTEKIN;Makaralar yağlandı;;69;1;örnek;S-20261012-002;Hat yavaş çalışıyor;Uğur Tekin
+SR-01;SR-TRY;2026-10-14 12:37;2026-10-14 13:38;K-O03;K-MKAYA;Klape motoru değiştirildi;;61;1;örnek;S-20261014-001;Tray / klape arızası;Murat Kaya
+SR-01;SR-TRY;2026-10-14 21:08;2026-10-14 22:46;K-O08;K-MKAYA;Klape motoru değiştirildi;;98;2;örnek;S-20261014-002;Tray / klape arızası;Murat Kaya
+SR-01;SR-OKU;2026-10-15 17:09;2026-10-15 18:09;K-O09;K-MKAYA;Okuyucu değiştirildi;;60;2;örnek;S-20261015-001;Barkod okuyucu hatası (yanlış oluk);Murat Kaya
+ST-02;ST-AYR;2026-10-16 09:02;2026-10-16 09:53;K-O02;K-ODEMIR;Ön gerdirme ayarlandı;;51;1;örnek;S-20261016-001;Gerginlik ayarı bozuk;Oğuz Demir
+ST-02;ST-PLN;2026-10-16 09:30;2026-10-16 10:51;K-EYILDIRIM;K-SAYDIN;Periyodik bakım yapıldı;;81;1;örnek;S-20261016-002;Planlı bakım;Serkan Aydın
+ST-02;ST-FLM;2026-10-20 11:06;2026-10-20 11:11;K-O02;K-O02;Film yeniden takıldı;;5;1;örnek;S-20261020-001;Film kopması;Mehmet Kurt
+RT-04;RT-SNS;2026-10-20 18:52;2026-10-20 19:20;K-O08;K-ECELIK;Sensör değiştirildi;;28;2;örnek;S-20261020-002;Yükseklik sensörü hatası;Emre Çelik
+SR-01;SR-TRY;2026-10-21 13:32;2026-10-21 20:39;K-O01;K-HYILDIZ;Klape motoru değiştirildi;;427;1;örnek;S-20261021-001;Tray / klape arızası;Hakan Yıldız
+SR-01;SR-PLN;2026-10-22 09:46;2026-10-22 12:05;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım yapıldı;;139;1;örnek;S-20261022-001;Planlı bakım;Hakan Yıldız
+RT-03;RT-PLN;2026-10-22 10:20;2026-10-22 12:15;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım yapıldı;;115;1;örnek;S-20261022-002;Planlı bakım;Hakan Yıldız
+ST-01;ST-FLM;2026-10-22 19:59;2026-10-22 20:03;K-O08;K-O08;Film yeniden takıldı;;4;2;örnek;S-20261022-003;Film kopması;Gülay Erdem
+KV-03;KV-FTS;2026-10-22 21:32;2026-10-22 21:43;K-O06;K-UTEKIN;Fotosel temizlendi;;11;2;örnek;S-20261022-004;Fotosel arızası;Uğur Tekin
+KV-01;KV-SIK;2026-10-23 08:34;2026-10-23 08:48;K-O02;K-O02;Sıkışan koli alındı, hat yeniden başlatıldı;;14;1;örnek;S-20261023-001;Koli sıkışması;Mehmet Kurt
+FL-06;FL-PLN;2026-10-23 09:38;2026-10-23 10:26;K-EYILDIRIM;K-SAYDIN;Periyodik bakım yapıldı;;48;1;örnek;S-20261023-002;Planlı bakım;Serkan Aydın
+FL-08;FL-FRN;2026-10-23 16:32;2026-10-23 17:44;K-O06;K-FERDEM;Fren balatası ayarlandı;;72;2;örnek;S-20261023-003;Fren ayarı bozuk;Fatih Erdem
+RT-03;RT-AKU;2026-10-24 10:36;2026-10-24 13:18;K-O01;K-ECELIK;Akü soketi değiştirildi;;162;1;örnek;S-20261024-001;Akü soketi / kablosu hasarlı;Emre Çelik
+RT-04;RT-HID;2026-10-24 11:05;2026-10-24 11:51;K-O03;K-SAYDIN;Basınç valfi ayarlandı;;46;1;örnek;S-20261024-002;Hidrolik kaçak / basınç düşük;Serkan Aydın
+ST-01;ST-FLM;2026-10-25 08:39;2026-10-25 08:43;K-O05;K-O05;Film yeniden takıldı;;4;1;örnek;S-20261025-001;Film kopması;Zeynep Polat
+FL-07;FL-FRN;2026-10-26 02:40;2026-10-26 03:21;K-O13;K-FERDEM;Fren hidroliği havası alındı;;41;3;örnek;S-20261026-001;Fren ayarı bozuk;Fatih Erdem
+RT-01;RT-PLN;2026-10-26 09:36;2026-10-26 12:10;K-EYILDIRIM;K-SAYDIN;Periyodik bakım ve yağlama yapıldı;;154;1;örnek;S-20261026-002;Planlı bakım;Serkan Aydın
+FL-04;FL-PLN;2026-10-26 09:49;2026-10-26 15:37;K-EYILDIRIM;K-ECELIK;Periyodik bakım ve yağlama yapıldı;;348;1;örnek;S-20261026-003;Planlı bakım;Emre Çelik
+FL-02;FL-PLN;2026-10-27 09:45;2026-10-27 14:35;K-EYILDIRIM;K-ODEMIR;Periyodik bakım yapıldı;;290;1;örnek;S-20261027-001;Planlı bakım;Oğuz Demir
+KV-02;KV-PLN;2026-10-27 09:46;2026-10-27 11:46;K-EYILDIRIM;K-SAYDIN;Periyodik bakım ve yağlama yapıldı;;120;1;örnek;S-20261027-002;Planlı bakım;Serkan Aydın
+FL-01;FL-PLN;2026-10-27 10:15;2026-10-27 13:20;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım yapıldı;;185;1;örnek;S-20261027-003;Planlı bakım;Hakan Yıldız
+FL-07;FL-PLN;2026-10-27 10:21;2026-10-27 11:17;K-EYILDIRIM;K-SAYDIN;Periyodik bakım ve yağlama yapıldı;;56;1;örnek;S-20261027-004;Planlı bakım;Serkan Aydın
+RT-04;RT-PLN;2026-10-27 10:24;2026-10-27 13:49;K-EYILDIRIM;K-SAYDIN;Periyodik bakım ve yağlama yapıldı;;205;1;örnek;S-20261027-005;Planlı bakım;Serkan Aydın
+FL-02;FL-SNS;2026-10-27 18:09;2026-10-27 18:42;K-O10;K-UTEKIN;Hata kodu silindi, test edildi;;33;2;örnek;S-20261027-006;Uyarı ışığı / sensör hatası;Uğur Tekin
+KV-02;KV-SIK;2026-10-27 21:31;2026-10-27 21:51;K-O06;K-O06;Sıkışan koli alındı, hat yeniden başlatıldı;;20;2;örnek;S-20261027-007;Koli sıkışması;Cem Öz
+FL-08;FL-PLN;2026-10-29 10:00;2026-10-29 10:57;K-EYILDIRIM;K-SAYDIN;Periyodik bakım ve yağlama yapıldı;;57;1;örnek;S-20261029-001;Planlı bakım;Serkan Aydın
+FL-05;FL-PLN;2026-10-30 09:39;2026-10-30 11:32;K-EYILDIRIM;K-ODEMIR;Periyodik bakım yapıldı;;113;1;örnek;S-20261030-001;Planlı bakım;Oğuz Demir
+FL-03;FL-PLN;2026-11-01 09:51;2026-11-01 13:46;K-EYILDIRIM;K-BSAHIN;Periyodik bakım yapıldı;;235;1;örnek;S-20261101-001;Planlı bakım;Burak Şahin
+RT-02;RT-PLN;2026-11-02 10:00;2026-11-02 11:39;K-EYILDIRIM;K-ODEMIR;Periyodik bakım yapıldı;;99;1;örnek;S-20261102-001;Planlı bakım;Oğuz Demir
+RT-04;RT-SNS;2026-11-02 13:56;2026-11-02 14:44;K-O03;K-UTEKIN;Sensör temizlendi ve kalibre edildi;;48;1;örnek;S-20261102-002;Yükseklik sensörü hatası;Uğur Tekin
+KV-01;KV-SIK;2026-11-03 09:21;2026-11-03 09:35;K-O03;K-O03;Sıkışan koli alındı, hat yeniden başlatıldı;;14;1;örnek;S-20261103-001;Koli sıkışması;Fatma Doğan
+KV-01;KV-PLN;2026-11-03 09:38;2026-11-03 11:56;K-EYILDIRIM;K-SAYDIN;Periyodik bakım yapıldı;;138;1;örnek;S-20261103-002;Planlı bakım;Serkan Aydın
+SR-01;SR-ACL;2026-11-03 11:09;2026-11-03 11:29;K-O01;K-MKAYA;Açılış testi tamamlandı;;20;1;örnek;S-20261103-003;Açılışta ısınma / test turu uzun sürdü;Murat Kaya
+KV-01;KV-SIK;2026-11-03 14:29;2026-11-03 14:44;K-O01;K-O01;Sıkışan koli alındı, hat yeniden başlatıldı;;15;1;örnek;S-20261103-004;Koli sıkışması;Ali Yılmaz
+KV-03;KV-BNT;2026-11-07 20:38;2026-11-07 21:32;K-O07;K-SAYDIN;Bant hizalandı;;54;2;örnek;S-20261107-001;Bant kayması;Serkan Aydın
+RT-01;RT-HID;2026-11-09 15:24;2026-11-09 18:58;K-O05;K-ECELIK;Hidrolik hortum değiştirildi;;214;1;örnek;S-20261109-001;Hidrolik kaçak / basınç düşük;Emre Çelik
+FL-03;FL-LAS;2026-11-09 20:34;2026-11-09 21:24;K-O09;K-ECELIK;Lastik değiştirildi;;50;2;örnek;S-20261109-002;Lastik hasarı;Emre Çelik
+KV-02;KV-SIK;2026-11-09 21:49;2026-11-09 22:02;K-O06;K-O06;Sıkışan koli alındı, hat yeniden başlatıldı;;13;2;örnek;S-20261109-003;Koli sıkışması;Cem Öz
+KV-01;KV-HIZ;2026-11-10 09:19;2026-11-10 10:07;K-O02;K-UTEKIN;Sürücü (inverter) ayarı düzeltildi;;48;1;örnek;S-20261110-001;Hat yavaş çalışıyor;Uğur Tekin
+KV-03;KV-PLN;2026-11-10 09:32;2026-11-10 11:42;K-EYILDIRIM;K-MKAYA;Periyodik bakım ve yağlama yapıldı;;130;1;örnek;S-20261110-002;Planlı bakım;Murat Kaya
+SR-01;SR-PLN;2026-11-10 09:37;2026-11-10 12:41;K-EYILDIRIM;K-MKAYA;Periyodik bakım ve yağlama yapıldı;;184;1;örnek;S-20261110-003;Planlı bakım;Murat Kaya
+FL-05;FL-CAT;2026-11-10 09:38;2026-11-10 10:27;K-O02;K-MKAYA;Çatal ayarı yapıldı, hasarlı palet ayrıldı;;49;1;örnek;S-20261110-004;Çatal hasarı / yükte hasar;Murat Kaya
+SR-01;SR-OKU;2026-11-10 10:30;2026-11-10 10:57;K-O04;K-MKAYA;Okuyucu değiştirildi;;27;1;örnek;S-20261110-005;Barkod okuyucu hatası (yanlış oluk);Murat Kaya
+SR-01;SR-SIK;2026-11-10 12:56;2026-11-10 13:01;K-O03;K-O03;Sıkışma giderildi, hat yeniden başlatıldı;;5;1;örnek;S-20261110-006;Sıkışma;Fatma Doğan
+ST-01;ST-PLN;2026-11-12 09:15;2026-11-12 11:14;K-EYILDIRIM;K-ODEMIR;Periyodik bakım ve yağlama yapıldı;;119;1;örnek;S-20261112-001;Planlı bakım;Oğuz Demir
+FL-06;FL-PLN;2026-11-12 09:22;2026-11-12 11:06;K-EYILDIRIM;K-MKAYA;Periyodik bakım ve yağlama yapıldı;;104;1;örnek;S-20261112-002;Planlı bakım;Murat Kaya
+SR-01;SR-SIK;2026-11-13 12:44;2026-11-13 13:04;K-O01;K-O01;Sıkışma giderildi, hat yeniden başlatıldı;;20;1;örnek;S-20261113-001;Sıkışma;Ali Yılmaz
+RT-03;RT-HID;2026-11-13 14:11;2026-11-13 19:44;K-O01;K-HYILDIZ;Basınç valfi ayarlandı;;333;1;örnek;S-20261113-002;Hidrolik kaçak / basınç düşük;Hakan Yıldız
+RT-03;RT-HID;2026-11-13 19:27;2026-11-13 20:34;K-O09;K-ECELIK;Hidrolik hortum değiştirildi;;67;2;örnek;S-20261113-003;Hidrolik kaçak / basınç düşük;Emre Çelik
+ST-01;ST-FLM;2026-11-13 19:35;2026-11-13 19:42;K-O09;K-O09;Film yeniden takıldı;;7;2;örnek;S-20261113-004;Film kopması;Volkan Şen
+KV-02;KV-SIK;2026-11-14 00:36;2026-11-14 00:40;K-O12;K-O12;Sıkışan koli alındı, hat yeniden başlatıldı;;4;3;örnek;S-20261114-001;Koli sıkışması;Rıza Bulut
+RT-02;RT-AYR;2026-11-14 17:54;2026-11-14 18:12;K-O06;K-ECELIK;Yükseklik limitleri yeniden ayarlandı;;18;2;örnek;S-20261114-002;Kaldırma yüksekliği ayarı;Emre Çelik
+FL-04;FL-PLN;2026-11-16 10:23;2026-11-16 13:06;K-EYILDIRIM;K-SAYDIN;Periyodik bakım yapıldı;;163;1;örnek;S-20261116-001;Planlı bakım;Serkan Aydın
+FL-07;FL-HID;2026-11-16 21:14;2026-11-16 23:59;K-O09;K-HYILDIZ;Silindir contası değiştirildi;;165;2;örnek;S-20261116-002;Hidrolik kaçak;Hakan Yıldız
+ST-01;ST-FLM;2026-11-17 09:09;2026-11-17 09:16;K-O01;K-O01;Film yeniden takıldı;;7;1;örnek;S-20261117-001;Film kopması;Ali Yılmaz
+FL-06;FL-CAT;2026-11-18 14:50;2026-11-18 15:57;K-O04;K-HYILDIZ;Çatal değiştirildi;;67;1;örnek;S-20261118-001;Çatal hasarı / yükte hasar;Hakan Yıldız
+FL-01;FL-PLN;2026-11-19 09:20;2026-11-19 11:27;K-EYILDIRIM;K-SAYDIN;Periyodik bakım yapıldı;;127;1;örnek;S-20261119-001;Planlı bakım;Serkan Aydın
+KV-02;KV-SIK;2026-11-19 13:53;2026-11-19 13:58;K-O01;K-O01;Sıkışan koli alındı, hat yeniden başlatıldı;;5;1;örnek;S-20261119-002;Koli sıkışması;Ali Yılmaz
+KV-03;KV-SIK;2026-11-19 17:32;2026-11-19 17:39;K-O07;K-O07;Sıkışan koli alındı, hat yeniden başlatıldı;;7;2;örnek;S-20261119-003;Koli sıkışması;Hüseyin Kılıç
+FL-06;FL-SNS;2026-11-19 20:00;2026-11-19 20:17;K-O09;K-ECELIK;Sensör kablosu değiştirildi;;17;2;örnek;S-20261119-004;Uyarı ışığı / sensör hatası;Emre Çelik
+FL-08;FL-AKU;2026-11-19 22:20;2026-11-19 23:35;K-O08;K-ODEMIR;Akü soketi değiştirildi;;75;2;örnek;S-20261119-005;Akü soketi / kablosu hasarlı;Oğuz Demir
+RT-03;RT-PLN;2026-11-21 10:00;2026-11-21 12:55;K-EYILDIRIM;K-SAYDIN;Periyodik bakım ve yağlama yapıldı;;175;1;örnek;S-20261121-001;Planlı bakım;Serkan Aydın
+SR-01;SR-TRY;2026-11-21 16:51;2026-11-21 18:56;K-O09;K-MKAYA;Klape motoru değiştirildi;;125;2;örnek;S-20261121-002;Tray / klape arızası;Murat Kaya
+FL-03;FL-SNS;2026-11-23 14:26;2026-11-23 15:04;K-O01;K-UTEKIN;Hata kodu silindi, test edildi;;38;1;örnek;S-20261123-001;Uyarı ışığı / sensör hatası;Uğur Tekin
+KV-01;KV-SIK;2026-11-24 01:55;2026-11-24 02:08;K-O11;K-O11;Sıkışan koli alındı, hat yeniden başlatıldı;;13;3;örnek;S-20261124-001;Koli sıkışması;İsmail Uçar
+SR-01;SR-TRY;2026-11-24 18:41;2026-11-24 19:50;K-O08;K-MKAYA;Tray mekanizması ayarlandı;;69;2;örnek;S-20261124-002;Tray / klape arızası;Murat Kaya
+KV-01;KV-BNT;2026-11-25 01:16;2026-11-25 01:50;K-O11;K-FERDEM;Bant gerginliği ayarlandı;;34;3;örnek;S-20261125-001;Bant kayması;Fatih Erdem
+RT-01;RT-PLN;2026-11-25 10:06;2026-11-25 10:57;K-EYILDIRIM;K-SAYDIN;Periyodik bakım yapıldı;;51;1;örnek;S-20261125-002;Planlı bakım;Serkan Aydın
+FL-02;FL-PLN;2026-11-26 09:36;2026-11-26 11:46;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım yapıldı;;130;1;örnek;S-20261126-001;Planlı bakım;Hakan Yıldız
+KV-01;KV-SIK;2026-11-27 10:59;2026-11-27 11:06;K-O01;K-O01;Sıkışan koli alındı, hat yeniden başlatıldı;;7;1;örnek;S-20261127-001;Koli sıkışması;Ali Yılmaz
+FL-08;FL-PLN;2026-11-28 09:08;2026-11-28 10:59;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım ve yağlama yapıldı;;111;1;örnek;S-20261128-001;Planlı bakım;Hakan Yıldız
+KV-03;KV-FTS;2026-11-28 19:05;2026-11-28 20:03;K-O09;K-HYILDIZ;Fotosel temizlendi;;58;2;örnek;S-20261128-002;Fotosel arızası;Hakan Yıldız
+ST-01;ST-FLM;2026-11-29 19:33;2026-11-29 19:36;K-O06;K-O06;Film yeniden takıldı;;3;2;örnek;S-20261129-001;Film kopması;Cem Öz
+KV-03;KV-BNT;2026-11-30 00:59;2026-11-30 01:25;K-O14;K-ODEMIR;Bant gerginliği ayarlandı;;26;3;örnek;S-20261130-001;Bant kayması;Oğuz Demir
+KV-01;KV-BNT;2026-11-30 13:47;2026-11-30 13:57;K-O01;K-SAYDIN;Bant gerginliği ayarlandı;;10;1;örnek;S-20261130-002;Bant kayması;Serkan Aydın
+KV-02;KV-BNT;2026-12-01 04:04;2026-12-01 04:56;K-O12;K-UTEKIN;Bant hizalandı;;52;3;örnek;S-20261201-001;Bant kayması;Uğur Tekin
+FL-03;FL-PLN;2026-12-01 10:28;2026-12-01 13:46;K-EYILDIRIM;K-HYILDIZ;Periyodik bakım yapıldı;;198;1;örnek;S-20261201-002;Planlı bakım;Hakan Yıldız
+FL-07;FL-PLN;2026-12-01 10:29;2026-12-01 12:51;K-EYILDIRIM;K-ODEMIR;Periyodik bakım yapıldı;;142;1;örnek;S-20261201-003;Planlı bakım;Oğuz Demir
+RT-02;RT-HID;2026-12-02 00:23;2026-12-02 02:49;K-O11;K-FERDEM;Basınç valfi ayarlandı;;146;3;örnek;S-20261202-001;Hidrolik kaçak / basınç düşük;Fatih Erdem
+RT-02;RT-PLN;2026-12-02 09:18;2026-12-02 11:42;K-EYILDIRIM;K-ODEMIR;Periyodik bakım yapıldı;;144;1;örnek;S-20261202-002;Planlı bakım;Oğuz Demir
+FL-04;FL-LAS;2026-12-06 18:09;2026-12-06 19:30;K-O09;K-BSAHIN;Jant somunları sıkıldı, lastik kontrol edildi;;81;2;örnek;S-20261206-001;Lastik hasarı;Burak Şahin
+RT-04;RT-MAS;2026-12-07 02:08;2026-12-07 04:05;K-O11;K-HYILDIZ;Direk zinciri gerildi ve yağlandı;;117;3;örnek;S-20261207-001;Direk zinciri / kaldırma sorunu;Hakan Yıldız
+KV-03;KV-SIK;2026-12-07 12:24;2026-12-07 12:33;K-O05;K-O05;Sıkışan koli alındı, hat yeniden başlatıldı;;9;1;örnek;S-20261207-002;Koli sıkışması;Zeynep Polat
+ST-01;ST-FLM;2026-12-07 12:30;2026-12-07 12:38;K-O02;K-O02;Film yeniden takıldı;;8;1;örnek;S-20261207-003;Film kopması;Mehmet Kurt
+RT-04;RT-PLN;2026-12-08 09:25;2026-12-08 14:50;K-EYILDIRIM;K-BSAHIN;Periyodik bakım yapıldı;;325;1;örnek;S-20261208-001;Planlı bakım;Burak Şahin
+FL-01;FL-SNS;2026-12-08 20:48;2026-12-08 21:33;K-O10;K-MKAYA;Sensör kablosu değiştirildi;;45;2;örnek;S-20261208-002;Uyarı ışığı / sensör hatası;Murat Kaya
+SR-01;SR-PLN;2026-12-10 09:29;2026-12-10 11:02;K-EYILDIRIM;K-MKAYA;Periyodik bakım yapıldı;;93;1;örnek;S-20261210-001;Planlı bakım;Murat Kaya
+KV-02;KV-PLN;2026-12-11 09:34;2026-12-11 11:17;K-EYILDIRIM;K-SAYDIN;Periyodik bakım yapıldı;;103;1;örnek;S-20261211-001;Planlı bakım;Serkan Aydın
+RT-03;RT-HID;2026-12-11 12:08;2026-12-11 17:16;K-O03;K-ODEMIR;Hidrolik hortum değiştirildi;;308;1;örnek;S-20261211-002;Hidrolik kaçak / basınç düşük;Oğuz Demir
+RT-03;RT-HID;2026-12-11 22:53;;K-O07;;;;;2;örnek;S-20261211-003;Hidrolik kaçak / basınç düşük;

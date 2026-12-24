@@ -48,6 +48,8 @@ ESANLAMLI: dict[str, list[str]] = {
     "talimat_var": ["talimat_var", "talimat"],
 }
 
+EN_BUYUK_DOKUM = 50 * 1024 * 1024
+
 # Dışa aktarımlarda boş hücre yerine yazılan işaretler. Bunlar ad sayılmaz: "?" adlı bir kişi ya da konu oluşmaz.
 BOS_DEGERLER = {"", "?", "-", "--", "n/a", "na", "null", "none", "nil", "(boş)", "(bos)", "(empty)", "#n/a", "tanımsız"}
 
@@ -92,15 +94,15 @@ def hata_metni(e: IceAktarmaHatasi) -> str:
 def atlama_nedeni(neden: str) -> str:
     """tablo_oku'nun atladığı satırın nedeni, kullanıcı diliyle."""
     return {"bos-satir": __('boş satır'), "ornek": __('şablondaki örnek satır'),
-            "uzun-hucre": __('hücre çok uzun')}.get(neden, neden)
+            "uzun-hucre": __('hücre çok uzun'), "suren": __('arıza sürüyor')}.get(neden, neden)
 
 
-def tablo(girdi: str | bytes, en_cok_satir: int) -> dict:
+def tablo(girdi: str | bytes, en_cok_satir: int, ornek_denetimi: bool = True) -> dict:
     """CSV'yi ortak paketle okur ve başlıkları ESANLAMLI'ya eşler: kodlama, ayraç (bütün tablodan bir kez), RFC 4180,
     başlık satırı, sınır. Satır sınırı aşılırsa kesip almaz, hata verir. Dönüş tablo_oku'nunki; her satırda "kayit"
     {iç ad: hücre}. Paketin hatası ValueError (kullanıcı iletisi) olur."""
     try:
-        return tablo_oku(girdi, alanlar=ESANLAMLI, en_cok_satir=en_cok_satir)
+        return tablo_oku(girdi, alanlar=ESANLAMLI, en_cok_satir=en_cok_satir, ornek_denetimi=ornek_denetimi)
     except IceAktarmaHatasi as e:
         raise ValueError(hata_metni(e)) from None
 

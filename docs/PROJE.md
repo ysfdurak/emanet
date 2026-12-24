@@ -153,8 +153,7 @@ bash ~/ysfdurak.com/sunucu/kurulum-emanet.sh
 - Otomasyonlar simülasyondur (Teams, Intune, Active Directory bağlantısı yok).
 - Paylaştırma ve kalite ağırlığının etkisi demo verisinde küçük (bkz. HAKIMIYET 2b).
 - **Şöyle daha iyi olur:**
-  - Arıza Defteri yayına çıkınca bakım dökümü elle yüklemek yerine oradan okunabilir (Caddyfile'da
-    bu bağlantı için not var).
+  - Arıza Defteri kurulumda bir kez okunur (§8f); her gece kendiliğinden yenileme yok.
   - Gerçek veri gelince anlam benzerliği için yerel bir cümle modeli eklenebilir.
   - Ziyaretçi demosundaki model eğitimi isteği bekletiyor (ilk kapanışta 1-2 sn); arka plana alınabilir.
 
@@ -882,7 +881,7 @@ değişirse yeni kimlik, yeni çağrıdır.
 
 - Kimlik hesapla birlikte saklanır: başkasının kimliğini gönderen onun çağrısını göremez.
 - Aynı anda gelen kopyaları kilit sıraya koyar; veritabanındaki tekil dizin ikinci güvencedir.
-- Kimlik göndermeyen eski istemci ve MCP eskisi gibi çalışır (tekrar koruması yoktur).
+- Kimlik göndermeyen eski istemci eskisi gibi çalışır (tekrar koruması yoktur). MCP'nin koruması §8f'de.
 - Test: `tests/test_denetim_24.py`, tarayıcıda `tests/test_ekran_yarisi.py` (yanıt bilerek kesilir).
 
 **Aynı sürümde:** MCP talimatı kurum kurulumunda kurgusal şirketi anlatmaz; kılavuzdaki var olmayan ayar adları düzeltildi;
@@ -890,6 +889,25 @@ istek ve giriş sınırı IPv6'da adres değil /64 bloğu başına sayılır (`g
 
 **Mülakat sorusu:** *"Düğmeyi kapatmak yetmez mi?"* Yetmez: düğme aynı ekrandaki çift tıklamayı önler, yanıtı kaybolan
 isteği önlemez. Tekrarı yalnız sunucu ayırt edebilir.
+
+## 8f. Arıza Defteri'nden okuma, telefonda üst bölüm, MCP tekrarı (1.3.0, 24 Aralık 2026)
+
+| Ne oluyordu | Şimdi |
+| --- | --- |
+| Teknik risk için dökümü elle hazırlamak gerekiyordu; Arıza Defteri'nin dosyası "birim sütunu eksik" diye reddediliyordu | Arıza Defteri dökümü tanınır (`ice_aktar.ariza_defteri`): konu arıza türü, birim "Bakım". Dosyadan ya da `--dokum https://…` ile okuma anahtarıyla |
+| 360 px telefonda üst bölüm 191-237 px'ti | 105 px; demo etiketi, dil, ad ve çıkış "Menü"de |
+| Claude zaman aşımından sonra aynı çağrıyı yeniden açabiliyordu | Aynı kişi, aynı metin, 10 dakika: var olan çağrı döner (`tekrar: true`). `idempotency_key` verilirse yalnız ona bakılır |
+| Model `C` ayarını kullanıyordu; scikit-learn 1.14'te kalkıyor | `alpha = 1/C`; olasılıklar aynı (fark < 1e-9) |
+
+**Gerçek dosyayla denemek ne kazandırdı?** Arıza Defteri demosunda "Kaynak" sütunu "örnek" yazar. İçe aktarma "örnek" geçen
+satırı şablon satırı sayıp atlıyordu: 246 satırın hepsi sessizce elendi. Elle yazılmış test dosyasında bu sütun olmazdı.
+
+**Üst bölüm kısalınca ne ortaya çıktı?** Asıl liste ilk ekrana girdi ve yavaş ağda geç geldiği ölçüldü (telefonda en büyük içerik
+3,3-4,2 sn). Betikler sunucudan sıkıştırılmadan gidiyordu: `app.js` 283 KB. Artık gzip ile 84 KB (`_duz_dosya`); vekilinde
+sıkıştırma açık olmayan kurum da yararlanır. Sınır gevşetilmedi.
+
+**Kişi adı neden gerekli?** Emanet kişiye bağımlılık hesaplar. Anahtarsız dökümde çözen boştur; o zaman boş sonuç değil,
+nedenini söyleyen hata çıkar. Anahtar komut satırına yazılmaz (kabuk geçmişinde kalır) ve yönlendirilen adrese gönderilmez.
 
 ## 9. Mülakat soruları
 
@@ -1002,6 +1020,7 @@ satırının nasıl değiştiğine bak. Değeri geri al.
 | 22 Aralık 2026 | Ortak arayüz ve tarih parçaları bağlandı. İzin ve değişim ekranlarında gece 00.00–03.00 arası varsayılan gün bir önceki gün geliyordu; düzeldi. Odaktaki sayı alanı tekerlekle değişmez. |
 | 24 Aralık 2026 | Portföy denetimi (EM-03): herkes kendi şifresini değiştirir; yöneticinin verdiği şifre ilk girişte değişmeden hiçbir uç çalışmaz. Çağrı açan hesapları listeden açılır (en çok 300, geçici şifre bir kez gösterilir). Giriş kilidi hesap başına 10 yanlış / 15 dk; ağ sınırı doğru şifreyi durdurmaz. |
 | 24 Aralık 2026 | EM-01: üç ayrı yazıcının üç ayrı arızası toplu arıza sayılıp biri onarılınca üçü de kapanıyordu. "Yalnız ben" diyen ve cihaz numarası yazan çağrı yalnız aynı cihazla birleşir; yaygın arızada kendi cihazı yazılı çağrı açık kalır, uzmana "cihazı deneyin" notu düşer. Bağlı kapanan çağrı (`cagri.bagli`) kişinin çözümü sayılmaz (risk, yönlendirme, devir, eğitim). EM-02: kitteki 40/300 satırları kurum varsayılanını eziyordu; test artık kitin gerçek dosyasını okur. Vardiya saatleri tek yerde (`emanet/vardiya.py`), kurumda `EMANET_VARDIYA_SAATLERI`. Bilinen sınır: yazıcı sunucusu durunca herkes "yalnız ben" seçerse çağrılar birleşmez |
+| 24 Aralık 2026 | 1.3.0 · EM-04 Arıza Defteri dökümü, EM-06 telefon menüsü, EM-07 belgeler ve sürüm, EM-08 `alpha`, MCP `cagri_ac` tekrar koruması (§8f). |
 | 24 Aralık 2026 | EM-05: ağ kopup yeniden gönderilen çağrı ikinci kez açılmaz; hata sonrası düğme yeniden çalışır; kurumda MCP talimatı, kılavuzdaki ayar adları, IPv6 sınırı (§8e). |
 
 ## Yıllar birikmiş geçmiş (23 Aralık 2026)

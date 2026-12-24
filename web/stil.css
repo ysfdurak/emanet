@@ -19,9 +19,23 @@ a{color:var(--vurgu)}
 [data-geri-bildirim-yer]{display:inline-flex;width:40px;height:40px;flex:none;align-self:center}
 /* Dar ekranda çubuk birkaç satıra bölünür; simge kendi satırına inmesin diye marka satırının sağına alınır (marka daralır) */
 @media (max-width:899px){.ust .marka{order:-2;flex:0 1 calc(100% - 40px - .75rem);min-width:0}.ust [data-geri-bildirim-yer]{order:-1}}
+/* Telefon: marka, geri bildirim ve "Menü" tek satır; demo etiketi, dil, ad, çıkış menüde açılır (EM-06). Menü sayfanın üstüne
+   açılır, içerik kaymaz. Dokunma hedefi 48 px. */
+.ust-menu{display:contents}
+#menu-dugme{display:none}
+@media (max-width:640px){
+  .ust .ic{position:relative;flex-wrap:nowrap;align-items:center;gap:.6rem;padding:.35rem 1rem}
+  .ust .marka{flex:1 1 0}.ust .marka small{display:block;margin:0;font-size:.75rem;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ust [data-geri-bildirim-yer]{zoom:1.2}
+  #menu-dugme{display:block;flex:none;min-height:48px;font-size:.9rem}
+  .ust-menu{display:none}
+  .ust-menu.acik{display:flex;flex-direction:column;gap:.6rem;position:absolute;z-index:8;top:100%;right:.6rem;width:min(20rem,calc(100% - 1.2rem));padding:.9rem;background:var(--murekkep);border:1px solid #4a5665;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  .ust-menu .demo{margin:0;font-size:.85rem}.ust-menu .kim{order:-1;margin:0;font-weight:600}
+  .ust-menu .dil-dugmesi{min-height:48px;font-size:.95rem}
+}
 /* Geniş ekranda çubuk tek satırdır: oturum (ad · rol, Çıkış) sonradan gelince ikinci satır açılıp menüyü ve hazır açılış
    metnini aşağı itmesin (İngilizcede uzun metinlerle kayma 0,16; 21 Aralık 2026). Sığmazsa yalnız alt başlık kısalır. */
-@media (min-width:900px){.ust .ic{flex-wrap:nowrap}.ust .ic>*{flex:none}.ust .marka{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+@media (min-width:900px){.ust .ic{flex-wrap:nowrap}.ust .ic>*,.ust-menu>*{flex:none}.ust .marka{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 .marka{font-size:1.35rem;font-weight:700;letter-spacing:.01em}
 .marka small{font-weight:400;font-size:.85rem;opacity:.75;margin-left:.5rem}
 .demo{margin-left:auto;font-size:.78rem;opacity:.8}

@@ -120,6 +120,7 @@ sunucunda kurulur, veri orada içe aktarılır ve makineden çıkmaz.
 python -m emanet.yerel --ornek ornek.csv                 # biçimi görmek için örnek dosya
 python -m emanet.yerel cagrilar.csv --takma-ad           # veri/yerel.db kurulur, rapor yazılır
 python -m emanet.yerel cagrilar.csv --dokum bakim.csv    # teknik arıza dökümü de eklenir
+EMANET_ARIZA_OKUMA_ANAHTARI=<okuma anahtarı> python -m emanet.yerel cagrilar.csv --dokum https://ariza.kurum.local   # Arıza Defteri'nden
 EMANET_DB=veri/yerel.db python -m emanet          # http://localhost:8000
 ```
 
@@ -129,6 +130,9 @@ EMANET_DB=veri/yerel.db python -m emanet          # http://localhost:8000
   başlıkları da ("DESCRIPTION", "ASSIGNMENT_GROUP", "PRIORITY"). Dosya UTF-8, UTF-16 ya da Türkçe Excel'in
   Windows-1254 CSV'si olabilir. "1.500" gibi 1,5 mi 1500 mü belli olmayan süre tahmin edilmez: aynı sütunda
   "1.500,25" gibi tek okunuşlu bir değer yoksa satır nedeniyle atlanır.
+- **Arıza Defteri:** Kayıt dökümü (Tanımlar → Geçmiş ve üretim → CSV, ya da yukarıdaki adresle) sütun değiştirmeden
+  okunur: konu arıza türü, birim "Bakım". Çözen kişiler yalnız okuma ya da yönetici anahtarıyla gelir; anahtarsız dosyada
+  nedeni yazılır. Süren arıza atlanır.
 - **`--takma-ad`:** Kişi adları (metinlerin içindekiler de) "Kişi 01"… olarak saklanır. Eşleşme
   listesi `veri/yerel_takma_adlar.csv` dosyasında, yalnızca bu makinede kalır.
 - **`--bugune-kaydir`:** Eski bir dökümün tarihlerini, son kayıt bugün olacak şekilde kaydırır
@@ -202,7 +206,7 @@ anahtar ister. Yanlış anahtar kısıtlı bağlantıya düşmez, 401 alır. Por
 
 | Araç | Ne yapar |
 | --- | --- |
-| `cagri_ac` | Sistemsel çağrı açar; konu, atama ve çözüm yolunu döndürür. Etki ve kapsam verilirse öncelik hesaplanır; sorulmayan konu sorularını döndürür |
+| `cagri_ac` | Sistemsel çağrı açar; konu, atama ve çözüm yolunu döndürür. Aynı kişi aynı metinle 10 dakika içinde yeniden açarsa var olan çağrı döner; `idempotency_key` isteğe bağlı. Etki ve kapsam verilirse öncelik hesaplanır; sorulmayan konu sorularını döndürür |
 | `cihaz_gecmisi` | Bir yazıcı ya da terminalin kaydı ve son çağrıları; boşsa tekrar tekrar arızalanan cihazlar |
 | `cagri_olculeri` | Kapanma süresi (ortanca, %90), kişi başı iş yükü ve konuya göre hız, ilk seferde çözme, haftalık akış |
 | `cagri_aktar` | "Bu benim işim değil": doğru ekibe ileri aktarır; ikinci aktarımda BT müdürüne gider |
@@ -242,7 +246,7 @@ dinamik programlamayla hesaplanır. Her önerinin nedeni ekranda yazar. Büyük 
 
 ## Kapsam dışı
 
-Gerçek şirket verisi, kullanıcı hesapları, bakım sistemiyle canlı bağlantı (döküm elle yüklenir) ve
+Gerçek şirket verisi, bakım sistemiyle sürekli bağlantı (Arıza Defteri'nden kurulumda bir kez okunur, öteki sistemlerin dökümü elle yüklenir) ve
 gerçek Teams/kimlik/kurulum sistemlerine bağlantı bu sürümde yoktur; otomasyon bunları simüle eder.
 
 ## Lisans

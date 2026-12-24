@@ -96,7 +96,8 @@ docker compose run --rm -v "$PWD:/girdi:ro" emanet python -m emanet.yerel /girdi
 docker compose up -d
 ```
 
-Teknik arıza dökümü de varsa `--dokum /girdi/bakim.csv` ekleyin. Bu adım atlanırsa Emanet **kurgusal örnek veriyle** açılır;
+Teknik arıza dökümü de varsa `--dokum /girdi/bakim.csv` ekleyin. **Arıza Defteri** kuruluysa dosya gerekmez: `--dokum https://ariza.kurum.local`
+yazın ve komuta `-e EMANET_ARIZA_OKUMA_ANAHTARI=<Arıza Defteri'nin okuma anahtarı>` ekleyin (son 180 gün; Arıza Defteri 0.8.0 ile kişi ve tür adlarıyla). Bu adım atlanırsa Emanet **kurgusal örnek veriyle** açılır;
 denemek için uygundur, gerçek kullanımda kayıtlarınız örnek çağrılarla karışır. Örnek veriyle açtıysanız kendi verinize geçmek
 için `.env`'de `EMANET_DB`'ye yeni bir ad (ör. `/veri/kurum2.db`) yazıp yukarıdaki komutu o adla çalıştırın.
 
