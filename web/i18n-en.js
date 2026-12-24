@@ -2649,5 +2649,6 @@ window.I18N_EN = {
  "Bu çağrı aynı sorunu bildiren diğerleriyle birleşti. Biri kapanınca ötekiler de kapanır; başka cihaz numarası taşıyan çağrı açık kalır, cihazı denenip ayrıca kapatılır.": "This ticket was merged with others reporting the same problem. When one is closed the others close too; a ticket with a different device number stays open until that device is tested and closed separately.",
  "Toplu arızanın #{0} numaralı çağrısı çözüldü. Bu çağrıda başka cihaz var ({1}): cihazı deneyin, düzeldiyse kapatın.": "Ticket #{0} of the mass incident was resolved. This ticket has a different device ({1}): test the device and close it if it works.",
  "EMANET_VARDIYA_SAATLERI üç saat olmalı: gündüz, akşam ve gece başlangıcı, ör. 07:00,15:00,23:00": "EMANET_VARDIYA_SAATLERI must be three times: start of day, evening and night shift, e.g. 07:00,15:00,23:00",
- "EMANET_VARDIYA_SAATLERI sırası gündüz, akşam, gece olmalı ve üç saat birbirinden farklı olmalı": "EMANET_VARDIYA_SAATLERI must be in the order day, evening, night and the three times must differ"
+ "EMANET_VARDIYA_SAATLERI sırası gündüz, akşam, gece olmalı ve üç saat birbirinden farklı olmalı": "EMANET_VARDIYA_SAATLERI must be in the order day, evening, night and the three times must differ",
+ "Bu çağrı zaten açılmıştı: #{0}": "This call had already been opened: #{0}"
 };

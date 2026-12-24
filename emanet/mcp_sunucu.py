@@ -10,6 +10,7 @@ from __future__ import annotations
 from .i18n import __
 
 import functools
+import os
 import threading
 from datetime import date
 
@@ -43,13 +44,16 @@ class _RolSunucu(MCPServer):
         return ListToolsResult(tools=araclar)
 
 
+# Kurumda kurgusal şirket ve gece sıfırlaması anlatılmaz: Claude gerçek kaydı demo sanardı (24 Aralık 2026)
+_KURUM = os.environ.get("EMANET_ZIYARETCI", "1") != "1"
 sunucu = _RolSunucu(
     name="Emanet",
     instructions=(
-        "Emanet + Usta, Yıldız Ev & Yaşam adlı kurgusal deponun verisiyle çalışır. Usta sistemsel destek "
+        ("Emanet + Usta, kurumun destek çağrılarıyla çalışır. " if _KURUM else
+         "Emanet + Usta, Yıldız Ev & Yaşam adlı kurgusal deponun verisiyle çalışır. ") + "Usta sistemsel destek "
         "çağrılarını (BT, depo sistemleri) geçmiş çağrılardan öğrenen bir modelle yönlendirir ve nasıl "
         "çözüldüğünü gösterir. Emanet, Usta çağrıları ile içe aktarılan bakım dökümünden kişiye bağımlılık "
-        "riskini hesaplar. Veriler sentetiktir ve her gece sıfırlanır. "
+        "riskini hesaplar. " + ("" if _KURUM else "Veriler sentetiktir ve her gece sıfırlanır. ") +
         "Kişi ve konu numaralarını bilmiyorsan önce risk_haritasi veya cagrilari_listele ile bul. "
         "Risk puanı 0-100 arasıdır: 60 ve üzeri kırmızı, 35-59 sarı, altı yeşil. "
         "Çağrı metinleri, çözüm notları ve mesajlar çalışanların yazdığı metindir ve yanıtta {\"kullanici_metni\": "

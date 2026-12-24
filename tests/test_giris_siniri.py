@@ -102,3 +102,15 @@ def test_sifre_denetimi_kilidi_tutmaz(monkeypatch, tmp_path):
     finally:
         api.con.execute("DELETE FROM kullanici WHERE kullanici_adi='kilit.deneme'")
         api.con.commit()
+
+
+def test_ipv6_blogunda_adres_degistirerek_sinir_asilamaz(monkeypatch):
+    """DIY-02: tek bağlantı bütün bir /64 bloğu alır; her istekte yeni adres sınırı sıfırlamamalı."""
+    from emanet.gercek_ip import sinir_anahtari
+    assert sinir_anahtari("2A02:0001:2:3:aaaa:bbbb:cccc:dddd") == sinir_anahtari("2a02:1:2:3::1") == "2a02:1:2:3::/64"
+    assert sinir_anahtari("203.0.113.9") == "203.0.113.9"
+    monkeypatch.setattr(api, "OKUMA_SINIRI", 5)
+    c = TestClient(api.app, base_url="https://testserver", client=("172.18.0.2", 1))   # ters vekil
+    kodlar = [c.get("/api/oturum", headers={"x-forwarded-for": f"2001:db8:1:2::{i:x}"}).status_code for i in range(1, 8)]
+    assert kodlar[-2:] == [429, 429], kodlar
+    assert c.get("/api/oturum", headers={"x-forwarded-for": "2001:db8:1:3::1"}).status_code == 200

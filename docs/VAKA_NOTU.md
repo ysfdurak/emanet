@@ -154,4 +154,4 @@ Bu rakamlar kurgusal veriye aittir; yöntemi gösterir, gerçek bir kurum hakkı
 | emanet/api.py | Web API |
 | emanet/mcp_sunucu.py | 19 MCP aracı |
 | web/index.html | Arayüz |
-| tests/ | 83 test |
+| tests/ | 412 test |

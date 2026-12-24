@@ -114,6 +114,9 @@ class Eskidi extends Error {}
 /* api() iletiyi zaten ekranda söyledi (bildir): yakalanmadıysa sayfa hatası sayılmaz (ek tur, hoyrat 19 Aralık 2026:
    bağlantı yokken ya da sunucu reddedince iletiler görünüyor, ardından yakalanmamış hata konsola düşüyordu). */
 class Bildirildi extends Error {}
+// randomUUID yalnız https'te var; yerel ağda http ile açan kurum için getRandomValues
+const gonderimKimligi = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
+let gonderim = null;   // son gönderilen çağrının içeriği ve kimliği
 window.addEventListener("unhandledrejection", e => { if (e.reason instanceof Eskidi || e.reason instanceof Bildirildi || e.reason instanceof GirdiHatasi) e.preventDefault(); });
 /* fetch ağ hatasında tarayıcının ham iletisiyle düşer ("Failed to fetch", "Load failed"): kullanıcıya Türkçesi gösterilir. */
 const BAGLANTI_OKU = __('Sunucuya ulaşılamıyor. İnternet bağlantını kontrol edip sayfayı yenile.');
@@ -562,8 +565,14 @@ CIZ.cagri = async (veri) => {
     if (e.target.id === "ac") {
       if (!hazir()) return;
       e.target.disabled = true;
-      const c = await api("cagri", {...parametre(), kategori_id: secili, ...formGovde()});
-      ekraniKapat(); taslakYaz(null);
+      // Yanıt gelmeden ağ koparsa çağrı açılmış olabilir: aynı içerik aynı kimlikle gider, sunucu ikinci çağrı açmaz (EM-05)
+      const govde = {...parametre(), kategori_id: secili, ...formGovde()}, icerik = JSON.stringify(govde);
+      if (gonderim?.icerik !== icerik) gonderim = {icerik, kimlik: gonderimKimligi()};
+      let c;
+      try { c = await api("cagri", {...govde, istemci_id: gonderim.kimlik}); }
+      catch (err) { if ($("#ac")) $("#ac").disabled = !hazir(); throw err; }   // "tekrar dene" denirken düğme kapalı kalıyordu
+      gonderim = null; ekraniKapat(); taslakYaz(null);
+      if (c.tekrar) { bildir(__('Bu çağrı zaten açılmıştı: #{0}', [c.id])); return git("detay", c.id); }
       $("#ana").innerHTML = ('\n        <h2>' + __('Çağrı #{0} açıldı', [c.id]) + '</h2>\n        <div class="iki genis"><div>\n          <div class="kart"><p><span translate="no">' + kacHam(c.metin) + '</span></p><p>' + rozet("mavi", c.kategori) + ' ' + rozet("gri", c.birim) + ' ' + oncelikRozet(c) + (c.lokasyon ? " " + rozet("gri", c.lokasyon) : "") + '</p>' + ekBilgi(c) + '\n            <p><button class="dugme" data-cagri="' + kacHam(c.id) + '">' + __('Çağrı detayı') + '</button> <button class="dugme ikincil" data-sayfa="cagri">' + __('Yeni çağrı') + '</button>\n            ' + (c.atama.uzman ? ('<button class="dugme ikincil" data-sayfa="giderse" data-veri="' + kacHam(c.atama.uzman.ad) + '">' + __('{0} giderse?', [kac(c.atama.uzman.ad)]) + '</button>') : "") + '</p></div>\n          ' + atamaKart(c.atama, __('Atanan kişi')) + '</div>\n          <div>' + (c.toplu ? ('<div class="not uyari">' + __('{0}Toplu arıza.{1} Aynı sorun son 60 dakikada {2} kişi tarafından bildirildi{3}; tek olayda (#{4}) birleştirildi.', ['<b>', '</b>', c.toplu.cagri_sayisi, c.toplu.yer ? " (" + kac(c.toplu.yer) + ")" : "", c.toplu.olay_id]) + '</div>') : "") + '\n          ' + otoKart(c.otomasyon) + yolKart(c.yol) + '</div></div>');
     }
   };
