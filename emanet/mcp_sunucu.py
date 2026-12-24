@@ -710,5 +710,19 @@ def gecis_kaydet(yeni_konu_adi: str, eski_konu: str | None = None, tarih: str | 
     return r
 
 
+def kati_girdi(*sunucular) -> None:
+    """Tanınmayan alan sessizce atılmaz, hata döner. Yanlış yazılan süzgeç yok sayılınca araç bütün listeyi verip
+    başarılı görünüyordu (MCP turu, 24 Aralık 2026). SDK'nın bunun için bir ayarı yok; argüman modeli burada sıkılaştırılır."""
+    for sunucu in sunucular:
+        for arac in sunucu._tool_manager.list_tools():
+            model = arac.fn_metadata.arg_model
+            model.model_config["extra"] = "forbid"
+            model.model_rebuild(force=True)
+            arac.parameters["additionalProperties"] = False
+
+
+kati_girdi(sunucu, acik_sunucu)
+
+
 if __name__ == "__main__":
     sunucu.run()
