@@ -114,8 +114,11 @@ emanet.kurum.local {
 }
 ```
 
-nginx'te `proxy_pass http://127.0.0.1:8000;` ile `proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto https;`
-satırları yeter. `APP_URL` bu adresle aynı olmalı (çerezler buna göre `Secure` olur).
+nginx'te `proxy_pass http://127.0.0.1:8000;` ile `proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto https;
+proxy_set_header X-Forwarded-For $remote_addr;` satırları yeter. Son satır olmazsa bütün çalışanlar tek adres görünür ve istek sınırına birlikte takılır. `APP_URL` bu adresle aynı olmalı (çerezler buna göre `Secure` olur).
+
+**Var olan kurulumda:** `.env` dosyanızda `EMANET_ISTEK_SINIRI=40` ve `EMANET_OKUMA_SINIRI=300` yazıyorsa `400` ve `3000` yapın. Vardiyanız
+08-16-24 değilse `EMANET_VARDIYA_SAATLERI=07:00,15:00,23:00` (gündüz, akşam, gece başlangıcı) ekleyin.
 
 ## 5. BT için: veri nerede, dışarıya ne gider?
 

@@ -37,6 +37,7 @@ from .gercek_ip import gercek_ip
 from .ice_aktarma import IceAktarmaHatasi, tablo_oku
 from .otomasyon import kucult
 from .sutunlar import hata_metni
+from .vardiya import etiketler as vardiya_etiketleri
 from . import devir as devir_surec
 from . import cagri_formu, kapi, olcum, yetki, yonlendirme
 
@@ -1188,7 +1189,7 @@ def _tanimlar():
                 "WHERE kaynak='usta' GROUP BY kategori_id) ORDER BY c.id DESC LIMIT 6")] if yerel_mi() else [],
             hesaplar=[dict(r) for r in con.execute("SELECT ad, birim, gorev, durum FROM hesap ORDER BY birim, ad")],
             gorevler=list(katalog.GOREV_PAKETLERI),
-            acan_birimler=katalog.ACAN_BIRIMLER, vardiyalar=katalog.VARDIYALAR,
+            acan_birimler=katalog.ACAN_BIRIMLER, vardiyalar=vardiya_etiketleri(),
             lokasyonlar=[dict(r) for r in con.execute("SELECT id, ad FROM lokasyon ORDER BY id")],
             alanlar=[dict(kod=k, ad=v[0], aciklama=v[1]) for k, v in katalog.ALANLAR.items()],
             izinliler=risk.tek_kisiye_kalanlar(con, 1)["izinliler"],

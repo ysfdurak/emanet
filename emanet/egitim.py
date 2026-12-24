@@ -40,7 +40,7 @@ def cozum_yollari(con: sqlite3.Connection, kategori_id: int) -> list[dict]:
     satirlar = con.execute(
         "SELECT c.id, c.metin, c.cozum_notu, c.sure_dk, c.teyit, c.acilis, k.ad AS cozen "
         "FROM cagri c LEFT JOIN kisi k ON k.id=c.cozen_kisi_id "
-        "WHERE c.kategori_id=? AND c.durum='kapali' AND c.otomatik=0 AND c.cozum_notu IS NOT NULL "
+        "WHERE c.kategori_id=? AND c.durum='kapali' AND c.otomatik=0 AND c.bagli=0 AND c.cozum_notu IS NOT NULL "
         "AND TRIM(c.cozum_notu)!=''", (kategori_id,)).fetchall()
     # Temsilci vaka eğitimde okunacak: belirtisi açık olan seçilsin. Konunun anahtar kelimesini
     # içeren, selamlama/genel şikâyet ("çalışmıyor, acil bakar mısınız") olmayan, teyitli ve yeni olan önce.

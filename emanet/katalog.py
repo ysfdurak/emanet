@@ -17,7 +17,6 @@ BIRIMLER = ["BT Destek", "Depo Sistemleri", "Bakım", "İdari İşler", "İSG ve
 
 ACAN_BIRIMLER = ["Mal Kabul", "Depolama", "Toplama", "Paketleme", "Sevkiyat", "İade"]
 
-VARDIYALAR = {"gunduz": "Gündüz (08-16)", "aksam": "Akşam (16-24)", "gece": "Gece (00-08)"}
 
 # Kişiler ortak Yıldız Ev & Yaşam evreninden gelir (emanet/evren.json, kaynak ysfdurak.com/sablonlar/evren): BT destek,
 # depo sistemleri, Gebze bakım teknisyenleri, idari işler, İSG ve kalite. Ad, unvan, vardiya ve depo bütün projelerde

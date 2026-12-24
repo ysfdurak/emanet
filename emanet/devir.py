@@ -104,10 +104,10 @@ def _konu_durumu(con, d: dict, k: dict, v: dict) -> dict:
     esik = risk.yetkin_esigi(toplam) if toplam else BILEN_ESIK
     # Devirden önceki 90 gün (devir sırasında kapananlar "sonra"ya sayılır, ikisi karışmasın)
     bas = datetime.fromisoformat(d["baslangic"])
-    once = con.execute("SELECT COUNT(*) FROM cagri WHERE kategori_id=? AND cozen_kisi_id=? AND durum='kapali' "
+    once = con.execute("SELECT COUNT(*) FROM cagri WHERE kategori_id=? AND cozen_kisi_id=? AND durum='kapali' AND bagli=0 "
                        "AND kapanis>=? AND kapanis<?", (kid, dv, (bas - timedelta(days=risk.PENCERE_GUN)).isoformat(timespec="minutes"),
                                                        d["baslangic"])).fetchone()[0] if dv else 0
-    sonra = con.execute("SELECT COUNT(*) FROM cagri WHERE kategori_id=? AND cozen_kisi_id=? AND durum='kapali' "
+    sonra = con.execute("SELECT COUNT(*) FROM cagri WHERE kategori_id=? AND cozen_kisi_id=? AND durum='kapali' AND bagli=0 "
                         "AND kapanis>=?", (kid, dv, d["baslangic"])).fetchone()[0] if dv else 0
     zaten = dv is not None and once >= esik
     if zaten:
@@ -131,7 +131,7 @@ def _konu_durumu(con, d: dict, k: dict, v: dict) -> dict:
         # kontrol maddeleri (yazılmamış kart) listeden sessizce düşmesin.
         son = min(v["simdi"].isoformat(timespec="minutes"), d["cikis_tarihi"] + "T23:59")
         ilk = (datetime.fromisoformat(son) - timedelta(days=risk.PENCERE_GUN)).isoformat(timespec="minutes")
-        n, hepsi = con.execute("SELECT COALESCE(SUM(cozen_kisi_id=?),0), COUNT(*) FROM cagri WHERE kategori_id=? AND durum='kapali' "
+        n, hepsi = con.execute("SELECT COALESCE(SUM(cozen_kisi_id=?),0), COUNT(*) FROM cagri WHERE kategori_id=? AND durum='kapali' AND bagli=0 "
                                "AND cozen_kisi_id IS NOT NULL AND kapanis BETWEEN ? AND ?", (d["kisi_id"], kid, ilk, son)).fetchone()
         ayrilan_pay = round(n / hepsi, 2) if hepsi else 0.0
     return dict(kategori_id=kid, ad=k["ad"], kritiklik=k["kritiklik"], devralan_id=dv, devralan=k["devralan"], ayrilan_pay=ayrilan_pay,

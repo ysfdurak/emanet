@@ -142,7 +142,7 @@ def _veri(con: sqlite3.Connection, simdi: datetime | None = None) -> dict:
     ayrilan = dict.fromkeys(sayim, 0)   # ayrılmış kişilerin bu pencerede çözdüğü: pay ve bilen sayılmaz ama talep onunla birliktedir
     for r in con.execute(
             "SELECT kategori_id, cozen_kisi_id, SUM(kapanis>=?) yeni, SUM(kapanis<? AND kapanis>=?) eski, "
-            "MAX(kapanis) son FROM cagri WHERE durum='kapali' AND kapanis<=? AND kapanis>=? "
+            "MAX(kapanis) son FROM cagri WHERE durum='kapali' AND bagli=0 AND kapanis<=? AND kapanis>=? "
             "AND cozen_kisi_id IS NOT NULL GROUP BY 1,2", (esik, esik, eski_esik, son, eski_esik)):
         if r["kategori_id"] not in sayim:
             continue   # o tarihte geçerli olmayan (kapanmış / henüz açılmamış) konu
@@ -169,7 +169,7 @@ def _veri(con: sqlite3.Connection, simdi: datetime | None = None) -> dict:
         if g["eski_kategori_id"]:
             bas = (date.fromisoformat(g["tarih"]) - timedelta(days=PENCERE_GUN)).isoformat()
             say = {r[0]: r[1] for r in con.execute(
-                "SELECT cozen_kisi_id, COUNT(*) FROM cagri WHERE kategori_id=? AND durum='kapali' AND kapanis>=? "
+                "SELECT cozen_kisi_id, COUNT(*) FROM cagri WHERE kategori_id=? AND durum='kapali' AND bagli=0 AND kapanis>=? "
                 "AND kapanis<? AND cozen_kisi_id IS NOT NULL GROUP BY 1", (g["eski_kategori_id"], bas, g["tarih"]))}
             e = yetkin_esigi(sum(say.values()))
             eski_yetkin = [p for p, n in sorted(say.items(), key=lambda x: -x[1]) if n >= e and p in kisiler]

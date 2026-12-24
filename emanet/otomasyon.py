@@ -53,6 +53,7 @@ TOPLU_PENCERE_DK = 60
 TOPLU_ESIK = 3                 # en az bu kadar farklı kişiden
 TOPLU_HARIC = {"YAZILIM_KURULUM", "YETKI_TALEBI", "SIFRE_HESAP"}   # talepler arıza değildir, birleşmez
 ADAY_ESIK = 8
+KAPSAM_BEN = "Yalnız ben"   # cagri_formu.KAPSAM["ben"] (ek_bilgi içinde adıyla durur; orası bu modülü içe aktarır)
 
 RECETELER = [
     dict(kod="KURULUM", sahip="Deniz Aksoy", ad="Yazılım kurulumu", tur="talep", seviye="onayli", kategori_kod="YAZILIM_KURULUM",
@@ -532,8 +533,8 @@ def kapat(con: sqlite3.Connection, cagri_id: int, cozen_kisi_id, notu: str, otom
     if sure_dk is None:
         sure_dk = max(1, round((simdi - datetime.fromisoformat(c["acilis"])).total_seconds() / 60))
     con.execute("UPDATE cagri SET durum='kapali', cozen_kisi_id=?, kapanis=?, sure_dk=?, cozum_notu=?, otomatik=?, "
-                "teyit=NULL WHERE id=?", (cozen_kisi_id, simdi.isoformat(timespec="minutes"), sure_dk, notu,
-                                          int(otomatik), cagri_id))
+                "teyit=NULL, bagli=? WHERE id=?", (cozen_kisi_id, simdi.isoformat(timespec="minutes"), sure_dk, notu,
+                                                   int(otomatik), int(kardes), cagri_id))
     con.execute("INSERT INTO cagri_olay(cagri_id,zaman,tur,kisi_id,aciklama) VALUES(?,?,?,?,?)",
                 (cagri_id, simdi.isoformat(timespec="minutes"), "kapandi", cozen_kisi_id,
                  __('Otomasyonla kapandı') if otomatik else None))
@@ -552,10 +553,19 @@ def kapanis_sonrasi(con: sqlite3.Connection, cagri_id: int, notu: str | None, co
                __('#{0} numaralı çağrınız çözüldü olarak işaretlendi ({1}). Sorununuz çözüldü mü?', [cagri_id, ozet]),
                ['Evet, çözüldü', __('Hayır, devam ediyor')])
     if c["olay_id"] and not kardes:
-        for k in con.execute("SELECT id FROM cagri WHERE olay_id=? AND durum='acik' AND id!=?",
+        acik_kalan = 0
+        for k in con.execute("SELECT id, cihaz, acan_kisi FROM cagri WHERE olay_id=? AND durum='acik' AND id!=?",
                              (c["olay_id"], cagri_id)).fetchall():
+            if k["cihaz"] and k["cihaz"] != c["cihaz"]:
+                # Kendi cihazı yazılı çağrı başkasının onarımıyla kapanmaz: o cihaz denenmeden çözüldü denemez (EM-01)
+                acik_kalan += 1
+                con.execute("INSERT INTO cagri_olay(cagri_id,zaman,tur,aciklama) VALUES(?,?,?,?)",
+                            (k["id"], _simdi()[:16], "toplu_ariza",
+                             __('Toplu arızanın #{0} numaralı çağrısı çözüldü. Bu çağrıda başka cihaz var ({1}): cihazı deneyin, düzeldiyse kapatın.', [cagri_id, k["cihaz"]])))
+                continue
             kapat(con, k["id"], cozen_kisi_id, __('Toplu arıza #{0} kapsamında çözüldü{1}', [c['olay_id'], (f"\n{notu}" if notu else "")]), otomatik=bool(c["otomatik"]), kardes=True)
-        con.execute("UPDATE toplu_olay SET durum='kapali' WHERE id=?", (c["olay_id"],))
+        if not acik_kalan:
+            con.execute("UPDATE toplu_olay SET durum='kapali' WHERE id=?", (c["olay_id"],))
 
 
 def _cagri_asama(con, cagri_id: int, yeni: str, aciklama: str | None = None) -> None:
@@ -574,7 +584,7 @@ def teyit(con: sqlite3.Connection, cagri_id: int, cozuldu: bool) -> None:
         return
     # Çözülmedi: çağrı yeniden açılır; o çözüm notu öğrenmeye girmez
     con.execute("UPDATE cagri SET durum='acik', kapanis=NULL, sure_dk=NULL, cozum_notu=NULL, cozen_kisi_id=NULL, "
-                "teyit=0, otomatik=0, olay_id=NULL WHERE id=?", (cagri_id,))
+                "teyit=0, otomatik=0, olay_id=NULL, bagli=0 WHERE id=?", (cagri_id,))
     con.execute("INSERT INTO cagri_olay(cagri_id,zaman,tur,kisi_id,aciklama) VALUES(?,?,?,?,?)",
                 (cagri_id, _simdi()[:16], "yeniden_acildi", c["atanan_kisi_id"],
                  __('Açan kişi çözülmedi dedi. Önceki çözüm: {0}', [(c["cozum_notu"] or "-").replace("\n", " / ")])))
@@ -602,6 +612,15 @@ def _cagri_yer(c) -> str | None:
     return _yer(c["metin"])
 
 
+def _tek_cihaz(c) -> str | None:
+    """Çağrı yalnız kendi cihazını mı anlatıyor? Öyleyse o cihazın numarası. "Ekibim" ya da "bütün alan" diyen çağrı
+    cihaz numarası taşısa da yaygın arızadır (yazıcı sunucusu, ağ) ve ötekilerle birleşebilir."""
+    if not c["cihaz"]:
+        return None
+    kapsam = (json.loads(c["ek_bilgi"]) if c["ek_bilgi"] else {}).get("kapsam")
+    return c["cihaz"] if kapsam in (None, KAPSAM_BEN) else None
+
+
 def toplu_kontrol(con: sqlite3.Connection, cagri_id: int, simdi: datetime | None = None) -> dict | None:
     """Aynı konuda (ve aynı yerde) son 60 dakikada 3 ya da daha fazla açık çağrı varsa tek olayda birleştirir."""
     simdi = simdi or datetime.now()
@@ -621,6 +640,9 @@ def toplu_kontrol(con: sqlite3.Connection, cagri_id: int, simdi: datetime | None
         # Yer yazılmamışsa yalnızca yer yazılmamış çağrılarla birleşir: farklı yerlerden gelen
         # çağrılar aynı arıza değildir (ör. üç ayrı rampadaki üç ayrı yazıcı).
         adaylar = [a for a in adaylar if _cagri_yer(a) is None]
+    # Üç ayrı yazıcının üç ayrı arızası toplu arıza değildir: biri onarılınca öteki ikisi de kapanıyordu (EM-01)
+    benim = _tek_cihaz(c)
+    adaylar = [a for a in adaylar if _tek_cihaz(a) in ((benim,) if benim else (None,))]
     if len({a["acan_kisi"] or f"#{a['id']}" for a in adaylar}) < TOPLU_ESIK:
         return None
     olay_id = next((a["olay_id"] for a in adaylar if a["olay_id"]), None)
@@ -652,7 +674,7 @@ def recete_adaylari(con: sqlite3.Connection, esik: int = ADAY_ESIK) -> list[dict
         "GROUP_CONCAT(c.sure_dk) sureler, GROUP_CONCAT(DISTINCT p.ad) kisiler "
         "FROM cagri c JOIN kategori k ON k.id=c.kategori_id LEFT JOIN kisi p ON p.id=c.cozen_kisi_id "
         "WHERE c.kaynak='usta' AND c.durum='kapali' AND c.cozum_notu IS NOT NULL AND c.otomatik=0 "
-        "AND COALESCE(c.teyit,1)=1 GROUP BY c.kategori_id, c.cozum_notu HAVING COUNT(*)>=? ORDER BY n DESC", (esik,))
+        "AND c.bagli=0 AND COALESCE(c.teyit,1)=1 GROUP BY c.kategori_id, c.cozum_notu HAVING COUNT(*)>=? ORDER BY n DESC", (esik,))
     var = {r[0] for r in con.execute("SELECT kategori_kod FROM recete WHERE tur IN ('talep','onarim')")}
     # Aylık sıklık bütün adaylarda aynı döneme bölünür; her not kendi ilk-son tarihine bölünürse 24 kez yazılan
     # "ayda 4,1", 23 kez yazılan "ayda 4,2" çıkıyordu.

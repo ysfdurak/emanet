@@ -74,7 +74,7 @@ def oku(metin: str | bytes) -> tuple[list[dict], list[str]]:
             dk = sutunlar.sure_dk(sutunlar.sayi_degeri(sureler[j], "süre", s["sure_dk"]), s["kapanis"], s["tarih"])
             s["sure_dk"] = None if dk is None else max(1, round(dk))
             v = s["vardiya"].lower().replace("ü", "u").replace("ş", "s")
-            s["vardiya"] = v if v in ("gunduz", "aksam", "gece") else _vardiya(s["tarih"].hour)
+            s["vardiya"] = v if v in ("gunduz", "aksam", "gece") else _vardiya(s["tarih"])
             s["aciliyet"] = int(s["aciliyet"]) if s["aciliyet"] in ("1", "2", "3") else 2
             s["kritiklik"] = int(s["kritiklik"]) if s["kritiklik"] in ("1", "2", "3") else None
             s["cozum_notu"] = s["cozum_notu"].replace(" / ", "\n").replace("|", "\n") or None

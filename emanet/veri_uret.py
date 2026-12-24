@@ -37,7 +37,7 @@ from .db import bosalt, meta_yaz
 # (2: cihaz numaraları, 3: cihaz tablosu ve çağrı durumları, 4: kapanış onayı ve yeniden açılma geçmişi,
 #  5: pazar kapalı, ilk tepki kayıtları, 6: tesisler, 7: çağrı alanları ve ekipleri, 8: aktarım ve BT müdürü)
 VERI_SURUMU = 11   # 10: demo kullanıcıları (dört rol), 11: açılış saati gelecekte olamaz, terminalle barkod okunmaması
-VARDIYA_SAAT = {"gunduz": (8, 16), "aksam": (16, 24), "gece": (0, 8)}
+VARDIYA_SAAT = {"gunduz": (8, 16), "aksam": (16, 24), "gece": (0, 8)}   # örnek veri hep bu düzendedir
 TEK_KISI_ESIGI = 0.6
 BAKIM_KAYNAGI = "Bakım sistemi dökümü"
 ESKI_DONEM_GUN = 100   # agirlik_eski bu günden eski çağrılarda geçerli

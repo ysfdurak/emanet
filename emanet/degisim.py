@@ -241,7 +241,7 @@ def ise_alisma(con: sqlite3.Connection, kisi_id: int, simdi: datetime | None = N
     konular.sort(key=lambda x: ({"ogreniyor": 0, "baslamadi": 1, "yetkin": 2}[x["durum"]], -x["kritiklik"], x["ad"]))
     giris = p["ise_giris"]
     gun = (simdi.date() - date.fromisoformat(giris)).days if giris else None
-    son = con.execute("SELECT MAX(kapanis), COUNT(*) FROM cagri WHERE cozen_kisi_id=? AND durum='kapali'",
+    son = con.execute("SELECT MAX(kapanis), COUNT(*) FROM cagri WHERE cozen_kisi_id=? AND durum='kapali' AND bagli=0",
                       (kisi_id,)).fetchone()
     yetkin = sum(k["durum"] == "yetkin" for k in konular)
     return dict(kisi_id=p["id"], kisi=dict(id=p["id"], ad=p["ad"], birim=p["birim"], rol=p["rol"], vardiya=p["vardiya"],

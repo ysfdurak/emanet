@@ -33,6 +33,7 @@ Yapay zekâ servisi kullanılmaz; her şey sunucuda, birkaç yüz kilobaytlık b
 """
 from __future__ import annotations
 from .i18n import __
+from . import vardiya as vardiya_saati
 
 import sqlite3
 import threading
@@ -78,7 +79,7 @@ def _metin_vektorleyici() -> TfidfVectorizer:
 
 
 def vardiya_bul(zaman: datetime) -> str:
-    return "gece" if zaman.hour < 8 else ("gunduz" if zaman.hour < 16 else "aksam")
+    return vardiya_saati.bul(zaman)
 
 
 def gecis_haritasi(con: sqlite3.Connection, bugun: str | None = None) -> dict[int, int]:
