@@ -159,7 +159,8 @@ CREATE TABLE IF NOT EXISTS cagri (
     acan_kisi        TEXT,            -- çağrıyı açan kişi (Teams mesajlarının alıcısı)
     olay_id          INTEGER REFERENCES toplu_olay(id),  -- toplu arızaya bağlandıysa
     otomatik         INTEGER NOT NULL DEFAULT 0,         -- otomasyonla kapandıysa 1
-    teyit            INTEGER          -- kapanış teyidi: 1 çözüldü, 0 çözülmedi, NULL cevap yok
+    teyit            INTEGER,         -- kapanış teyidi: 1 çözüldü, 0 çözülmedi, NULL cevap yok
+    bagli            INTEGER NOT NULL DEFAULT 0   -- toplu arızanın ana çağrısıyla kapandı: kişinin çözümü sayılmaz
 );
 CREATE INDEX IF NOT EXISTS ix_cagri_kat ON cagri(kategori_id, durum);
 CREATE INDEX IF NOT EXISTS ix_cagri_cozen ON cagri(cozen_kisi_id);
@@ -355,7 +356,7 @@ GOCLER = {
              ("koordinator", "INTEGER NOT NULL DEFAULT 0")],   # BT müdürü: çağrı atanmaz, aktarımlarda karar verir
     "cagri": [("yer", "TEXT"), ("ek_bilgi", "TEXT"), ("cihaz", "TEXT"),
               ("asama", "TEXT"), ("lokasyon_id", "INTEGER"), ("alan", "TEXT"),
-              ("acan_kullanici_id", "INTEGER")],   # çağrıyı açan kullanıcı hesabı (yetki: yalnız kendi çağrıları)   # alan: işe bakan ekip   # çağrı durumu: acik | atandi | islemde | bilgi_bekleniyor | cozuldu | kapali   # cihaz: etiket no, tekrarlayan arıza izlenir
+              ("acan_kullanici_id", "INTEGER"), ("bagli", "INTEGER NOT NULL DEFAULT 0")],   # çağrıyı açan kullanıcı hesabı (yetki: yalnız kendi çağrıları)   # alan: işe bakan ekip   # çağrı durumu: acik | atandi | islemde | bilgi_bekleniyor | cozuldu | kapali   # cihaz: etiket no, tekrarlayan arıza izlenir
     "devir": [("devralan_sinir", "REAL NOT NULL DEFAULT 4")],
     "cihaz": [("lokasyon_id", "INTEGER")],
     # bolum_sefi: çağrı açan hesabında işaret; bölümünün yazılım ve yetki taleplerini o onaylar (18 Aralık 2026)
@@ -373,6 +374,9 @@ def _gocler(con: sqlite3.Connection) -> None:
         for ad, tip in sutunlar:
             if ad not in var:
                 con.execute(f"ALTER TABLE {tablo} ADD COLUMN {ad} {tip}")
+                if (tablo, ad) == ("cagri", "bagli"):   # eski kayıtlar notundan tanınır (24 Aralık 2026, EM-01)
+                    con.execute("UPDATE cagri SET bagli=1 WHERE durum='kapali' AND olay_id IS NOT NULL "
+                                "AND (cozum_notu LIKE 'Toplu arıza #% kapsamında çözüldü%' OR cozum_notu LIKE 'Resolved as part of%')")
     con.execute("CREATE INDEX IF NOT EXISTS ix_cagri_cihaz ON cagri(cihaz, acilis)")
     con.execute("CREATE INDEX IF NOT EXISTS ix_cagri_oneri ON cagri(onerilen_kategori_id, acilis)")   # öneri isabeti
     # Durumu verilmeden eklenen çağrı (döküm, eski kod yolları) durumunu kaba duruma göre alır

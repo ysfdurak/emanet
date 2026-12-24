@@ -26,9 +26,9 @@ from datetime import date, datetime, timedelta
 from statistics import median
 
 from . import katalog as K
+from . import vardiya as vardiya_saati
 
 
-VARDIYA_SAAT = {"gunduz": (8, 16), "aksam": (16, 24), "gece": (0, 8)}
 KAPALI_GUNLER = {6}   # pazar (Python: pazartesi 0)
 
 
@@ -42,8 +42,8 @@ def parcala(bas: datetime, bit: datetime, vardiya: str | None, izin_gunleri: set
     noktalar = {bas, bit}
     g = datetime.combine(bas.date(), datetime.min.time())
     while g < bit:   # vardiya ve gün sınırları
-        for s in (0, 8, 16):
-            t = g + timedelta(hours=s)
+        for s in {0.0, *(b % 24 for b, _ in vardiya_saati.SAAT.values())}:
+            t = g + timedelta(minutes=round(s * 60))
             if bas < t < bit:
                 noktalar.add(t)
         g += timedelta(days=1)
@@ -52,7 +52,6 @@ def parcala(bas: datetime, bit: datetime, vardiya: str | None, izin_gunleri: set
             if bas < t < bit:
                 noktalar.add(t)
     sirali = sorted(noktalar)
-    b0, b1 = VARDIYA_SAAT.get(vardiya, (None, None))
     for x, y in zip(sirali, sirali[1:]):
         m = x + (y - x) / 2
         dk = (y - x).total_seconds() / 60
@@ -60,7 +59,7 @@ def parcala(bas: datetime, bit: datetime, vardiya: str | None, izin_gunleri: set
             sonuc["bilgi"] += dk
         elif m.weekday() in KAPALI_GUNLER:
             sonuc["kapali"] += dk
-        elif b0 is not None and b0 <= m.hour < b1 and m.date() not in izin_gunleri:
+        elif vardiya_saati.icinde(vardiya, m) and m.date() not in izin_gunleri:
             sonuc["calisma"] += dk
         else:
             sonuc["bekleme"] += dk

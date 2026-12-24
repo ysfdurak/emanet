@@ -194,7 +194,7 @@ def _cirak_sec(con, kat: dict, adaylar: list[dict], olas: dict, aciliyet: int, s
         return None
     bas = (simdi - timedelta(days=90)).isoformat(timespec="minutes")
     say = {r[0]: r[1] for r in con.execute(
-        "SELECT cozen_kisi_id, COUNT(*) FROM cagri WHERE kategori_id=? AND durum='kapali' AND kapanis>=? "
+        "SELECT cozen_kisi_id, COUNT(*) FROM cagri WHERE kategori_id=? AND durum='kapali' AND bagli=0 AND kapanis>=? "
         "AND cozen_kisi_id IS NOT NULL GROUP BY 1", (kat["id"], bas))}
     esik = yetkin_esigi(sum(say.values()))
     ustalar = [u for u in adaylar if say.get(u["id"], 0) >= esik]
@@ -291,7 +291,7 @@ def yonlendir(con: sqlite3.Connection, kategori_id: int, simdi: datetime | None 
         from .risk import yetkin_esigi
         bas = (simdi - timedelta(days=90)).isoformat(timespec="minutes")
         say = {r[0]: r[1] for r in con.execute(
-            "SELECT cozen_kisi_id, COUNT(*) FROM cagri WHERE kategori_id=? AND durum='kapali' AND kapanis>=? "
+            "SELECT cozen_kisi_id, COUNT(*) FROM cagri WHERE kategori_id=? AND durum='kapali' AND bagli=0 AND kapanis>=? "
             "AND cozen_kisi_id IS NOT NULL GROUP BY 1", (kategori_id, bas))}
         acik = {r[0]: r[1] for r in con.execute(
             "SELECT atanan_kisi_id, COUNT(*) FROM cagri WHERE durum='acik' AND atanan_kisi_id IS NOT NULL GROUP BY 1")}
@@ -472,7 +472,7 @@ def cagri_kapat(con: sqlite3.Connection, cagri_id: int, cozen_kisi_id: int | Non
         kart_id = cozum_karti_ekle(con, c["kategori_id"], baslik or _kart_basligi(con, c["kategori_id"], notu), notu, kok_neden, cozen,
                                    kaydet=False)["id"]
     con.execute("UPDATE cagri SET durum='kapali', cozen_kisi_id=?, kapanis=?, sure_dk=?, kart_id=?, cozum_notu=?, "
-                "teyit=NULL WHERE id=?", (cozen, simdi.isoformat(timespec="minutes"), sure_dk, kart_id, notu, cagri_id))
+                "teyit=NULL, bagli=0 WHERE id=?", (cozen, simdi.isoformat(timespec="minutes"), sure_dk, kart_id, notu, cagri_id))
     _olay(con, cagri_id, simdi, "kapandi", cozen)
     otomasyon.kapanis_sonrasi(con, cagri_id, notu, cozen)   # teyit sorusu, toplu arızanın diğer çağrıları
     con.commit()

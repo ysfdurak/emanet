@@ -32,7 +32,8 @@
  "py_ice_aktar": "from .i18n import __",
  "veri_kaynaklar": [
   "emanet/katalog.py",
-  "emanet/veri_uret.py"
+  "emanet/veri_uret.py",
+  "emanet/vardiya.py"
  ],
  "dokunma": [
   "(c.atanan_kisi_id=? OR c.cozen_kisi_id=?)",

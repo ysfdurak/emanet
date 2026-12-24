@@ -174,7 +174,7 @@ def plan_takibi(con: sqlite3.Connection, simdi: datetime | None = None) -> dict:
     for s in satirlar:
         if s["tur"] in ("egitim", "tazeleme", "gecis"):
             r = [x[0] for x in con.execute("SELECT sure_dk FROM cagri WHERE cozen_kisi_id=? AND kategori_id=? "
-                                           "AND durum='kapali' AND acilis>=?", (s["ogrenen_id"], s["kategori_id"], s["olusturma"]))]
+                                           "AND durum='kapali' AND bagli=0 AND acilis>=?", (s["ogrenen_id"], s["kategori_id"], s["olusturma"]))]
             s["cozulen"], s["ortanca_sure"] = len(r), ortanca_dk(r)
             s["sonuc"] = __('yetkin oldu') if len(r) >= risk.YETKIN_ESIGI else (__('başladı') if r else 'henüz çözmedi')
             s["tamam"] = len(r) >= risk.YETKIN_ESIGI
@@ -285,7 +285,7 @@ def devir_dosyasi(con: sqlite3.Connection, kisi_id: int, simdi: datetime | None 
         notlar = Counter(r[0] for r in con.execute(
             "SELECT cozum_notu FROM cagri WHERE cozen_kisi_id=? AND kategori_id=? AND cozum_notu IS NOT NULL",
             (kisi_id, k["id"])))
-        cozdugu = con.execute("SELECT COUNT(*) FROM cagri WHERE cozen_kisi_id=? AND kategori_id=? AND durum='kapali'",
+        cozdugu = con.execute("SELECT COUNT(*) FROM cagri WHERE cozen_kisi_id=? AND kategori_id=? AND durum='kapali' AND bagli=0",
                               (kisi_id, k["id"])).fetchone()[0]
         # Devralan önerisi: aynı birimden, bu konuyu en çok çözmüş diğer kişi (yoksa pratiği kalmamış eski yedek)
         # Devralan önerisi, sırayla: konuda yetkin başka biri → pratiği kalmamış eski yedek →

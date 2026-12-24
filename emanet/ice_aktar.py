@@ -14,6 +14,7 @@ sayılır ve bu, sonuçta not olarak söylenir.
 """
 from __future__ import annotations
 from .i18n import __
+from . import vardiya as vardiya_saati
 
 import bisect
 import re
@@ -31,8 +32,7 @@ OGRENME_VARSAYILAN = {1: 3, 2: 5, 3: 8}
 _tarih = tarih_oku              # yerel.py ve eski çağrılar için
 
 
-def _vardiya(saat: int) -> str:
-    return "gece" if saat < 8 else ("gunduz" if saat < 16 else "aksam")
+_vardiya = vardiya_saati.bul
 
 
 def oku(metin: str | bytes) -> tuple[list[dict], list[str], dict]:
@@ -136,7 +136,7 @@ def yukle(con: sqlite3.Connection, metin: str, kaynak: str = "Döküm") -> dict:
     kisi_vardiya: dict[str, Counter] = {}
     kisi_birim: dict[str, Counter] = {}
     for s in satirlar:
-        kisi_vardiya.setdefault(s["cozen"], Counter())[s["vardiya"] or _vardiya(s["tarih"].hour)] += 1
+        kisi_vardiya.setdefault(s["cozen"], Counter())[s["vardiya"] or _vardiya(s["tarih"])] += 1
         kisi_birim.setdefault(s["cozen"], Counter())[s["birim"]] += 1
     for ad, vs in kisi_vardiya.items():
         if ad not in kisi:
@@ -172,7 +172,7 @@ def yukle(con: sqlite3.Connection, metin: str, kaynak: str = "Döküm") -> dict:
         veri.append((s["konu"], __('Döküm'), 2, kategori[(s["konu"], birim[s["birim"]])], kisi[s["cozen"]],
                      kisi[s["cozen"]], bas.isoformat(timespec="minutes"),
                      (bas + timedelta(minutes=s["sure_dk"])).isoformat(timespec="minutes"), s["sure_dk"],
-                     s["vardiya"] or _vardiya(bas.hour), kaynak))
+                     s["vardiya"] or _vardiya(bas), kaynak))
     cur.executemany(
         "INSERT INTO cagri(metin,acan_birim,aciliyet,kategori_id,atanan_kisi_id,cozen_kisi_id,acilis,kapanis,"
         "sure_dk,vardiya,kaynak,durum) VALUES(?,?,?,?,?,?,?,?,?,?,?,'kapali')", veri)
