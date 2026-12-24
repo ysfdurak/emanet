@@ -19,6 +19,7 @@ import secrets
 import sqlite3
 import time
 from collections import OrderedDict, defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from http.cookies import SimpleCookie
 from pathlib import Path
@@ -33,6 +34,9 @@ from . import __version__, degisim, egitim, ice_aktar, katalog, ogrenme, otomasy
 from . import mcp_sunucu
 from .db import DB_YOLU, baglan, meta_al
 from .gercek_ip import gercek_ip
+from .ice_aktarma import IceAktarmaHatasi, tablo_oku
+from .otomasyon import kucult
+from .sutunlar import hata_metni
 from . import devir as devir_surec
 from . import cagri_formu, kapi, olcum, yetki, yonlendirme
 
@@ -358,6 +362,24 @@ def _say(tur: str, ip: str) -> None:
         _pencere.clear()
 
 
+# Hesap başına yanlış şifre: ad → (ilk yanlışın anı, sayı). Süreç içi; yeniden başlatınca sıfırlanır.
+HESAP_SINIRI, HESAP_PENCERE_SN = 10, 15 * 60
+_hesaplar: dict[str, tuple[float, int]] = {}
+
+
+def _hesap_kilitli(ad: str) -> bool:
+    bas, n = _hesaplar.get(ad, (0.0, 0))
+    return n >= HESAP_SINIRI and time.monotonic() - bas <= HESAP_PENCERE_SN
+
+
+def _hesap_yanlis(ad: str) -> None:
+    an = time.monotonic()
+    bas, n = _hesaplar.get(ad, (an, 0))
+    _hesaplar[ad] = (an, 1) if an - bas > HESAP_PENCERE_SN else (bas, n + 1)
+    if len(_hesaplar) > 50_000:
+        _hesaplar.clear()
+
+
 def _ozet(v: str) -> bytes:
     return hashlib.sha256(v.encode()).digest()
 
@@ -597,6 +619,14 @@ async def _app(scope, receive, send):
             if kullanilan is not None:
                 await run_in_threadpool(_birak, kullanilan)
             return await _yanit(send, 403, __('Bu ekran ya da işlem senin rolüne açık değil.'), ek_baslik)
+        # Şifreyi yönetici verdiyse hesap önce kendi şifresini koyar (EM-03): yoksa yönetici herkesin şifresini bilir ve
+        # "bunu kim yaptı" kaydı tartışmalı olur. Ekran da sorar ama kural burada uygulanır.
+        if k.get("sifre_degistir") and yol != "/api/sifrem":
+            if token is not None:
+                _etkin.reset(token)
+            if kullanilan is not None:
+                await run_in_threadpool(_birak, kullanilan)
+            return await _yanit(send, 403, __('Önce yeni şifreni belirle: şu anki şifreyi yönetici verdi.'), ek_baslik)
         kim_jetonu = yetki.ayarla(k)
 
     async def basliklarla(mesaj):
@@ -801,11 +831,13 @@ def oturum(i: OturumIstek, request: Request):
                 yetki.oturumu_kapat(ana_con, cerez[yetki.CEREZ].value)
         return _cerezli(dict(kim=None), None)
     ip = gercek_ip(request.client.host if request.client else "", {k.lower(): v for k, v in request.headers.items()})
-    # Kaba kuvvet sınırı yalnız YANLIŞ denemeyi sayar (dakikada 20). Başarılı giriş sayılmaz: kurumda bütün vardiya
-    # aynı dış IP'den (NAT) girer. #53 her denemeyi sayınca gece yük testinde 1000 kişinin %60'ı 429 aldı
-    # (19 Aralık 2026; 7 Aralık'taki aynı hatanın tekrarı). Test: tests/test_giris_siniri.py.
-    if _pencere_dolu("giris", ip, 20):
-        raise HTTPException(429, __('Çok fazla giriş denemesi. Bir dakika sonra yeniden deneyin.'))
+    # Kaba kuvvet sınırı yalnız YANLIŞ denemeyi sayar: hesap başına 15 dakikada 10, ağ (IP) başına dakikada 20. Kurumda bütün
+    # vardiya aynı dış IP'den (NAT) girer: ağ sınırı dolunca DOĞRU şifre yine girer, yalnız yanlış 429 alır (24 Aralık 2026;
+    # Kalkan ve Zimmet'teki 19 Aralık kararıyla aynı, ZIM-05 türdeşi). Ağ kilidindeki yanlışlar da hesap sayacına yazılır,
+    # yoksa "429 = yanlış, 200 = doğru" farkı sınırsız tahmin olurdu. Testler: tests/test_giris_siniri.py.
+    hesap = (i.kullanici_adi or "").strip().lower() if i.islem == "giris" else None
+    if hesap and _hesap_kilitli(hesap):
+        raise HTTPException(429, __('Bu hesap için çok fazla yanlış şifre denendi; 15 dakika sonra yeniden dene. Sen denemediysen yöneticiye haber ver.'))
     with KILIT:
         if i.islem == "demo":
             if giris_kipi() != "demo":
@@ -822,8 +854,16 @@ def oturum(i: OturumIstek, request: Request):
     # p95 2 sn oldu (19 Aralık 2026). Test: tests/test_giris_siniri.py.
     if r and i.islem != "demo" and not yetki.sifre_dogru(i.sifre or "", r["sifre"]):
         r = None
+    # Özet hesaplanırken eşzamanlı yanlışlar yazılmış olabilir: kilit doğru şifrede de yeniden sorulur
+    if hesap and _hesap_kilitli(hesap):
+        raise HTTPException(429, __('Bu hesap için çok fazla yanlış şifre denendi; 15 dakika sonra yeniden dene. Sen denemediysen yöneticiye haber ver.'))
     if not r:
+        ag_dolu = _pencere_dolu("giris", ip, 20)
         _say("giris", ip)
+        if hesap:
+            _hesap_yanlis(hesap)
+        if ag_dolu:
+            raise HTTPException(429, __('Bu ağdan çok fazla yanlış deneme yapıldı. Doğru şifreyle girebilirsin.'))
         raise HTTPException(401, __('Kullanıcı adı ya da şifre yanlış.'))
     with KILIT:
         k = yetki.kullanici(con, r["id"])
@@ -888,6 +928,8 @@ def kullanici_kaydet(i: KullaniciIstek):
             "OR excluded.aktif != kullanici.aktif OR excluded.rol != kullanici.rol)",
             (i.kullanici_adi, i.ad.strip(), i.rol, i.kisi_id, i.birim_id, i.acan_birim,
              i.lokasyon_id if i.rol in ("uzman", "lider") else None, sifre, int(i.aktif), int(i.bolum_sefi)))
+        if i.sifre and not (var and k and var["id"] == k["id"]):
+            con.execute("UPDATE kullanici SET sifre_degistir=1 WHERE kullanici_adi=?", (i.kullanici_adi,))
         sonra = dict(con.execute("SELECT * FROM kullanici WHERE kullanici_adi=?", (i.kullanici_adi,)).fetchone())
         yapan = (k or {}).get("kullanici_adi") or "sistem"
         if once is None:
@@ -902,6 +944,107 @@ def kullanici_kaydet(i: KullaniciIstek):
                 yetki.kayit(con, yapan, i.kullanici_adi, "sifre")   # şifrenin kendisi yazılmaz
         con.commit()
         return kullanicilar()
+
+
+class SifremIstek(BaseModel):
+    eski: str = Field(max_length=200)
+    yeni: str = Field(min_length=10, max_length=200)
+
+
+@api.post("/api/sifrem")
+def sifrem(i: SifremIstek):
+    """Kişi kendi şifresini değiştirir (EM-03, 24 Aralık 2026). Öteki cihazlardaki oturumları kapanır, bu cihaz açık kalır."""
+    k = yetki.kim()
+    with KILIT:
+        r = con.execute("SELECT kullanici_adi, sifre FROM kullanici WHERE id=? AND aktif=1", (k["id"],)).fetchone()
+    if not r or not r["sifre"]:
+        raise HTTPException(400, __('Bu hesabın şifresi yok (demo).'))
+    if _hesap_kilitli(r["kullanici_adi"]):
+        raise HTTPException(429, __('Bu hesap için çok fazla yanlış şifre denendi; 15 dakika sonra yeniden dene. Sen denemediysen yöneticiye haber ver.'))
+    if not yetki.sifre_dogru(i.eski, r["sifre"]):   # scrypt kilit dışında
+        _hesap_yanlis(r["kullanici_adi"])
+        raise HTTPException(400, __('Şu anki şifre yanlış.'))
+    if i.yeni == i.eski:
+        raise HTTPException(400, __('Yeni şifre eskisinden farklı olmalı.'))
+    if r["kullanici_adi"] in i.yeni.lower():
+        raise HTTPException(400, __('Şifrede kullanıcı adın geçmesin.'))
+    ozet = yetki.sifre_ozeti(i.yeni)
+    with KILIT:
+        con.execute("UPDATE kullanici SET sifre=?, sifre_degistir=0, oturum_surumu=oturum_surumu+1 WHERE id=?", (ozet, k["id"]))
+        yetki.kayit(con, r["kullanici_adi"], r["kullanici_adi"], "sifre")
+        con.commit()
+        yeni = yetki.kullanici(con, k["id"])
+        return _cerezli(dict(kim=yetki.disariya(yeni)), yetki.jeton_uret(ana_con, yeni))
+
+
+TOPLU_EN_COK = 300
+_TOPLU_AD = {"kullanici_adi": "kullanici_adi", "kullanici": "kullanici_adi", "username": "kullanici_adi", "user_name": "kullanici_adi",
+             "ad_soyad": "ad", "adi_soyadi": "ad", "ad": "ad", "isim": "ad", "name": "ad", "full_name": "ad",
+             "bolum": "bolum", "birim": "bolum", "departman": "bolum", "department": "bolum"}
+
+
+class TopluIstek(BaseModel):
+    metin: str = Field(max_length=200_000)
+    deneme: bool = False   # yazmadan denetle: kaç hesap açılacak
+
+
+@api.post("/api/kullanicilar/toplu")
+def kullanici_toplu(i: TopluIstek):
+    """Çağrı açan hesaplarını listeden açar (EM-03): Kullanıcı adı, Ad soyad, Bölüm. Her hesaba rastgele geçici şifre verilir ve
+    yalnız bu yanıtta bir kez döner; kişi ilk girişte kendi şifresini koyar. Hatalı satır varsa hiçbiri açılmaz. Var olan hesaba
+    dokunulmaz. Destek uzmanı, lider ve yönetici tek tek açılır: rolü listeyle dağıtmak yanlış yetkiyi topluca verirdi."""
+    if not i.metin.strip():
+        raise HTTPException(400, __('Liste boş.'))
+    try:
+        t = tablo_oku(i.metin, en_cok_satir=TOPLU_EN_COK + 1)
+    except IceAktarmaHatasi as e:
+        raise HTTPException(400, hata_metni(e)) from None
+    alan: dict[str, int] = {}
+    for n, anahtar in enumerate(t["anahtarlar"]):
+        if anahtar in _TOPLU_AD:
+            alan.setdefault(_TOPLU_AD[anahtar], n)
+    if set(alan) != {"kullanici_adi", "ad", "bolum"}:
+        raise HTTPException(400, __('İlk satır başlık olmalı: Kullanıcı adı; Ad soyad; Bölüm'))
+    if len(t["satirlar"]) > TOPLU_EN_COK:
+        raise HTTPException(400, __('Bir seferde en çok {0} hesap açılır; listeyi böl.', [TOPLU_EN_COK]))
+    bolumler = {kucult(b): b for b in katalog.ACAN_BIRIMLER}
+    hatalar, yeni, var, gorulen = [], [], [], set()
+    with KILIT:
+        kayitli = {r[0] for r in con.execute("SELECT kullanici_adi FROM kullanici")}
+    for s in t["satirlar"]:
+        h = {a: str(s["hucreler"][n] or "").strip() for a, n in alan.items()}
+        ka = h["kullanici_adi"].lower()
+        if not re.fullmatch(r"[a-z0-9._-]{2,60}", ka):
+            hatalar.append(__("{0}. satır: kullanıcı adı '{1}' geçersiz (küçük harf, rakam, nokta, - ve _; Türkçe harf olmadan)", [s["satir"], h["kullanici_adi"][:40]]))
+        elif ka in gorulen:
+            hatalar.append(__("{0}. satır: '{1}' listede iki kez var", [s["satir"], ka]))
+        elif not 2 <= len(h["ad"]) <= 80:
+            hatalar.append(__('{0}. satır: ad soyad 2-80 karakter olmalı', [s["satir"]]))
+        elif kucult(h["bolum"]) not in bolumler:
+            hatalar.append(__("{0}. satır: '{1}' bölümü yok. Bölümler: {2}", [s["satir"], h["bolum"][:40], ", ".join(katalog.ACAN_BIRIMLER)]))
+        elif ka in kayitli:
+            var.append(ka)
+        else:
+            yeni.append((ka, h["ad"], bolumler[kucult(h["bolum"])]))
+        gorulen.add(ka)
+    if hatalar:
+        raise HTTPException(400, __('{0} satır hatalı; hiçbir hesap açılmadı.', [len(hatalar)]) + " " + " · ".join(hatalar[:5]))
+    if i.deneme:
+        return dict(acilacak=len(yeni), var=var, hesaplar=[])
+    sifreler = ["".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(12)) for _ in yeni]
+    with ThreadPoolExecutor(max_workers=4) as havuz:   # scrypt kilit dışında; 300 hesap yaklaşık 10 sn
+        ozetler = list(havuz.map(yetki.sifre_ozeti, sifreler))
+    yapan = (yetki.kim() or {}).get("kullanici_adi") or "sistem"
+    acilan = []
+    with KILIT:
+        for (ka, ad, bolum), sifre, ozet in zip(yeni, sifreler, ozetler):
+            if con.execute("INSERT INTO kullanici(kullanici_adi, ad, rol, acan_birim, sifre, sifre_degistir, aktif, demo) "
+                           "VALUES(?,?,'talep',?,?,1,1,0) ON CONFLICT(kullanici_adi) DO NOTHING", (ka, ad, bolum, ozet)).rowcount:
+                acilan.append(dict(kullanici_adi=ka, ad=ad, bolum=bolum, sifre=sifre))
+                yetki.kayit(con, yapan, ka, "eklendi", yetki.fark(con, None, dict(con.execute(
+                    "SELECT * FROM kullanici WHERE kullanici_adi=?", (ka,)).fetchone())))
+        con.commit()
+    return dict(acilacak=len(acilan), var=var, hesaplar=acilan)
 
 
 @api.get("/api/kullanicilar/gecmis")

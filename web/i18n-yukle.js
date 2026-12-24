@@ -14,7 +14,7 @@
   var ACILIS_EN = {
     "Bilgi kişide kalmasın": "Keep knowledge from staying with one person",
     "Demo · Yıldız Ev & Yaşam (kurgusal veri)": "Demo · Yıldız Ev & Yaşam (fictional data)",
-    "Çıkış": "Sign out",
+    "Çıkış": "Sign out", "Şifrem": "Password",
     "Bölümler": "Sections",
     "Alt bölümler": "Subsections",
     "Bugün": "Today",

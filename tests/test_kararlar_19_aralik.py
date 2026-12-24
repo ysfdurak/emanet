@@ -104,6 +104,8 @@ def _sifreyle(alan, kullanici_adi, sifre):
     c.cookies.set("emanet_z", alan)
     r = c.post("/api/oturum", json={"islem": "giris", "kullanici_adi": kullanici_adi, "sifre": sifre})
     assert r.status_code == 200, r.text
+    if r.json()["kim"]["sifre_degistir"]:   # şifreyi yönetici verdi: ilk girişte kişi kendi şifresini koyar (24 Aralık 2026)
+        assert c.post("/api/sifrem", json={"eski": sifre, "yeni": sifre + "-yeni"}).status_code == 200
     return c
 
 

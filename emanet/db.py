@@ -359,7 +359,8 @@ GOCLER = {
     "devir": [("devralan_sinir", "REAL NOT NULL DEFAULT 4")],
     "cihaz": [("lokasyon_id", "INTEGER")],
     # bolum_sefi: çağrı açan hesabında işaret; bölümünün yazılım ve yetki taleplerini o onaylar (18 Aralık 2026)
-    "kullanici": [("lokasyon_id", "INTEGER"), ("bolum_sefi", "INTEGER NOT NULL DEFAULT 0")],   # devralanların haftalık devir saati (ayrılanınkinden ayrı)   # iki aşamalı form: yer ve konuya özel cevaplar (JSON)
+    "kullanici": [("lokasyon_id", "INTEGER"), ("bolum_sefi", "INTEGER NOT NULL DEFAULT 0"),
+                  ("sifre_degistir", "INTEGER NOT NULL DEFAULT 0")],   # sifre_degistir: şifreyi yönetici verdi, ilk girişte değişir   # devralanların haftalık devir saati (ayrılanınkinden ayrı)   # iki aşamalı form: yer ve konuya özel cevaplar (JSON)
     "mesaj": [("cevap_notu", "TEXT")],   # onayı kim, hangi durumda verdi (18 Aralık 2026)
     "recete": [("askida", "INTEGER NOT NULL DEFAULT 0"), ("askida_neden", "TEXT"), ("askida_zaman", "TEXT"),
                ("saglik_bas", "TEXT"), ("sahip", "TEXT")],
