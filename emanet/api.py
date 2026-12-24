@@ -470,6 +470,35 @@ def _ziyaretci_hazirla(yol: str, zid: str | None, yazma: bool, yuk: bool, ip: st
         return "tamam", zid, None, False
 
 
+def _oturum_gerekli(yol: str) -> bool:
+    # /api/sifirla oturumsuz yalnız ziyaretçi demosunda açıktır (ziyaretçi kendi kopyasını siler). Kurum kurulumunda ziyaretçi
+    # kopyası yok: istek ortak veriyi yeniden üretirdi (ön test, 18 Aralık 2026); orada kuralsız uç gibi yalnız yöneticiye açık.
+    return yol.startswith("/api/") and (yol not in yetki.ACIK or (yol == "/api/sifirla" and not ZIYARETCI_ACIK))
+
+
+def _demo_hazirla(basliklar: dict, yol: str, zid: str | None, yazma: bool, yuk: bool, ip: str, oturum_gerekli: bool):
+    """Ziyaretçi demosunda isteğin bütün kilitli hazırlığı TEK iş parçacığı geçişinde ve tek kilit alımında: gece
+    sıfırlaması denetimi, ziyaretçi kopyasının seçimi ve oturumun çözümü (24 Aralık 2026).
+
+    Eskiden bunlar üç ayrı run_in_threadpool geçişiydi. Her geçiş olay döngüsü ile havuz arasında bir uyandırma ve bir
+    kilit alımı demek; işlemci darken (ortak sunucuda komşular yüklüyken) istek başına işlemcinin önemli bir kısmı
+    yalnız bu geçişlere gidiyordu. Oturum, isteğin kopyasındaki kullanıcı tablosundan çözülür (eskisi gibi).
+    Döner: (yerel veri mi, sonuç, zid, bağlantı, yeni çerez mi, kullanıcı). Test: tests/test_tek_gecis.py."""
+    with KILIT:   # RLock: içteki işlevlerin kendi alımı aynı iş parçacığında serbesttir
+        if _gunluk_ve_yerel():
+            return True, "tamam", zid, None, False, (_oturum(basliklar) if oturum_gerekli else None)
+        sonuc, zid, baglanti, yeni = _ziyaretci_hazirla(yol, zid, yazma, yuk, ip)
+        kim = None
+        if oturum_gerekli and sonuc == "tamam":
+            t = _etkin.set(baglanti) if baglanti is not None else None
+            try:
+                kim = _oturum(basliklar)
+            finally:
+                if t is not None:
+                    _etkin.reset(t)
+        return False, sonuc, zid, baglanti, yeni, kim
+
+
 async def _yanit(send, durum: int, ileti: str, ek=()):
     govde = json.dumps({"detail": ileti}, ensure_ascii=False).encode()
     await send({"type": "http.response.start", "status": durum,
@@ -545,6 +574,7 @@ async def _app(scope, receive, send):
     ek_baslik: list = []
     token = None
     kullanilan = None  # bu isteğin tuttuğu ziyaretçi kopyası (yanıt bitince bırakılır)
+    kimlik_hazir, hazir_kim = False, None
     yuk = _yuk_testi_mi(basliklar)
     if yol == "/mcp" or yol.startswith("/mcp/"):
         if _sinir_asildi("mcp", ip, MCP_SINIRI):
@@ -580,12 +610,17 @@ async def _app(scope, receive, send):
             # Giriş kendi sınırını taşır (dakikada 20 deneme): yazma sınırını tüketmez
             if not yuk and yol != "/api/oturum" and _sinir_asildi("yazma", ip, YAZMA_SINIRI):
                 return await _yanit(send, 429, __('Çok fazla istek. Bir dakika sonra yeniden deneyin.'), [(b"retry-after", b"60")])
-        # Ziyaretçi demosu: yazma isteği ziyaretçinin kendi kopyasına gider
-        if ZIYARETCI_ACIK and not await run_in_threadpool(_gunluk_ve_yerel):
+        # Ziyaretçi demosu: yazma isteği ziyaretçinin kendi kopyasına gider. Gece sıfırlaması denetimi, kopya seçimi ve
+        # oturum tek geçişte (_demo_hazirla).
+        yerel = True
+        if ZIYARETCI_ACIK:
             cerez = SimpleCookie(basliklar.get("cookie", ""))
             zid = cerez["emanet_z"].value if "emanet_z" in cerez and _ZID.match(cerez["emanet_z"].value) else None
             yazma = yontem == "POST" and yol not in SALT_OKUMA_POST
-            sonuc, zid, baglanti, yeni = await run_in_threadpool(_ziyaretci_hazirla, yol, zid, yazma, yuk, ip)
+            yerel, sonuc, zid, baglanti, yeni, hazir_kim = await run_in_threadpool(
+                _demo_hazirla, basliklar, yol, zid, yazma, yuk, ip, _oturum_gerekli(yol))
+            kimlik_hazir = True
+        if not yerel:
             if sonuc == "silindi":
                 return await _yanit(send, 200, __('Kendi demo alanın başlangıç hâline döndü.'))
             if sonuc == "sinir":
@@ -602,13 +637,12 @@ async def _app(scope, receive, send):
     # Kilit isteyen her iş iş parçacığı havuzunda yapılır; gece sıfırlaması denetimi ve oturum çözümü tek kilit alımında.
     # Test: tests/test_olay_dongusu.py. Tarama kuralı: ysfdurak.com araclar/guvenlik/tara.py → async-kilit.
     kim_jetonu = None
-    oturum_gerekli = yol.startswith("/api/") and (yol not in yetki.ACIK or (yol == "/api/sifirla" and not ZIYARETCI_ACIK))
+    oturum_gerekli = _oturum_gerekli(yol)
     if yol.startswith("/api/") and not ZIYARETCI_ACIK and not oturum_gerekli:
         await run_in_threadpool(gunluk_kontrol)   # oturumsuz uç (giriş, sağlık): sıfırlama denetimi yine yapılır
-    # /api/sifirla oturumsuz yalnız ziyaretçi demosunda açıktır (ziyaretçi kendi kopyasını siler). Kurum kurulumunda ziyaretçi
-    # kopyası yok: istek ortak veriyi yeniden üretirdi (ön test, 18 Aralık 2026); orada kuralsız uç gibi yalnız yöneticiye açık.
     if oturum_gerekli:
-        k = await run_in_threadpool(_istek_kimligi, basliklar, not ZIYARETCI_ACIK)
+        # Demoda oturum, kopya seçimiyle aynı geçişte çözüldü (_demo_hazirla); kurumda burada tek geçişte çözülür
+        k = hazir_kim if kimlik_hazir else await run_in_threadpool(_istek_kimligi, basliklar, not ZIYARETCI_ACIK)
         if k is None:
             if token is not None:
                 _etkin.reset(token)
@@ -1149,7 +1183,10 @@ def _ozet_hesapla(ekip=None, kisiler=()):
 def tanimlar():
     k = _kim()
     with KILIT:
-        d = _tanimlar()
+        # Kullanıcıdan bağımsız kısım önbellekten (her ekran açılışında istenir; yerel ölçümde işlemcinin %10'u buradaydı,
+        # 24 Aralık 2026). Kopya üzerinde çalışılır: aşağıdaki kişiye özel alanlar önbelleği bozmasın. Vardiya saniyesinde doğru kalsın diye
+        # şimdiki vardiya önbelleğe girmez.
+        d = dict(_onbellekli("tanimlar", _tanimlar), simdiki_vardiya=ogrenme.vardiya_bul(__import__("datetime").datetime.now()))
         if d["ornek_metinler"] and k["rol"] != "yonetici":
             # Kendi verisiyle kurulumda örnekler gerçek çağrılardır: herkes yalnız görebildiği çağrılardan örnek alır
             # (ön test, 18 Aralık 2026: çağrı açan herkesin en yeni çağrı metnini görüyordu).
@@ -1195,8 +1232,7 @@ def _tanimlar():
             acan_birimler=katalog.ACAN_BIRIMLER, vardiyalar=vardiya_etiketleri(),
             lokasyonlar=[dict(r) for r in con.execute("SELECT id, ad FROM lokasyon ORDER BY id")],
             alanlar=[dict(kod=k, ad=v[0], aciklama=v[1]) for k, v in katalog.ALANLAR.items()],
-            izinliler=risk.tek_kisiye_kalanlar(con, 1)["izinliler"],
-            simdiki_vardiya=ogrenme.vardiya_bul(__import__("datetime").datetime.now()))
+            izinliler=risk.tek_kisiye_kalanlar(con, 1)["izinliler"])
 
 
 # ------------------------------------------------------------------ Usta
@@ -1728,14 +1764,14 @@ def risk_csv():
 @lidere_suz
 def risk_seyri():
     with KILIT:
-        return takip.risk_seyri(con)
+        return _onbellekli("risk_seyri", lambda: takip.risk_seyri(con))
 
 
 @api.get("/api/risk/firsatlar")
 @lidere_suz
 def risk_firsatlar():
     with KILIT:
-        return takip.otomasyon_firsatlari(con)
+        return _onbellekli("firsatlar", lambda: takip.otomasyon_firsatlari(con))
 
 
 @api.post("/api/izin/kontrol")
