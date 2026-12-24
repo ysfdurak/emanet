@@ -165,6 +165,10 @@ class Ziyaretciler:
     GUNLUK_IP = int(os.environ.get("EMANET_ZIYARETCI_GUNLUK_IP", "20"))   # hoyrat testinde her ekran yeni ziyaretçidir
     OMUR_SN = 24 * 3600
     ACIK_BAGLANTI = 40
+    # Sınır doluyken kopya ancak bu kadar süre kullanılmadıysa yer açmak için silinir. Önceden en eski kopya hemen
+    # siliniyordu: demoda çalışan ziyaretçinin değişiklikleri, başkası yeni alan açınca sessizce kayboluyordu
+    # (Diyalog'daki aynı hata, 24 Aralık 2026). Yer açılamıyorsa yeni ziyaretçi "yoğun" yanıtı alır.
+    BOS_BEKLEME_SN = 15 * 60
 
     def __init__(self, dizin: Path):
         self.dizin = dizin
@@ -174,6 +178,7 @@ class Ziyaretciler:
         self.kullanan: dict[str, int] = defaultdict(int)
         self.ip_sayac: dict[str, int] = defaultdict(int)
         self.ip_gun = date.today()
+        self.son_kullanim: dict[str, float] = {}   # okuma dosyanın değişme zamanını değiştirmez; son istek burada tutulur
 
     def _yol(self, zid: str) -> Path:
         return self.dizin / f"{zid}.db"
@@ -188,6 +193,7 @@ class Ziyaretciler:
         else:
             self.baglantilar[zid] = baglan(self._yol(zid))
         self.kullanan[zid] += 1
+        self.son_kullanim[zid] = time.time()
         self._fazlayi_kapat()
         return self.baglantilar[zid]
 
@@ -204,19 +210,22 @@ class Ziyaretciler:
                 break
             self.baglantilar.pop(zid).close()
 
-    def olustur(self, zid: str, ip: str) -> bool:
+    def olustur(self, zid: str, ip: str) -> str:
+        """Döner: "tamam" | "sinir" (bu IP bugün çok kopya açtı) | "dolu" (sınırda ve boşta bekleyen kopya yok)."""
         if date.today() != self.ip_gun:
             self.ip_sayac.clear()
             self.ip_gun = date.today()
         if self.ip_sayac[ip] >= self.GUNLUK_IP:
-            return False
-        self.ip_sayac[ip] += 1
+            return "sinir"
         self.dizin.mkdir(parents=True, exist_ok=True)
-        self._budama()
+        if self._budama() >= self.EN_FAZLA:
+            return "dolu"
+        self.ip_sayac[ip] += 1
         hedef = sqlite3.connect(self._yol(zid))
         ana_con.backup(hedef)
         hedef.close()
-        return True
+        self.son_kullanim[zid] = time.time()
+        return "tamam"
 
     def sil(self, zid: str) -> bool:
         """Kopyayı siler; kullanımdaysa dokunmaz (False)."""
@@ -226,14 +235,22 @@ class Ziyaretciler:
         if c:
             c.close()
         self._yol(zid).unlink(missing_ok=True)
+        self.son_kullanim.pop(zid, None)
         return True
 
-    def _budama(self) -> None:
-        dosyalar = sorted(self.dizin.glob("*.db"), key=lambda p: p.stat().st_mtime)
+    def _budama(self) -> int:
+        """Süresi dolan kopyaları, sınır doluysa en uzun süredir kullanılmayanları (BOS_BEKLEME_SN'den eski) siler.
+        Döner: kalan kopya sayısı."""
         simdi = time.time()
-        for i, p in enumerate(dosyalar):
-            if simdi - p.stat().st_mtime > self.OMUR_SN or len(dosyalar) - i >= self.EN_FAZLA:
-                self.sil(p.stem)
+        son = lambda p: max(p.stat().st_mtime, self.son_kullanim.get(p.stem, 0))
+        dosyalar = sorted(self.dizin.glob("*.db"), key=son)
+        kalan = len(dosyalar)
+        for p in dosyalar:
+            yas = simdi - son(p)
+            if yas > self.OMUR_SN or (kalan >= self.EN_FAZLA and yas > self.BOS_BEKLEME_SN):
+                if self.sil(p.stem):
+                    kalan -= 1
+        return kalan
 
     def temizle(self) -> None:
         for zid in list(self.baglantilar):
@@ -454,7 +471,7 @@ def _birak(zid: str) -> None:
 
 def _ziyaretci_hazirla(yol: str, zid: str | None, yazma: bool, yuk: bool, ip: str):
     """Ziyaretçi demosunda isteğin kopyasını seçer ya da açar (kilit altında, iş parçacığında).
-    Döner: (sonuç, zid, bağlantı, yeni çerez mi). sonuç: "silindi" | "sinir" | "tamam"."""
+    Döner: (sonuç, zid, bağlantı, yeni çerez mi). sonuç: "silindi" | "sinir" | "dolu" | "tamam"."""
     with KILIT:
         if yol == "/api/sifirla" and zid:
             ziyaretciler.sil(zid)
@@ -464,8 +481,9 @@ def _ziyaretci_hazirla(yol: str, zid: str | None, yazma: bool, yuk: bool, ip: st
         if yazma:
             zid = zid or secrets.token_hex(16)
             # Yük testinde her kopya ayrı sayılır (IP başına günlük sınır ölçümü bozmasın); toplam sınır yine geçerli.
-            if not ziyaretciler.olustur(zid, f"yuk:{zid}" if yuk else ip):
-                return "sinir", zid, None, False
+            durum = ziyaretciler.olustur(zid, f"yuk:{zid}" if yuk else ip)
+            if durum != "tamam":
+                return durum, zid, None, False
             return "tamam", zid, ziyaretciler.baglanti(zid), True
         return "tamam", zid, None, False
 
@@ -625,6 +643,8 @@ async def _app(scope, receive, send):
                 return await _yanit(send, 200, __('Kendi demo alanın başlangıç hâline döndü.'))
             if sonuc == "sinir":
                 return await _yanit(send, 429, __('Bugün bu adresten çok sayıda demo alanı açıldı. Yarın yeniden deneyin.'))
+            if sonuc == "dolu":
+                return await _yanit(send, 503, __('Demo şu an çok yoğun. Birkaç dakika sonra yeniden deneyin.'))
             if baglanti is not None:
                 token = _etkin.set(baglanti)   # bağlam değişkeni olay döngüsünde kurulur (iş parçacığında kurulan buraya dönmez)
                 kullanilan = zid

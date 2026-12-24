@@ -95,7 +95,7 @@ Portföyün ortak güvenlik temeline göre kuruldu (ysfdurak.com → `docs/GUVEN
   ekran testi her rolde (`tests/ekran/ekran-<rol>.json`).
 - **Ziyaretçi demosu:** Her ziyaretçi ilk değişikliğinde ortak demonun kendine ait bir kopyasını alır
   (`HttpOnly`, `Secure`, `SameSite=Lax` çerezle). Ziyaretçiler birbirinin çağrılarını ve notlarını
-  görmez. Kopya 24 saat yaşar, gece sıfırlamasında silinir; en çok 300 kopya, IP başına günde 20.
+  görmez. Kopya 24 saat yaşar, gece sıfırlamasında silinir; en çok 300 kopya, IP başına günde 20. 300 dolunca yalnız 15 dakikadır kullanılmayan kopya yer açar; yoksa yeni ziyaretçi "Demo şu an çok yoğun" görür, kimsenin çalıştığı alan silinmez.
 - **Tarayıcı:** Sayfa satır içi betik içermez; CSP `script-src 'self'`, `frame-ancestors 'none'`;
   nosniff, HSTS, Referrer-Policy, Permissions-Policy, X-Frame-Options, COOP. Kayıttan gelen her
   değer kaçışlanır (içe aktarılan dökümdeki betikli adlarla denendi). CSV dışa aktarımında formül
