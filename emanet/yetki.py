@@ -27,6 +27,7 @@ import re
 import secrets
 import sqlite3
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import time
 
 from .i18n import __
@@ -100,12 +101,35 @@ def izinli(yontem: str, yol: str, rol: str) -> bool:
 # bellek 587 MB'tan 709 MB'a çıktı. Sınırla bellek tavanı 4 × 16 MB, beklenen giriş sırası dakikalar değil milisaniyeler.
 # Test: tests/test_olay_dongusu.py::test_sifre_ozeti_esazamanli_sinirli.
 SIFRE_ESZAMANLI = max(1, int(os.environ.get("EMANET_SIFRE_ESZAMANLI", "4")))
-_sifre_sinir = threading.BoundedSemaphore(SIFRE_ESZAMANLI)
+#
+# Öncelik (24 Aralık 2026): scrypt küresel kilidi bıraktığı için 4 eşzamanlı özet, öteki bütün istekleri işleyen tek
+# Python iş parçacığıyla işlemciyi eşit paylaşıyordu: işlemci darken (ortak sunucuda komşular yüklüyken) her okuma
+# isteğine işlemcinin beşte biri kalıyordu. Gece yük testinde kurum kurulumu komşu yükünde bütün uçlarda p95 4-5 sn
+# oldu (tek kipte 0,5-0,7 sn); yerelde tek çekirdekte örneklerin %40'ı scrypt'teydi. Özetler artık kendi iş
+# parçacıklarında, düşük öncelikle (nice SIFRE_NICE) hesaplanır: işlemci boşsa hızı aynıdır, darsa önce okumalar yanıtlanır,
+# giriş biraz bekler. Güvenlik ayarı (n, r) değişmedi. Test: tests/test_sifre_onceligi.py.
+SIFRE_NICE = min(19, max(0, int(os.environ.get("EMANET_SIFRE_NICE", "10"))))
+
+
+def _dusuk_oncelik() -> None:
+    """Havuz iş parçacığını düşük önceliğe alır (Linux'ta öncelik iş parçacığı başınadır; yükseltmek yetki ister,
+    düşürmek istemez). Desteklenmeyen sistemde sessizce geçer: özet yine doğru, yalnız öncelik normal."""
+    try:
+        os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), SIFRE_NICE)
+    except (AttributeError, OSError):
+        pass
+
+
+_sifre_havuzu = ThreadPoolExecutor(max_workers=SIFRE_ESZAMANLI, thread_name_prefix="sifre", initializer=_dusuk_oncelik)
+
+
+def _scrypt_hesapla(sifre: bytes, tuz: bytes) -> bytes:
+    return hashlib.scrypt(sifre, salt=tuz, n=2 ** 14, r=8, p=1, dklen=32)
 
 
 def _scrypt(sifre: str, tuz: bytes) -> bytes:
-    with _sifre_sinir:
-        return hashlib.scrypt(sifre.encode(), salt=tuz, n=2 ** 14, r=8, p=1, dklen=32)
+    # Havuz en çok SIFRE_ESZAMANLI özeti aynı anda hesaplar (bellek tavanı); fazlası havuzun sırasında bekler.
+    return _sifre_havuzu.submit(_scrypt_hesapla, sifre.encode(), tuz).result()
 
 
 def sifre_ozeti(sifre: str) -> str:
