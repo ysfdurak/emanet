@@ -13,7 +13,7 @@
 | **Kimin için** | Depo/BT destek ekibi yöneticisi, İK ve eğitim birimi |
 | **Canlı adres** | https://emanet.ysfdurak.com (25 Kasım 2026'da yayında) |
 | **Depo** | https://github.com/ysfdurak/emanet (herkese açık; CI: testler + pip-audit) |
-| **Durum** | Pilot, yayında. 83 test, güvenlik taraması temiz; MCP Claude'a bağlı |
+| **Durum** | Pilot, yayında. 412 test (24 Aralık 2026); MCP Claude'a bağlı |
 | **Teknoloji** | Python 3.13, FastAPI, scikit-learn, SQLite, MCP, Docker |
 | **Lisans** | PolyForm Shield 1.0.0 |
 
@@ -56,7 +56,7 @@ flowchart LR
   F --> R[risk.py / takip.py / degisim.py<br/>risk, plan, izin, devir, geçiş]
   F --> O[otomasyon.py<br/>reçeteler, Teams simülasyonu, sağlık]
   U --> M[ogrenme.py<br/>TF-IDF + lojistik regresyon<br/>parmak izli model önbelleği]
-  MCP[mcp_sunucu.py · 19 araç] --> U & R & O
+  MCP[mcp_sunucu.py · 28 araç] --> U & R & O
 ```
 
 - **Tek çekirdek, iki kapı:** web ve MCP aynı fonksiyonları çağırır, kural tek yerde.
@@ -91,7 +91,7 @@ flowchart LR
 | `web/app.js` | Bütün ekranlar | Her değer `kac()` ile kaçışlanır; satır içi betik yok |
 
 Akış örneği, "Çağrıyı aç": `app.js` → `POST /api/cagri` → dış kat (sınırlar, Origin, ziyaretçi
-kopyası) → `usta.cagri_ac` → `toplu_kontrol` → `yonlendir` (model + kurallar) → `otomasyon.baslat` →
+kopyası) → gönderim kimliği denetimi (aynı istek ikinci kez geldiyse ilk çağrı döner, §8e) → `usta.cagri_ac` → `toplu_kontrol` → `yonlendir` (model + kurallar) → `otomasyon.baslat` →
 kayıtlar → JSON → ekran.
 
 ## 6. Sunucu ve yayın
@@ -102,7 +102,8 @@ Ayrıntı: [deploy/KURULUM.md](../deploy/KURULUM.md).
 1. GitHub'da `ysfdurak/emanet` deposu → kod gönderilir → dal koruması.
    Dal koruması (26 Kasım denetimi): `main` için "test" denetimi zorunlu, zorla gönderme ve silme kapalı.
    26 Kasım'da tamamlandı: PR zorunlu (onay 0, tek geliştirici), yöneticiler de uyar, birleşen dal silinir.
-   Akış: dal → PR → CI "test" yeşil → birleştir → VPS güncelle.
+   Akış: dal → PR → CI "test" yeşil → birleştir. Sunucudaki `ysf-guncelle` değişikliği 5 dakika içinde kendiliğinden kurar;
+   kap sağlıksızsa eski imaja döner (21 Aralık 2026). Aşağıdaki 4. adım yalnız ilk kurulum içindir.
 2. ysfdurak.com PR #54, sonra #55 birleşir.
 3. Cloudflare: `emanet` A kaydı, turuncu bulut.
 4. VPS: `bash ~/ysfdurak.com/sunucu/kurulum-emanet.sh` (MCP anahtarını kendisi üretir).
@@ -112,7 +113,7 @@ Ortam değişkenleri: `.env.example`. Önemlileri: `EMANET_MCP_ANAHTARLARI`, `EM
 
 ## 7. Testler
 
-`python -m pytest -q`: 83 test (model, risk, otomasyon, değişimler, paylaştırma, yerel kurulum, API
+`python -m pytest -q`: 412 test (24 Aralık 2026; model, risk, otomasyon, değişimler, paylaştırma, yerel kurulum, API
 güvenliği, MCP). CI'da aynı testler ve `pip-audit`.
 
 **Örneklem (24 Kasım 2026, yerel sunucu, mobil 390 px Chrome):**
@@ -778,7 +779,7 @@ bu yüzden kritiklik 3 olan konu kuralın dışında.
 
 Ortak parçalar `ysfdurak.com/sablonlar/kurum-paketi`'den. Emanet'e: yedek aracı (`python -m emanet.yedek`, VACUUM INTO),
 1.0.0 → 1.1.0 sürüm geçişi testi (`tests/test_surum_gecisi.py`), `/healthz` sürüm + çalışma süresi. Excel'e aktarma zaten vardı
-(şablonun kuralı Emanet'in `_csv_hucre`'siyle aynı: sayı metni önek almaz). OIDC yok: tek kişinin analiz aracı.
+(şablonun kuralı Emanet'in `_csv_hucre`'siyle aynı: sayı metni önek almaz). OIDC yok. (Bu satır 2 Aralık'ı anlatır; 18 Aralık'tan beri kurumda kullanıcı hesabı ve dört rol vardır.)
 
 **Yük testi** (rol senaryosu `tests/yuk/senaryo.py`: çağrı açan menüden girer, sorunu yazar, ML önerisini bekler, konuyu seçer,
 soruları cevaplar, çağrıyı açar): 100 etkin kullanıcıda p95 53 ms, 200'de 517 ms, 500'de 4,1 sn; hata yok, bellek en çok 613/768 MB.
@@ -868,6 +869,27 @@ saklansaydı Türkçe kullanıcı onu İngilizce görürdü, Usta'nın modeli de
 **Mülakat:** "Sunucunun ürettiği metni nasıl çevirdiniz?" → İstek başına dil (contextvar), saklanan kayıt tek dilde, gösterimde
 katalog deseni. "Neden istek dilini global değişkende tutmadınız?" → ASGI sunucusu aynı anda birçok isteği işler; global
 değişken bir isteğin dilini diğerine taşır. contextvar her isteğin kendi bağlamında yaşar.
+
+## 8e. Aynı çağrı iki kez açılmasın (EM-05, 24 Aralık 2026)
+
+**Sorun:** depoda kablosuz ağ kopar. Çağrı sunucuya ulaşır ama yanıt telefona gelmezse kullanıcı açılmadığını sanır ve
+yeniden basar; aynı arıza için iki çağrı, iki iş oluşuyordu. Ekranda ikinci bir hata daha vardı: bağlantı hatasından
+sonra "Çağrıyı aç" düğmesi kapalı kalıyordu.
+
+**Çözüm:** ekran her gönderime bir kimlik verir (`istemci_id`, `web/app.js` → `gonderimKimligi`). İçerik değişmediyse
+yeniden denemede kimlik aynıdır; sunucu ilk çağrıyı döndürür ve ekran "Bu çağrı zaten açılmıştı: #…" der. İçerik
+değişirse yeni kimlik, yeni çağrıdır.
+
+- Kimlik hesapla birlikte saklanır: başkasının kimliğini gönderen onun çağrısını göremez.
+- Aynı anda gelen kopyaları kilit sıraya koyar; veritabanındaki tekil dizin ikinci güvencedir.
+- Kimlik göndermeyen eski istemci ve MCP eskisi gibi çalışır (tekrar koruması yoktur).
+- Test: `tests/test_denetim_24.py`, tarayıcıda `tests/test_ekran_yarisi.py` (yanıt bilerek kesilir).
+
+**Aynı sürümde:** MCP talimatı kurum kurulumunda kurgusal şirketi anlatmaz; kılavuzdaki var olmayan ayar adları düzeltildi;
+istek ve giriş sınırı IPv6'da adres değil /64 bloğu başına sayılır (`gercek_ip.py` → `sinir_anahtari`).
+
+**Mülakat sorusu:** *"Düğmeyi kapatmak yetmez mi?"* Yetmez: düğme aynı ekrandaki çift tıklamayı önler, yanıtı kaybolan
+isteği önlemez. Tekrarı yalnız sunucu ayırt edebilir.
 
 ## 9. Mülakat soruları
 
@@ -980,6 +1002,7 @@ satırının nasıl değiştiğine bak. Değeri geri al.
 | 22 Aralık 2026 | Ortak arayüz ve tarih parçaları bağlandı. İzin ve değişim ekranlarında gece 00.00–03.00 arası varsayılan gün bir önceki gün geliyordu; düzeldi. Odaktaki sayı alanı tekerlekle değişmez. |
 | 24 Aralık 2026 | Portföy denetimi (EM-03): herkes kendi şifresini değiştirir; yöneticinin verdiği şifre ilk girişte değişmeden hiçbir uç çalışmaz. Çağrı açan hesapları listeden açılır (en çok 300, geçici şifre bir kez gösterilir). Giriş kilidi hesap başına 10 yanlış / 15 dk; ağ sınırı doğru şifreyi durdurmaz. |
 | 24 Aralık 2026 | EM-01: üç ayrı yazıcının üç ayrı arızası toplu arıza sayılıp biri onarılınca üçü de kapanıyordu. "Yalnız ben" diyen ve cihaz numarası yazan çağrı yalnız aynı cihazla birleşir; yaygın arızada kendi cihazı yazılı çağrı açık kalır, uzmana "cihazı deneyin" notu düşer. Bağlı kapanan çağrı (`cagri.bagli`) kişinin çözümü sayılmaz (risk, yönlendirme, devir, eğitim). EM-02: kitteki 40/300 satırları kurum varsayılanını eziyordu; test artık kitin gerçek dosyasını okur. Vardiya saatleri tek yerde (`emanet/vardiya.py`), kurumda `EMANET_VARDIYA_SAATLERI`. Bilinen sınır: yazıcı sunucusu durunca herkes "yalnız ben" seçerse çağrılar birleşmez |
+| 24 Aralık 2026 | EM-05: ağ kopup yeniden gönderilen çağrı ikinci kez açılmaz; hata sonrası düğme yeniden çalışır; kurumda MCP talimatı, kılavuzdaki ayar adları, IPv6 sınırı (§8e). |
 
 ## Yıllar birikmiş geçmiş (23 Aralık 2026)
 30.000 çağrılık (yaklaşık üç yıl) veriyle denendi. Model her kapanan çağrıda yeniden eğitiliyor; eğitim 23 sn sürünce çağrıyı kapatan kişi, kilit yüzünden öteki herkes de bekliyordu.

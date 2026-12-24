@@ -33,7 +33,7 @@ from pydantic import BaseModel, Field
 from . import __version__, degisim, egitim, ice_aktar, katalog, ogrenme, otomasyon, risk, takip, takvim, usta, veri_uret
 from . import mcp_sunucu
 from .db import DB_YOLU, baglan, meta_al
-from .gercek_ip import gercek_ip
+from .gercek_ip import gercek_ip, sinir_anahtari
 from .ice_aktarma import IceAktarmaHatasi, tablo_oku
 from .otomasyon import kucult
 from .sutunlar import hata_metni
@@ -528,7 +528,7 @@ async def _app(scope, receive, send):
     yol = scope["path"]
     yontem = scope["method"]
     basliklar = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
-    ip = gercek_ip((scope.get("client") or ("", 0))[0], basliklar)
+    ip = sinir_anahtari(gercek_ip((scope.get("client") or ("", 0))[0], basliklar))   # yalnız sayaçta kullanılır
 
     # Gövde sınırı (Content-Length'e göre; parçalı gövde kabul edilmez)
     if yontem in ("POST", "PUT", "PATCH"):
@@ -681,6 +681,8 @@ class CagriIstek(BaseModel):
     kapsam: str | None = Field(None, pattern="^(ben|ekip|alan)$")
     sevkiyat: bool = False
     ne_zaman: str | None = Field(None, pattern="^(bugun|hafta|acele_yok)$")
+    # Gönderim kimliği (isteğe bağlı): ağ kopup aynı istek yeniden gelirse ikinci çağrı açılmaz, ilki döner (EM-05)
+    istemci_id: str | None = Field(None, pattern="^[A-Za-z0-9-]{8,64}$")
 
 
 class OncelikIstek(BaseModel):
@@ -831,7 +833,7 @@ def oturum(i: OturumIstek, request: Request):
             with KILIT:
                 yetki.oturumu_kapat(ana_con, cerez[yetki.CEREZ].value)
         return _cerezli(dict(kim=None), None)
-    ip = gercek_ip(request.client.host if request.client else "", {k.lower(): v for k, v in request.headers.items()})
+    ip = sinir_anahtari(gercek_ip(request.client.host if request.client else "", {k.lower(): v for k, v in request.headers.items()}))
     # Kaba kuvvet sınırı yalnız YANLIŞ denemeyi sayar: hesap başına 15 dakikada 10, ağ (IP) başına dakikada 20. Kurumda bütün
     # vardiya aynı dış IP'den (NAT) girer: ağ sınırı dolunca DOĞRU şifre yine girer, yalnız yanlış 429 alır (24 Aralık 2026;
     # Kalkan ve Zimmet'teki 19 Aralık kararıyla aynı, ZIM-05 türdeşi). Ağ kilidindeki yanlışlar da hesap sayacına yazılır,
@@ -1256,6 +1258,11 @@ def _oncelik(kategori_id: int, etki, kapsam, sevkiyat, ne_zaman) -> dict:
 @api.post("/api/cagri")
 def cagri_ac(i: CagriIstek):
     with KILIT:
+        # Hesap kimliğe girer: başkasının gönderim kimliği onun çağrısını göstermez. KILIT aynı anda gelen kopyaları sıraya koyar.
+        gonderim = f"{_kim().get('id') or '-'}:{i.istemci_id}" if i.istemci_id else None
+        onceki = con.execute("SELECT id FROM cagri WHERE istemci_id=?", (gonderim,)).fetchone() if gonderim else None
+        if onceki:
+            return dict(cagri_detay(onceki[0]), tekrar=True)
         aciliyet, ek, iki_asama = i.aciliyet, None, bool(i.etki or i.ne_zaman or i.cevaplar or i.yer)
         alan_notu = None
         if iki_asama:
@@ -1289,7 +1296,9 @@ def cagri_ac(i: CagriIstek):
                           yer=yer, ek_bilgi=ek, cihaz=cihaz, lokasyon_id=i.lokasyon_id, alan=alan, alan_notu=alan_notu)
         if k.get("id") and isinstance(c, dict) and c.get("id"):
             con.execute("UPDATE cagri SET acan_kullanici_id=? WHERE id=?", (k["id"], c["id"]))
-            con.commit()
+        if gonderim:
+            con.execute("UPDATE cagri SET istemci_id=? WHERE id=?", (gonderim, c["id"]))
+        con.commit()
         if k["rol"] == "talep":   # çağrı ayrıntısıyla aynı kural (TALEP_DETAY) + kime gittiği, kendin dene ve toplu arıza
             c = _talebe_suz({a: v for a, v in c.items() if a in TALEP_DETAY | {"atama", "yol", "toplu", "otomasyon"}})
         elif k["rol"] == "uzman":

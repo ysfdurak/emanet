@@ -310,3 +310,31 @@ def test_giris_ekraninda_kurulum_kiti_baglantisi(sayfa):
         assert sayfa.get_attribute("#kurulum-kiti", "href").endswith("/emanet/blob/main/kurulum/KURULUM.md")
         assert sayfa.locator("[data-rol=sef]").count() == 1
     assert sayfa.hatalar == []
+
+
+def test_ag_koparsa_ayni_cagri_iki_kez_acilmaz(sayfa):
+    """EM-05: istek sunucuya ulaşır, yanıtı kaybolur; kullanıcı düğmeye yeniden basar. Tek çağrı açılır ve ekran bunu söyler."""
+    from tests.yuk.senaryo import cagri_ac
+    kayip = []
+
+    def kes(yol):
+        if yol.request.method != "POST" or yol.request.url.rstrip("/").split("/api/")[1] != "cagri":
+            return yol.continue_()
+        if not kayip:   # ilkinde sunucu çağrıyı açar ama yanıt tarayıcıya ulaşmaz
+            kayip.append(yol.fetch().json()["id"])
+            return yol.abort()
+        return yol.continue_()
+
+    sayfa.route("**/api/cagri", kes)
+    try:
+        sayfa.set_default_timeout(8000)
+        cagri_ac(sayfa)   # "açıldı" başlığını bekler, yanıt kaybolduğu için gelmez
+    except sync_api.TimeoutError:
+        pass
+    assert kayip, "çağrı isteği gönderilmedi"
+    assert sayfa.is_enabled("#ac"), "bağlantı hatasından sonra düğme yeniden açılmalı"
+    sayfa.click("#ac")
+    sayfa.wait_for_selector(f"text=Bu çağrı zaten açılmıştı: #{kayip[0]}")
+    sonraki = sayfa.evaluate("async (n) => (await fetch('api/cagri/' + n)).status", kayip[0] + 1)
+    assert sonraki == 404, "ikinci çağrı açılmamalı"
+    assert not sayfa.hatalar, sayfa.hatalar

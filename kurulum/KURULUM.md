@@ -115,7 +115,7 @@ emanet.kurum.local {
 ```
 
 nginx'te `proxy_pass http://127.0.0.1:8000;` ile `proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto https;
-proxy_set_header X-Forwarded-For $remote_addr;` satırları yeter. Son satır olmazsa bütün çalışanlar tek adres görünür ve istek sınırına birlikte takılır. `APP_URL` bu adresle aynı olmalı (çerezler buna göre `Secure` olur).
+proxy_set_header X-Forwarded-For $remote_addr;` satırları yeter. Son satır olmazsa bütün çalışanlar tek adres görünür ve istek sınırına birlikte takılır. Ters vekil HTTPS veriyorsa `EMANET_GUVENLI_CEREZ=1` kalsın; yalnız http ile denerken 0 yapın.
 
 **Var olan kurulumda:** `.env` dosyanızda `EMANET_ISTEK_SINIRI=40` ve `EMANET_OKUMA_SINIRI=300` yazıyorsa `400` ve `3000` yapın. Vardiyanız
 08-16-24 değilse `EMANET_VARDIYA_SAATLERI=07:00,15:00,23:00` (gündüz, akşam, gece başlangıcı) ekleyin.
@@ -129,7 +129,7 @@ proxy_set_header X-Forwarded-For $remote_addr;` satırları yeter. Son satır ol
 | Dışarıya ne gider? | Hiçbir şey. Çağrı yönlendirme modeli sunucuda eğitilir ve çalışır. |
 | Kap güvenliği | Kök dosya sistemi salt okunur, Linux yetkileri kapalı, yetki yükseltme yok, bellek ve süreç sınırlı (`compose.yml`). |
 | Güncelleme | `.env`'de `SURUM`'u yeni sürüme yazın → `docker compose pull && docker compose up -d` (internetsiz: yeni imaj arşivini `docker load`). Veri birimi korunur. |
-| Claude bağlantısı (MCP) | Varsayılan **kapalı** (`MCP_ENABLED=false`). Açılırsa erişim anahtarla; ayrıntı depodaki `docs/MCP.md`. |
+| Claude bağlantısı (MCP) | Varsayılan **kapalı** (`EMANET_MCP=0`). Açılırsa erişim anahtarla; ayrıntı depodaki `docs/BAGLAYICI_DIZINI.md` ve README › MCP. |
 
 ### Çalışan yazışmaları ve kişi ölçüleri: KVKK ilke kararı 2026/2035
 

@@ -1,6 +1,6 @@
 """Yük senaryosu duman testi: projenin tests/yuk/senaryo.py dosyasındaki her rolün her adımı kısa zaman aşımıyla denenir.
 
-Kaynak: ysfdurak.com/sablonlar/kurum-paketi/yuk/senaryo_duman.py (sürüm 1). İlk biçimi Arıza Defteri'ndeydi
+Kaynak: ysfdurak.com/sablonlar/kurum-paketi/yuk/senaryo_duman.py (sürüm 2: yalın ölçüm). İlk biçimi Arıza Defteri'ndeydi
 (tests/yuk/senaryo_duman.py, 18 Aralık 2026); "diğer projelere taşınması açık iş" olarak kaldı.
 
 Neden? Gece yük testi ve kullanıcı gibi deneyen ajan bu senaryoyla girer. Uygulama değişip senaryo eski kalınca adımlar
@@ -22,13 +22,24 @@ Yanıt denetimi: adımlar sırasında uygulamanın kendi adresine giden bir iste
 sayılır. Ekran, kullanıcının rolüne kapalı bir ucu çağırıyorsa kullanıcı her seferinde hata görür (Emanet, 19 Aralık 2026:
 çağrı açan çalışan cihaz numarası yazınca 403 alıyordu; adım geçtiği için yalnız ajanın konsol notunda görünüyordu).
 Öteki 4xx'ler (409 iş kuralı, 422 doğrulama) senaryonun bilerek ürettiği durumlar olabilir: yalnız yazdırılır.
+
+Yalın ölçüm (--yalin, 20 Aralık 2026 kararı): her rolün her işi için kaç dokunuş (tıklama ya da alanda Enter: okutma), kaç alan (yazılan ya da
+seçilen ayrı alan), kaç ekran geçişi (adres ya da # değişimi) ve ne kadar süre gerektiği sayılır; tekrarların ortancası
+yazılır. Kâğıtla karşılaştırılmaz (elle form doldurmak ile sistemde görüp atamak aynı iş değil); iki karşılaştırma yapılır:
+aynı işin önceki ölçümü (--yalin-taban: dokunuş ya da ekran arttıysa bulgu) ve projeler arası aynı tür iş
+(tools/yalin-karsilastir.py). Arayüz olayı üretmeyen adım (senaryo API kısayolu kullanıyor) "ölçülemedi", ekranı menüden değil adresle açan adım
+"adres_kisayolu" diye işaretlenir.
+Sınır: senaryonun izlediği yol ölçülür; senaryo arayüzde kısa yolu atlıyorsa ölçüm de atlar.
 """
 from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import random
+import statistics
 import sys
+import time
 
 from playwright.sync_api import sync_playwright
 
@@ -38,6 +49,33 @@ def senaryo_yukle(yol: str):
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
     return m
+
+
+# Sayaçlar sessionStorage'da durur: adım sayfayı yeniden yüklese de sayım sürer. Dokunuşta yalnız gerçek (isTrusted)
+# tıklama sayılır (sayfa içi el.click() kısayolu dokunuş değildir); alanda Playwright'ın select_option'ı gerçek olay
+# üretmediği için her değişiklik sayılır.
+YALIN_JS = """(() => {
+  const al = () => JSON.parse(sessionStorage.getItem('__yalin') || '{"d":0,"a":[],"e":0,"u":""}');
+  const koy = (v) => sessionStorage.setItem('__yalin', JSON.stringify(v));
+  const ekran = () => { const v = al(); const u = location.pathname + location.hash.split('?')[0]; if (u !== v.u) { if (v.u) v.e++; v.u = u; koy(v); } };
+  ekran();
+  addEventListener('hashchange', ekran); addEventListener('popstate', ekran);
+  for (const f of ['pushState', 'replaceState']) { const o = history[f]; history[f] = function (...x) { const r = o.apply(this, x); ekran(); return r; }; }
+  addEventListener('click', (e) => { if (!e.isTrusted) return; const v = al(); v.d++; koy(v); }, true);
+  // Alandaki Enter bir eylemdir: okuyucu her okutmada kodu yazıp Enter'a basar (kör sayımda her ekipman bir okutma)
+  addEventListener('keydown', (e) => { if (!e.isTrusted || e.key !== 'Enter' || !e.target?.matches?.('input')) return; const v = al(); v.d++; koy(v); }, true);
+  const alan = (e) => { if (!e.target || !e.target.matches?.('input,select,textarea,[contenteditable]')) return;
+    const t = e.target, k = t.name || t.id || t.getAttribute('aria-label') || t.placeholder || t.tagName; const v = al(); if (!v.a.includes(k)) v.a.push(k); koy(v); };
+  addEventListener('change', alan, true); addEventListener('input', alan, true);
+})()"""
+
+
+def yalin_oku(sayfa) -> dict:
+    try:
+        v = sayfa.evaluate("() => JSON.parse(sessionStorage.getItem('__yalin') || 'null')")
+    except Exception:  # noqa: BLE001 — sayfa kapanmış ya da başka kökene geçmiş
+        return {}
+    return v or {}
 
 
 def kisa(e: Exception) -> str:
@@ -52,7 +90,10 @@ def main() -> int:
     a.add_argument("--tohum", type=int, default=1)
     a.add_argument("--zaman-asimi", type=int, default=10000, help="ms; gece testinde 30 sn bekleyen adım burada erken düşer")
     a.add_argument("--anahtar", default="", help="X-Yuk-Testi başlığı (varsa)")
+    a.add_argument("--yalin", default="", help="yalın ölçümü bu JSON dosyasına yaz (ör. tests/yuk/yalin.json)")
+    a.add_argument("--yalin-taban", default="", help="önceki ölçüm; dokunuş ya da ekran arttıysa bulgu")
     g = a.parse_args()
+    olcum: dict[str, list[dict]] = {}
     sen = senaryo_yukle(g.senaryo)
     hatalar: list[str] = []
     deneme = 0
@@ -67,6 +108,8 @@ def main() -> int:
                 baglam = tarayici.new_context(viewport={"width": genislik, "height": 900}, accept_downloads=True,
                                               extra_http_headers={"X-Yuk-Testi": g.anahtar} if g.anahtar else None)
                 baglam.set_default_timeout(g.zaman_asimi)
+                if g.yalin:
+                    baglam.add_init_script(YALIN_JS)
                 sayfa = baglam.new_page()
                 yanitlar: list[str] = []
                 kok = g.adres.rstrip("/")
@@ -81,8 +124,15 @@ def main() -> int:
                 for ad, adim in adimlar.items():
                     deneme += 1
                     yanitlar.clear()
+                    once, t0 = yalin_oku(sayfa), time.monotonic()
                     try:
                         adim(sayfa)
+                        if g.yalin:
+                            son = yalin_oku(sayfa)
+                            if once and son:
+                                olcum.setdefault(f"{rol}/{ad}", []).append({
+                                    "dokunus": son["d"] - once["d"], "alan": len(set(son["a"]) - set(once["a"])),
+                                    "ekran": son["e"] - once["e"], "sure_ms": round((time.monotonic() - t0) * 1000)})
                         if n == 0:
                             print(f"tamam  {rol}/{ad}")
                     except Exception as e:  # noqa: BLE001
@@ -94,10 +144,45 @@ def main() -> int:
                             print(f"bilgi  {rol}/{ad}: {y}")
                 baglam.close()
         tarayici.close()
+    if g.yalin:
+        hatalar += yalin_yaz(olcum, g.yalin, g.yalin_taban)
     for h in hatalar:
         print(f"HATA   {h}")
     print(f"{len(hatalar)} adım düştü ({deneme} deneme)" if hatalar else f"Senaryonun bütün adımları geçti ({deneme} deneme).")
     return 1 if hatalar else 0
+
+
+def yalin_yaz(olcum: dict, yol: str, taban_yolu: str) -> list[str]:
+    """Her iş için tekrarların ortancası; arayüz olayı olmayan iş "ölçülemedi". Tabana göre artış bulgudur."""
+    sonuc = {}
+    for is_, liste in sorted(olcum.items()):
+        orta = {k: round(statistics.median(x[k] for x in liste)) for k in ("dokunus", "alan", "ekran", "sure_ms")}
+        orta["olculemedi"] = all(x["dokunus"] == 0 and x["alan"] == 0 and x["ekran"] == 0 for x in liste)
+        # Ekran açıldı ama dokunuş yok: senaryo menüyü değil adresi kullanıyor; gerçek kullanıcı en az bir dokunuş yapar
+        orta["adres_kisayolu"] = not orta["olculemedi"] and orta["dokunus"] == 0
+        sonuc[is_] = orta
+    with open(yol, "w", encoding="utf-8") as f:
+        json.dump(sonuc, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+    print(f"yalın ölçüm: {len(sonuc)} iş, {sum(v['olculemedi'] for v in sonuc.values())} ölçülemedi → {yol}")
+    for is_, v in sonuc.items():
+        print(f"yalın  {is_}: " + ("ölçülemedi (senaryo arayüz olayı üretmiyor)" if v["olculemedi"]
+                                   else f"{v['dokunus']} dokunuş, {v['alan']} alan, {v['ekran']} ekran, {v['sure_ms']} ms"
+                                   + (" (senaryo adresle açtı; menü dokunuşu sayılmadı)" if v["adres_kisayolu"] else "")))
+    bulgu = []
+    if taban_yolu:
+        try:
+            with open(taban_yolu, encoding="utf-8") as f:
+                taban = json.load(f)
+        except FileNotFoundError:
+            taban = {}
+        for is_, v in sonuc.items():
+            t = taban.get(is_)
+            if t and not v["olculemedi"] and not t.get("olculemedi"):
+                for k in ("dokunus", "ekran"):
+                    if v[k] > t[k]:
+                        bulgu.append(f"{is_}: yalın ölçüm kötüleşti, {k} {t[k]} → {v[k]} (bilerek ise tabanı güncelle: --yalin {taban_yolu})")
+    return bulgu
 
 
 if __name__ == "__main__":

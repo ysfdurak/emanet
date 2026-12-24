@@ -356,7 +356,8 @@ GOCLER = {
              ("koordinator", "INTEGER NOT NULL DEFAULT 0")],   # BT müdürü: çağrı atanmaz, aktarımlarda karar verir
     "cagri": [("yer", "TEXT"), ("ek_bilgi", "TEXT"), ("cihaz", "TEXT"),
               ("asama", "TEXT"), ("lokasyon_id", "INTEGER"), ("alan", "TEXT"),
-              ("acan_kullanici_id", "INTEGER"), ("bagli", "INTEGER NOT NULL DEFAULT 0")],   # çağrıyı açan kullanıcı hesabı (yetki: yalnız kendi çağrıları)   # alan: işe bakan ekip   # çağrı durumu: acik | atandi | islemde | bilgi_bekleniyor | cozuldu | kapali   # cihaz: etiket no, tekrarlayan arıza izlenir
+              ("acan_kullanici_id", "INTEGER"), ("bagli", "INTEGER NOT NULL DEFAULT 0"),
+              ("istemci_id", "TEXT")],   # "<hesap>:<gönderim kimliği>": yeniden gönderilen istek ikinci çağrı açmaz (EM-05)   # çağrıyı açan kullanıcı hesabı (yetki: yalnız kendi çağrıları)   # alan: işe bakan ekip   # çağrı durumu: acik | atandi | islemde | bilgi_bekleniyor | cozuldu | kapali   # cihaz: etiket no, tekrarlayan arıza izlenir
     "devir": [("devralan_sinir", "REAL NOT NULL DEFAULT 4")],
     "cihaz": [("lokasyon_id", "INTEGER")],
     # bolum_sefi: çağrı açan hesabında işaret; bölümünün yazılım ve yetki taleplerini o onaylar (18 Aralık 2026)
@@ -378,6 +379,7 @@ def _gocler(con: sqlite3.Connection) -> None:
                     con.execute("UPDATE cagri SET bagli=1 WHERE durum='kapali' AND olay_id IS NOT NULL "
                                 "AND (cozum_notu LIKE 'Toplu arıza #% kapsamında çözüldü%' OR cozum_notu LIKE 'Resolved as part of%')")
     con.execute("CREATE INDEX IF NOT EXISTS ix_cagri_cihaz ON cagri(cihaz, acilis)")
+    con.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_cagri_istemci ON cagri(istemci_id) WHERE istemci_id IS NOT NULL")
     con.execute("CREATE INDEX IF NOT EXISTS ix_cagri_oneri ON cagri(onerilen_kategori_id, acilis)")   # öneri isabeti
     # Durumu verilmeden eklenen çağrı (döküm, eski kod yolları) durumunu kaba duruma göre alır
     con.execute("UPDATE cagri SET asama = CASE WHEN durum='kapali' THEN 'kapali' WHEN atanan_kisi_id IS NULL THEN 'acik' "

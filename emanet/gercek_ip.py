@@ -37,3 +37,10 @@ def gercek_ip(soket: str | None, basliklar) -> str:
     if _icinde(_CLOUDFLARE, es) and bulut is not None:
         return str(bulut)
     return str(es) if es is not None else "bilinmiyor"
+
+
+def sinir_anahtari(ip: str) -> str:
+    """Sınır sayacında kullanılan ağ kimliği. Bir ev ya da telefon bağlantısı bütün bir IPv6 /64 bloğu alır ve istediği kadar
+    adres üretebilir; tam adresle saymak sınırı etkisiz bırakır (denetim DIY-02). IPv4 olduğu gibi kalır."""
+    a = _ip(ip)
+    return str(ipaddress.ip_network((int(a) >> 64 << 64, 64))) if isinstance(a, ipaddress.IPv6Address) else ip
