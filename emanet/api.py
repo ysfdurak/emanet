@@ -162,7 +162,38 @@ def _veri_imi() -> tuple:
     return (yol, id(ham), ham.total_changes - (iz[2] if iz else 0), date.today().isoformat()) + dosya
 
 
+# Ağır özet ekranları kurumda en çok dakikada bir yeniden hesaplanır (karar: 25 Aralık 2026, C1). Kurumda herkes tek
+# veritabanına yazar; vardiya başında saniyede birkaç çağrı açılınca her yazma özeti ve risk haritasını baştan
+# hesaplatıyordu (özet ~40 ms işlemci, tek kilitte sıra). Bu ekranlar eğilim gösterir, anlık sayı değil: veri değişse de
+# ESKIME_SN saniyeden genç sonuç döner ve yanıt `veri_yasi_sn` taşır ("x sn önce hesaplandı"). Çağrı listesi, çağrı
+# detayı ve kişinin kendi işleri bu yoldan geçmez, yazınca hemen görünür. Demo (ziyaretçi kopyası) 0: eskisi gibi.
+# Test: tests/test_onbellek_eskime.py.
+ESKIME_SN = int(os.environ.get("EMANET_OZET_ESKIME_SN", "60" if _KURUM else "0"))
+ESKIYEBILIR = frozenset({"ozet", "risk", "risk_seyri", "firsatlar", "tek_kisi"})
+_eski: OrderedDict = OrderedDict()
+
+
+def _eskimis(ad: str, hesapla, *arg):
+    ham = _etkin.get(ana_con)
+    anahtar = (ad, arg, _yol(ham), id(ham), date.today().isoformat(), etkin_dil())
+    simdi = time.monotonic()
+    kayit = _eski.get(anahtar)
+    if kayit and simdi - kayit[0] < ESKIME_SN:
+        _eski.move_to_end(anahtar)
+        sonuc = kayit[1]
+        if isinstance(sonuc, dict):
+            sonuc = dict(sonuc, veri_yasi_sn=int(simdi - kayit[0]))
+        return sonuc
+    sonuc = hesapla(*arg)
+    _eski[anahtar] = (simdi, sonuc)
+    while len(_eski) > 256:
+        _eski.popitem(last=False)
+    return dict(sonuc, veri_yasi_sn=0) if isinstance(sonuc, dict) else sonuc
+
+
 def _onbellekli(ad: str, hesapla, *arg):
+    if ESKIME_SN > 0 and ad in ESKIYEBILIR:
+        return _eskimis(ad, hesapla, *arg)
     anahtar = (ad, arg, _veri_imi(), etkin_dil())   # sonuç metin içerir: dil de anahtarda
     simdi = time.monotonic()
     kayit = _sonuclar.get(anahtar)

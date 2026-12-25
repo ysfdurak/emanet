@@ -1,4 +1,6 @@
 window.I18N_EN = {
+ "Sayılar az önce hesaplandı; en çok dakikada bir yenilenir.": "Figures were just calculated; they refresh at most once a minute.",
+ "Sayılar {0} sn önce hesaplandı; en çok dakikada bir yenilenir.": "Figures were calculated {0} s ago; they refresh at most once a minute.",
  "# Devir dosyası: {0}": "# Handover file: {0}",
  "# Devir tutanağı: {0}": "# Handover record: {0}",
  "## Açık işler": "## Open work",
