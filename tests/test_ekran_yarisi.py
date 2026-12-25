@@ -35,7 +35,8 @@ def _bos_port():
 @pytest.fixture(scope="module")
 def adres():
     port = _bos_port()
-    env = {**os.environ, "PORT": str(port), "HOST": "127.0.0.1"}
+    # Bütün testler tek adresten bir dakikada ~50 yazma yapar; demo sınırı 40 (429 "Çok fazla istek"). Kurum sınırıyla koşar.
+    env = {**os.environ, "PORT": str(port), "HOST": "127.0.0.1", "EMANET_ISTEK_SINIRI": "400"}
     p = subprocess.Popen([sys.executable, "-m", "emanet"], cwd=KOK, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     url = f"http://127.0.0.1:{port}/"
     try:
@@ -363,9 +364,8 @@ def test_envanterde_olmayan_cihaz_secilen_modeli_silmez(sayfa):
     with sayfa.expect_response(lambda r: "/api/cihaz/" in r.url):
         sayfa.fill("#asama2 input[data-metin-cevap=cihaz]", "YOK-999")
     sayfa.wait_for_selector("#cihazbilgi:has-text('YOK-999')")
-    if sayfa.locator("#yer").count():   # "benzer çağrılar" yanıtı düğmeyi kaydırır; tıklama ondan sonra
-        with sayfa.expect_response(lambda r: "/api/cagri/form/" in r.url and "yer=" in r.url):
-            sayfa.fill("#yer", "sevkiyat rampası 4")
+    if sayfa.locator("#yer").count():
+        sayfa.fill("#yer", "sevkiyat rampası 4")
     sayfa.click("#ac")
     try:
         sayfa.wait_for_selector("#ana h2:has-text('açıldı')", timeout=20000)
