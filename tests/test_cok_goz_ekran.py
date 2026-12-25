@@ -265,3 +265,19 @@ def test_m52_ingilizce_indirme_baglantisi(adres, sayfa):  # noqa: F811
     sayfa.goto(adres + "?lang=en#risk")
     bekle(sayfa, "a[href*='risk.csv']", "attached")
     assert "lang=en" in sayfa.get_attribute("a[href*='risk.csv']", "href")
+
+
+def test_rolun_goremedigi_sayfanin_adresi_ana_sayfaya_doner(adres, sayfa):  # noqa: F811
+    """Çağrı açan #risk adresiyle gelince Kuyruk açılır; adres de #kuyruk olur (25 Aralık 2026: adres #risk kalıyordu,
+    rol × ekran okuma testi de içerik başka sayfa olduğu için bunu göremiyordu)."""
+    sayfa.evaluate("fetch('/api/oturum', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({islem: 'demo', rol: 'talep'})})")
+    sayfa.goto(adres + "#kuyruk")
+    sayfa.reload()
+    bekle(sayfa, "#kl")
+    for hedef in ("#risk", "#kullanicilar"):
+        sayfa.goto(adres + hedef)            # aynı belgede adres değişimi: popstate yolu
+        sayfa.wait_for_function("() => location.hash === '#kuyruk'", timeout=15000)
+        sayfa.goto("about:blank")
+        sayfa.goto(adres + hedef)            # yeni açılış: ilk yükleme yolu
+        sayfa.wait_for_function("() => location.hash === '#kuyruk'", timeout=15000)
+    assert not sayfa.hatalar

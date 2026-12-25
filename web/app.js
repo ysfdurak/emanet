@@ -218,14 +218,17 @@ window.addEventListener("popstate", e => { const a = adresOku(), s = (e.state &&
 async function git(sayfa, veri) {
   if (!KIM) { girisEkrani(); return; }
   if (sayfa === "detay" && !/^\d+$/.test(veri ?? "")) { sayfa = "kuyruk"; veri = undefined; }
-  if (!sayfaAcik(sayfa)) { sayfa = evSayfasi(); veri = undefined; }
+  // Rolün göremediği sayfa ana sayfaya döner; adres de ona döner (geri/ileri ve adresle gelişte de: 25 Aralık 2026'ya kadar
+  // adres çubuğu "#risk" kalıyor, içerik Kuyruk oluyordu; yenileyen ya da bağlantıyı paylaşan başka sayfa sanıyordu).
+  let dondu = false;
+  if (!sayfaAcik(sayfa)) { sayfa = evSayfasi(); veri = undefined; dondu = true; }
   gezinti++;
   const ayni = durum.sayfa === sayfa && adres(sayfa, veri) === adres(sayfa, durum.veri);
   const ilkAcilis = !history.state;
   durum.sayfa = sayfa; durum.veri = veri; navCiz();
   olc("ekran", sayfa);
   // Telefonda geri tuşu uygulamadan çıkmasın: her sayfa geçmişe eklenir (aynı sayfanın yenilenmesi eklenmez)
-  if (!_geri && !ayni) history.pushState({sayfa, veri}, "", adres(sayfa, veri)); else if (!_geri) history.replaceState({sayfa, veri}, "", adres(sayfa, veri));
+  if (!_geri && !ayni) history.pushState({sayfa, veri}, "", adres(sayfa, veri)); else if (!_geri || dondu) history.replaceState({sayfa, veri}, "", adres(sayfa, veri));
   const ana = $("#ana"), icerde = ana.contains(document.activeElement); ana.onclick = ana.onchange = ana.oninput = null;
   // İlk açılışta index.html'deki hazır üst kısım veri gelene kadar kalır (silinip yeniden çizilmesin)
   if (!(sayfa === "genel" && ana.classList.contains("acilis") && ana.firstElementChild)) ana.innerHTML = ('<p class="kucuk">' + __('Yükleniyor…') + '</p>');
