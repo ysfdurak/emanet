@@ -1,0 +1,31 @@
+{
+  "_not": "Rol × ekran okuma testi (tests/yuk/rol_ekran.py, şablon ysfdurak.com/sablonlar/kurum-paketi/yuk): her rol menüsünden açılan her ekranı açar; açılıştaki okuma istekleri 401/403/404/5xx almamalı. Yönlendiriciye (web/app.js CIZ) yeni ekran eklenince buraya örnek adresi, rol menüsüne (ROL_ALANLARI) girince 'roller'a da eklenir; yoksa test kırmızı. Rolün menüsünde olmayan sayfa adresle açılınca rolün ana sayfasına döner (sayfaAcik), denenmez.",
+  "api": "/api/",
+  "yonlendirici": {"dosya": "web/app.js", "desen": "CIZ\\.([a-z0-9]+) = "},
+  "ekranlar": {
+    "genel": "#genel",
+    "cagri": "#cagri",
+    "kuyruk": "#kuyruk",
+    "detay": {"kaynak": "#kuyruk", "baglanti": "a[href^='#detay/']"},
+    "cihaz": "#cihaz",
+    "olcum": "#olcum",
+    "otomasyon": "#otomasyon",
+    "kartlar": "#kartlar",
+    "ogrenme": "#ogrenme",
+    "risk": "#risk",
+    "giderse": "#giderse",
+    "izin": "#izin",
+    "devir": "atla: tek devrin kayıt ekranı; devir 'Biri yoksa'dan yazma işlemiyle başlar, okuma testi kayıt açmaz (devir akışını tests/test_devir.py dener)",
+    "plan": "#plan",
+    "degisim": "#degisim",
+    "ekibim": "#ekibim",
+    "nasil": "#nasil",
+    "ilerleme": "#ilerleme",
+    "kullanicilar": "#kullanicilar"
+  },
+  "roller": {
+    "acan": ["kuyruk", "cagri", "detay"],
+    "cozen": ["kuyruk", "cagri", "detay", "cihaz", "kartlar", "ilerleme", "nasil"],
+    "yonetici": ["genel", "cagri", "kuyruk", "detay", "cihaz", "olcum", "kartlar", "otomasyon", "risk", "giderse", "izin", "plan", "degisim", "ekibim", "nasil", "ogrenme", "kullanicilar"]
+  }
+}
