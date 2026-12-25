@@ -1,7 +1,7 @@
 # Claude bağlayıcı dizini (Connectors Directory) başvurusu
 
 Başvuru claude.ai'deki geliştirici portalından yapılır: https://claude.ai/directory/manage → **Submit new** → **MCP connector**.
-Portal araçları canlı sunucudan çeker. Başvurudan önce sunucuda 1.3.0 çalışmalı ve anahtarsız bağlantı açık olmalı
+Portal araçları canlı sunucudan çeker. Başvurudan önce sunucuda 1.3.1 çalışmalı ve anahtarsız bağlantı açık olmalı
 (aşağıdaki "Sunucu hazırlığı").
 
 Aşağıdaki metinler forma olduğu gibi yapıştırılmak için İngilizce yazıldı.
@@ -10,7 +10,7 @@ Aşağıdaki metinler forma olduğu gibi yapıştırılmak için İngilizce yaz�
 
 ```bash
 cd ~/ysfdurak.com && git pull && bash sunucu/kurulum-emanet.sh     # kodu çeker, derler, sağlık denetimini bekler
-curl -s https://emanet.ysfdurak.com/healthz        # beklenen: "surum":"1.3.0"
+curl -s https://emanet.ysfdurak.com/healthz        # beklenen: "surum":"1.3.1"
 curl -s -X POST https://emanet.ysfdurak.com/mcp -H 'accept: application/json, text/event-stream' \
   -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | grep -o '"name":"[a-z_]*"' | wc -l
 # beklenen: 20 (anahtarsız: yalnız okuma araçları). 401 dönerse EMANET_MCP_HERKESE açılmamıştır.

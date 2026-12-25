@@ -3,7 +3,7 @@
   "name": "io.github.ysfdurak/emanet",
   "title": "Emanet – Key-Person Risk and Support Call Routing",
   "description": "Key-person dependency risk, what-if-someone-leaves analysis and support call routing (demo data).",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "websiteUrl": "https://emanet.ysfdurak.com/",
   "repository": {
     "url": "https://github.com/ysfdurak/emanet",

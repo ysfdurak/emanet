@@ -459,13 +459,20 @@ CIZ.cagri = async (veri) => {
   }
   /* Cihaz numarası: envanterdeki model ve yer kendiliğinden gelir; geçmişi gösterilir (tekrarlayan arıza) */
   let cihazBekle;
+  // Envanterden gelen model kalkınca kişinin kendi seçtiği geri gelir. Eskiden envanterde olmayan bir numara yazılınca ekranda
+  // seçili duran model çağrıya gitmiyordu (25 Aralık 2026).
+  function modelGeri() {
+    if (!F?.modelEnvanterden) return;
+    if (F.modelSecilen) F.cevaplar.model = F.modelSecilen; else delete F.cevaplar.model;
+    F.modelEnvanterden = false;
+  }
   function cihazBak(no) {
     clearTimeout(cihazBekle);
     cihazBekle = setTimeout(async () => {
       if (!canli()) return;
       const el = $("#cihazbilgi"), model = document.querySelector('[data-soru="model"]');
       if (!el) return;
-      if (!no.trim()) { el.textContent = ""; if (model) model.hidden = false; return; }
+      if (!no.trim()) { el.textContent = ""; if (model) { model.hidden = false; modelGeri(); } return; }
       const g = await api("cihaz/" + encodeURIComponent(no.trim()));
       let tesisNotu = "";
       if (g.kayit && g.kayit.lokasyon_id && $("#lok") && +$("#lok").value !== g.kayit.lokasyon_id) {
@@ -473,9 +480,9 @@ CIZ.cagri = async (veri) => {
         if (F && F.kategori_id) { yerDegisti(); manuel && secili ? konuSec(secili) : oner(); }
       }
       if (g.kayit) {
-        if (model) { model.hidden = true; F.cevaplar.model = g.kayit.model; }
+        if (model) { model.hidden = true; if (!F.modelEnvanterden) F.modelSecilen = F.cevaplar.model; F.cevaplar.model = g.kayit.model; F.modelEnvanterden = true; }
         if (g.kayit.yer && $("#yer") && !$("#yer").value.trim()) { $("#yer").value = g.kayit.yer; yerDegisti(); }
-      } else if (model) { model.hidden = false; delete F.cevaplar.model; }
+      } else if (model) { model.hidden = false; modelGeri(); }
       el.innerHTML = `<b>${kac(g.no)}</b>${g.kayit ? ` · ${kac(g.kayit.model)}${g.kayit.yer ? " · " + kac(g.kayit.yer) : ""}${tesisNotu}` : ' ' + __('· envanterde kayıtlı değil{0}', [model ? __('; modeli seç') : ""])}
         ${g.toplam ? (' ' + __('· son {0} günde {1} çağrı', [g.gun, g.toplam])) : (' ' + __('· son 90 günde çağrısı yok'))}
         ${g.tekrarlayan ? ('<div class="not uyari">' + __('Bu cihaz son 30 günde {0} kez arızalandı. Çağrıyı aç; çözen kişi geçmişi görür ve değişim konuşulur.', [g.son_30_gun]) + '</div>') : ""}`;
@@ -565,14 +572,17 @@ CIZ.cagri = async (veri) => {
     if (e.target.id === "ac") {
       if (!hazir()) return;
       e.target.disabled = true;
-      // Yanıt gelmeden ağ koparsa çağrı açılmış olabilir: aynı içerik aynı kimlikle gider, sunucu ikinci çağrı açmaz (EM-05)
+      // Yanıt gelmeden ağ koparsa çağrı açılmış olabilir: aynı sorun aynı kimlikle gider, sunucu ikinci çağrı açmaz (EM-05).
+      // Kimlik yalnız sorunun metnine bağlıdır: bütün forma bağlıyken geç dönen cihaz ya da öneri yanıtı formu değiştiriyor,
+      // tekrar basılınca ikinci çağrı açılıyordu (25 Aralık 2026).
       const govde = {...parametre(), kategori_id: secili, ...formGovde()}, icerik = JSON.stringify(govde);
-      if (gonderim?.icerik !== icerik) gonderim = {icerik, kimlik: gonderimKimligi()};
+      if (gonderim?.metin !== govde.metin) gonderim = {metin: govde.metin, icerik, kimlik: gonderimKimligi()};
+      const degisti = gonderim.icerik !== icerik;
       let c;
       try { c = await api("cagri", {...govde, istemci_id: gonderim.kimlik}); }
       catch (err) { if ($("#ac")) $("#ac").disabled = !hazir(); throw err; }   // "tekrar dene" denirken düğme kapalı kalıyordu
       gonderim = null; ekraniKapat(); taslakYaz(null);
-      if (c.tekrar) { bildir(__('Bu çağrı zaten açılmıştı: #{0}', [c.id])); return git("detay", c.id); }
+      if (c.tekrar) { bildir(__('Bu çağrı zaten açılmıştı: #{0}', [c.id]) + (degisti ? " " + __('Sonradan değiştirdiğin alanlar eklenmedi; ayrıntıdan kontrol et.') : "")); return git("detay", c.id); }
       $("#ana").innerHTML = ('\n        <h2>' + __('Çağrı #{0} açıldı', [c.id]) + '</h2>\n        <div class="iki genis"><div>\n          <div class="kart"><p><span translate="no">' + kacHam(c.metin) + '</span></p><p>' + rozet("mavi", c.kategori) + ' ' + rozet("gri", c.birim) + ' ' + oncelikRozet(c) + (c.lokasyon ? " " + rozet("gri", c.lokasyon) : "") + '</p>' + ekBilgi(c) + '\n            <p><button class="dugme" data-cagri="' + kacHam(c.id) + '">' + __('Çağrı detayı') + '</button> <button class="dugme ikincil" data-sayfa="cagri">' + __('Yeni çağrı') + '</button>\n            ' + (c.atama.uzman ? ('<button class="dugme ikincil" data-sayfa="giderse" data-veri="' + kacHam(c.atama.uzman.ad) + '">' + __('{0} giderse?', [kac(c.atama.uzman.ad)]) + '</button>') : "") + '</p></div>\n          ' + atamaKart(c.atama, __('Atanan kişi')) + '</div>\n          <div>' + (c.toplu ? ('<div class="not uyari">' + __('{0}Toplu arıza.{1} Aynı sorun son 60 dakikada {2} kişi tarafından bildirildi{3}; tek olayda (#{4}) birleştirildi.', ['<b>', '</b>', c.toplu.cagri_sayisi, c.toplu.yer ? " (" + kac(c.toplu.yer) + ")" : "", c.toplu.olay_id]) + '</div>') : "") + '\n          ' + otoKart(c.otomasyon) + yolKart(c.yol) + '</div></div>');
     }
   };
