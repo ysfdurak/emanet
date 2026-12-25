@@ -1,4 +1,5 @@
 window.I18N_EN = {
+ "Sonradan değiştirdiğin alanlar eklenmedi; ayrıntıdan kontrol et.": "Fields you changed afterwards were not added; check the details.",
  "# Devir dosyası: {0}": "# Handover file: {0}",
  "# Devir tutanağı: {0}": "# Handover record: {0}",
  "## Açık işler": "## Open work",

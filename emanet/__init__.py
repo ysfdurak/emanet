@@ -2,7 +2,7 @@
 import os as _os
 import time as _time
 
-__version__ = "1.3.0"
+__version__ = "1.3.1"
 
 # Saat dilimi (Aralık 2026 portföy taraması): kod yerel saati datetime.now() ile okur (vardiya, gün sınırı, geçiş
 # tarihi). Konteyner UTC'dir; TZ verilmezse vardiya 3 saat kayıyordu (08:00-10:59 arası açılan çağrı "gece"
