@@ -247,7 +247,7 @@ def test_ziyaretci_baglantisi_kullanimdayken_kapanmaz(tmp_path):
     z.ACIK_BAGLANTI = 3
     kimlikler = [f"{i:032x}" for i in range(6)]
     for k in kimlikler:
-        assert z.olustur(k, "ip-" + k)
+        assert z.olustur(k, "ip-" + k) == "tamam"
     tutulan = z.baglanti(kimlikler[0])           # istek kopyayı aldı, iş parçacığında çalışıyor
     for k in kimlikler[1:]:                     # bu sırada başka ziyaretçiler geldi ve gitti
         z.baglanti(k)
@@ -257,6 +257,31 @@ def test_ziyaretci_baglantisi_kullanimdayken_kapanmaz(tmp_path):
     assert z.sil(kimlikler[0]) is False and (tmp_path / f"{kimlikler[0]}.db").exists()   # kullanımdayken silinmez
     z.birak(kimlikler[0])
     assert z.sil(kimlikler[0]) is True and not (tmp_path / f"{kimlikler[0]}.db").exists()
+
+
+def test_ziyaretci_kopyasi_kullanilirken_yer_acmak_icin_silinmez(tmp_path, monkeypatch):
+    """24 Aralık 2026 (Diyalog'daki aynı hata): sınır doluyken en eski kopya hemen siliniyordu; demoda çalışan ziyaretçinin
+    değişiklikleri, başkası yeni alan açınca kayboluyordu. Artık yalnız 15 dakikadır kullanılmayan kopya yer açar."""
+    import emanet.api as a
+    an = [1_000_000.0]
+    monkeypatch.setattr(a.time, "time", lambda: an[0])
+    z = a.Ziyaretciler(tmp_path)
+    z.EN_FAZLA = 2
+    assert z.olustur("a" * 32, "ip1") == "tamam"
+    assert z.olustur("b" * 32, "ip2") == "tamam"
+    an[0] += 60
+    z.baglanti("a" * 32); z.birak("a" * 32)                 # a okumaya devam ediyor (dosya değişmedi)
+    assert z.olustur("c" * 32, "ip3") == "dolu"              # ikisi de yeni kullanıldı: kimse silinmez
+    assert z.var("a" * 32) and z.var("b" * 32)
+    assert z.ip_sayac["ip3"] == 0                            # yer yokken IP hakkı yanmaz
+    an[0] += 14 * 60
+    z.baglanti("a" * 32); z.birak("a" * 32)
+    an[0] += 2 * 60                                          # b 17 dk'dır boşta, a 2 dk önce kullanıldı
+    import os
+    os.utime(tmp_path / ("a" * 32 + ".db"), (an[0] - 3600, an[0] - 3600))
+    os.utime(tmp_path / ("b" * 32 + ".db"), (an[0] - 3600, an[0] - 3600))
+    assert z.olustur("c" * 32, "ip3") == "tamam"
+    assert z.var("a" * 32) and not z.var("b" * 32)
 
 
 def test_yuk_testi_anahtari(monkeypatch):

@@ -1,4 +1,5 @@
 window.I18N_EN = {
+ "Sonradan değiştirdiğin alanlar eklenmedi; ayrıntıdan kontrol et.": "Fields you changed afterwards were not added; check the details.",
  "# Devir dosyası: {0}": "# Handover file: {0}",
  "# Devir tutanağı: {0}": "# Handover record: {0}",
  "## Açık işler": "## Open work",
@@ -423,6 +424,7 @@ window.I18N_EN = {
  "Bugün": "Today",
  "Bugün acil bir iş yok. Riskleri haftada bir gözden geçirmek yeter.": "Nothing urgent today. Reviewing risks once a week is enough.",
  "Bugün bu adresten çok sayıda demo alanı açıldı. Yarın yeniden deneyin.": "Too many demo spaces were opened from this address today. Try again tomorrow.",
+ "Demo şu an çok yoğun. Birkaç dakika sonra yeniden deneyin.": "The demo is very busy right now. Try again in a few minutes.",
  "Bugün lazım": "Needed today",
  "Bugün neye bakmalı?": "What to look at today?",
  "Bugünkü kapanma": "Closing today",
