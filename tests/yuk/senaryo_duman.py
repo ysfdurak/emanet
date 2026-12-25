@@ -1,6 +1,6 @@
 """Yük senaryosu duman testi: projenin tests/yuk/senaryo.py dosyasındaki her rolün her adımı kısa zaman aşımıyla denenir.
 
-Kaynak: ysfdurak.com/sablonlar/kurum-paketi/yuk/senaryo_duman.py (sürüm 2: yalın ölçüm). İlk biçimi Arıza Defteri'ndeydi
+Kaynak: ysfdurak.com/sablonlar/kurum-paketi/yuk/senaryo_duman.py (sürüm 3: girişin yanıtları da denetlenir). İlk biçimi Arıza Defteri'ndeydi
 (tests/yuk/senaryo_duman.py, 18 Aralık 2026); "diğer projelere taşınması açık iş" olarak kaldı.
 
 Neden? Gece yük testi ve kullanıcı gibi deneyen ajan bu senaryoyla girer. Uygulama değişip senaryo eski kalınca adımlar
@@ -21,6 +21,10 @@ Kurum kipinin giriş bilgisi senaryonun okuduğu ortam değişkeniyle verilir (�
 Yanıt denetimi: adımlar sırasında uygulamanın kendi adresine giden bir istek 403 ya da 5xx alırsa adım geçse de hata
 sayılır. Ekran, kullanıcının rolüne kapalı bir ucu çağırıyorsa kullanıcı her seferinde hata görür (Emanet, 19 Aralık 2026:
 çağrı açan çalışan cihaz numarası yazınca 403 alıyordu; adım geçtiği için yalnız ajanın konsol notunda görünüyordu).
+Okuma isteği (GET) 401 alırsa da hata: oturumsuz ya da yetkisiz durum 2xx ve durum bilgisiyle söylenir (hata defteri,
+14 Aralık 2026). Sürüm 3 (25 Aralık 2026): basla()'nın (giriş, kişi seçimi, PIN) yanıtları da aynı kuralla denetlenir.
+Eskiden liste girişten sonra siliniyordu: Nabız kurumda PIN'siz şefin girişte açtığı Özet her seferinde 403 alıyordu, PR'da
+görünmedi, gece ajanı ilk ekrana ("sef/kayip") yazdı.
 Öteki 4xx'ler (409 iş kuralı, 422 doğrulama) senaryonun bilerek ürettiği durumlar olabilir: yalnız yazdırılır.
 
 Yalın ölçüm (--yalin, 20 Aralık 2026 kararı): her rolün her işi için kaç dokunuş (tıklama ya da alanda Enter: okutma), kaç alan (yazılan ya da
@@ -82,6 +86,20 @@ def kisa(e: Exception) -> str:
     return f"{type(e).__name__}: {(str(e).splitlines() or [''])[0][:160]}"
 
 
+def reddedilen_mi(y: str) -> bool:
+    """'403 GET /v1/x' biçimli yanıt satırı: 403 (her yöntem), okumada 401 ya da 5xx hata sayılır."""
+    return y.startswith("403 ") or y.startswith("401 GET ") or y[0] == "5"
+
+
+def yanit_denetle(yanitlar: list[str], yer: str, hatalar: list[str], yazdir: bool) -> None:
+    for y in sorted(set(yanitlar)):
+        if reddedilen_mi(y):
+            hatalar.append(f"{yer}: ekran rolüne kapalı ya da bozuk uca gitti: {y}")
+        elif yazdir:
+            print(f"bilgi  {yer.split(' (')[0]}: {y}")
+    yanitlar.clear()
+
+
 def main() -> int:
     a = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     a.add_argument("--adres", required=True)
@@ -121,6 +139,7 @@ def main() -> int:
                     hatalar.append(f"{rol}/basla (tohum {tohum}): {kisa(e)}")
                     baglam.close()
                     break   # giriş düşüyorsa bu rolün öteki denemeleri aynı yerde düşer
+                yanit_denetle(yanitlar, f"{rol}/basla (tohum {tohum})", hatalar, n == 0)
                 for ad, adim in adimlar.items():
                     deneme += 1
                     yanitlar.clear()
@@ -137,11 +156,7 @@ def main() -> int:
                             print(f"tamam  {rol}/{ad}")
                     except Exception as e:  # noqa: BLE001
                         hatalar.append(f"{rol}/{ad} (tohum {tohum}): {kisa(e)} · son adres {sayfa.url}")
-                    for y in sorted(set(yanitlar)):
-                        if y.startswith("403 ") or y[0] == "5":
-                            hatalar.append(f"{rol}/{ad} (tohum {tohum}): ekran rolüne kapalı ya da bozuk uca gitti: {y}")
-                        elif n == 0:
-                            print(f"bilgi  {rol}/{ad}: {y}")
+                    yanit_denetle(yanitlar, f"{rol}/{ad} (tohum {tohum})", hatalar, n == 0)
                 baglam.close()
         tarayici.close()
     if g.yalin:
