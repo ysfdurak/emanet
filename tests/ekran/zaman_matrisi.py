@@ -173,8 +173,7 @@ class Matris:
         self.bulgu = {}       # (ekran, ileti) -> [an yazısı]
         self.donem = {}       # donemli adı -> {"bos": n, "dolu": n, "gorunmedi": n}
         self.denenen = 0
-        dil = self.z.get("dil", "tr")
-        self.dil_ek = ayar.get("diller", {}).get(dil, "")
+        dil = self.dil = self.z.get("dil", "tr")
         self.locale = "tr-TR" if dil == "tr" else "en-US"
 
     def ekle(self, ekran, ileti, z):
@@ -309,7 +308,9 @@ class Matris:
         try:
             for ekran in ekranlar(self.ayar):
                 sayfa = ekran.get("sayfa", "")
-                hedef = self.adres + self.ayar.get("yol", "") + self.dil_ek + (sayfa if not sayfa.startswith("/") else sayfa.lstrip("/"))
+                # Yalnız bir dilde olan ekran (duzen: "diller": ["en"]) kendi dilinin adresiyle açılır
+                d = self.dil if self.dil in ekran.get("diller", [self.dil]) else ekran["diller"][0]
+                hedef = self.adres + self.ayar.get("yol", "") + self.ayar.get("diller", {}).get(d, "") + (sayfa if not sayfa.startswith("/") else sayfa.lstrip("/"))
                 ad = ekran.get("ad") or sayfa or "açılış"
                 try:
                     s.goto(hedef)
@@ -384,6 +385,11 @@ def main():
         return 2
     # Anlar paralel tarayıcılarda denenir (bir açılış ~1 sn; 38 an × 9 ekran tek tarayıcıda 6 dk sürüyordu)
     n = max(1, min(a.paralel or z.get("paralel", 4), len(liste)))
+    if (z.get("sunucu") or {}).get("adres") and n > 1:
+        # Sunucunun saati tek: paralel anlar birbirinin saatini değiştirir, tarayıcı ile sunucu ayrı anlarda kalır
+        # (25 Aralık 2026, Zimmet CI: 4 paralel tarayıcıda vardiya ekranında "-122381 dk"). Başlık yolu her istekte kendi anını taşır.
+        print("NOT sunucu.adres ile saat sunucuda tek: anlar sırayla denenir (paralel için sunucu.baslik)")
+        n = 1
     parcalar = [liste[i::n] for i in range(n)]
     m = Matris(None, a.adres, ayar)
     if n == 1:
@@ -405,7 +411,7 @@ def main():
             print(f"UYARI {ad}: boş dönem hiç görülmedi; boş durum denenmedi (boş dönem anı ya da sunucu saati ayarı gerekir)")
     for (ekran, _), b in sorted(m.bulgu.items()):
         ans = sorted(set(b["anlar"]))
-        her = " (her anda: saate bağlı değil, yine de hata)" if len(ans) >= len({an_yazisi(z) for z in liste}) else ""
+        her = " (her anda: saate bağlı değil, yine de hata)" if len(liste) > 1 and len(ans) >= len({an_yazisi(z) for z in liste}) else ""
         print(f"BULGU [zaman] {ekran}: {b['ileti']} — {len(ans)}/{len(liste)} anda{her}: {', '.join(ans[:6])}{' …' if len(ans) > 6 else ''}")
     tekrar = f"--an '{next(iter(m.bulgu.values()))['anlar'][0][:16].replace(' ', 'T')}'" if m.bulgu else ""
     if not z.get("ekranlar") and len(ayar.get("duzen") or []) > VARSAYILAN_EKRAN:
