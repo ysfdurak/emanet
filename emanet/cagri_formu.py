@@ -401,9 +401,18 @@ def tekrarlayan_cihazlar(con: sqlite3.Connection, simdi: datetime | None = None)
     simdi = simdi or datetime.now()
     esik = (simdi - timedelta(days=TEKRAR_GUN)).isoformat(timespec="minutes")
     out = []
-    for r in con.execute("SELECT cihaz, COUNT(*) n, MAX(acilis) son FROM cagri WHERE cihaz IS NOT NULL AND acilis>=? "
-                         "GROUP BY cihaz HAVING COUNT(*)>=? ORDER BY n DESC, cihaz", (esik, TEKRAR_ESIK)):
-        kayit = cihaz_kaydi(con, r["cihaz"])
+    satirlar = con.execute("SELECT cihaz, COUNT(*) n, MAX(acilis) son FROM cagri WHERE cihaz IS NOT NULL AND acilis>=? "
+                           "GROUP BY cihaz HAVING COUNT(*)>=? ORDER BY n DESC, cihaz", (esik, TEKRAR_ESIK)).fetchall()
+    # Envanter kayıtları tek sorguda (sorgu bütçesi, 25 Aralık 2026): cihaz başına bir sorgu atılıyordu, tekrarlayan cihaz
+    # sayısı veriyle büyür (özet ekranı her açılışta). Aynı numara birden çok satırdaysa cihaz_kaydi gibi ilki alınır.
+    kayitlar: dict = {}
+    if satirlar:
+        for k in con.execute("SELECT d.*, l.ad AS lokasyon FROM cihaz d LEFT JOIN lokasyon l ON l.id=d.lokasyon_id "
+                             "WHERE d.no IN (SELECT value FROM json_each(?)) ORDER BY d.rowid",
+                             (json.dumps([r["cihaz"] for r in satirlar]),)):
+            kayitlar.setdefault(k["no"], dict(k))
+    for r in satirlar:
+        kayit = kayitlar.get(r["cihaz"])
         if kayit and kayit["durum"] != "aktif":   # hurdadaki cihaz için "değişim konuşulmalı" denmez
             continue
         out.append(dict(no=r["cihaz"], cagri=r["n"], son=r["son"], model=kayit["model"] if kayit else None,
