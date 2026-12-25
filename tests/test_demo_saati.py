@@ -2,11 +2,14 @@
 
 Gece sıfırlaması 00:00'dan hemen sonra çalışır; açık çağrılar 00:00-08:00 arasına yayıldığı için Ölçüler
 ekranında ve MCP'de "en eski -3 sa" görünüyordu (Aralık 2026 portföy denetimi)."""
+import sys
 from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
-from emanet import db, olcum, usta, veri_uret
+from emanet import db, ice_aktar, olcum, usta, veri_uret
 
 
 def _kur(monkeypatch, an):
@@ -21,6 +24,9 @@ def _kur(monkeypatch, an):
             return an.date()
     monkeypatch.setattr(veri_uret, "datetime", Saat)
     monkeypatch.setattr(veri_uret, "date", Gun)
+    # Döküm içe aktarımı "gelecek tarih" sınırını kendi saatiyle denetler; üretim anı aylarca ileride olunca (matrisin
+    # rastgele günleri) gerçek saatle bütün satırlar "gelecekte" sayılıyordu: test artığı, uygulamada üretim ve denetim aynı saatte.
+    monkeypatch.setattr(ice_aktar, "datetime", Saat)
     con = db.baglan(":memory:")
     veri_uret.uret(con)
     return con
@@ -35,6 +41,25 @@ def _kur(monkeypatch, an):
     datetime(2026, 12, 22, 14, 0),
 ], ids=lambda a: a.strftime("%a-%H%M"))
 def test_hicbir_kayit_gelecekte_degil(monkeypatch, an):
+    _gelecekte_kayit_yok(monkeypatch, an)
+
+
+# Ortak zaman matrisinin anları (ysfdurak.com sablonlar/ekran-testleri/zaman_matrisi.py, 25 Aralık 2026): tohumlu 16 gün,
+# ay ve yıl sonu, gece yarısı ±1 dk, UTC gün farkı, vardiya değişimleri, Pazar/Pazartesi. Elle seçilen altı an tek günün
+# üretimine bakıyordu; üretici her gün başka saatte koşar.
+sys.path.insert(0, str(Path(__file__).parent / "ekran"))
+from zaman_matrisi import anlar  # noqa: E402
+
+ANLAR = sorted({z["an"].astimezone(ZoneInfo("Europe/Istanbul")).replace(tzinfo=None, second=0, microsecond=0)
+                for z in anlar(datetime(2026, 12, 25).date(), simdi=False)})
+
+
+@pytest.mark.parametrize("an", ANLAR, ids=lambda a: a.strftime("%Y%m%d-%a-%H%M"))
+def test_zaman_matrisi_anlarinda_kayit_gelecekte_degil(monkeypatch, an):
+    _gelecekte_kayit_yok(monkeypatch, an)
+
+
+def _gelecekte_kayit_yok(monkeypatch, an):
     con = _kur(monkeypatch, an)
     sinir = an.isoformat(timespec="minutes")
     for tablo, alan in (("cagri", "acilis"), ("cagri", "kapanis"), ("cagri_olay", "zaman"), ("mesaj", "zaman")):
