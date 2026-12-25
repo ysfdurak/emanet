@@ -363,8 +363,12 @@ def test_envanterde_olmayan_cihaz_secilen_modeli_silmez(sayfa):
     with sayfa.expect_response(lambda r: "/api/cihaz/" in r.url):
         sayfa.fill("#asama2 input[data-metin-cevap=cihaz]", "YOK-999")
     sayfa.wait_for_selector("#cihazbilgi:has-text('YOK-999')")
-    if sayfa.locator("#yer").count():
-        sayfa.fill("#yer", "sevkiyat rampası 4")
+    if sayfa.locator("#yer").count():   # "benzer çağrılar" yanıtı düğmeyi kaydırır; tıklama ondan sonra
+        with sayfa.expect_response(lambda r: "/api/cagri/form/" in r.url and "yer=" in r.url):
+            sayfa.fill("#yer", "sevkiyat rampası 4")
     sayfa.click("#ac")
-    sayfa.wait_for_selector("#ana h2:has-text('açıldı')", timeout=20000)
+    try:
+        sayfa.wait_for_selector("#ana h2:has-text('açıldı')", timeout=20000)
+    except sync_api.TimeoutError:
+        pytest.fail(f"çağrı açılmadı; gönderilen: {gonderilen}; ekran: {sayfa.inner_text('#ana')[:1500]}")
     assert gonderilen[0]["cevaplar"].get("model") == secilen
