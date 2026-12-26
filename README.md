@@ -64,9 +64,11 @@ API alan adları, CSV, Markdown devir dosyası ve MCP araç çıktıları Türk�
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements-dev.txt
-.venv/bin/python -m emanet           # http://localhost:8000
+.venv/bin/python -m emanet --demo    # örnek veriyle açar: http://localhost:8000
 .venv/bin/python -m pytest -q        # testler
 ```
+
+`python -m emanet` tek başına açılmaz: uygulama hangi kipte çalışacağının (`EMANET_ZIYARETCI=1` demo, `EMANET_ZIYARETCI=0` kurum) açıkça yazılmasını ister. Varsayılan yok; unutulan bir ayar uygulamayı şifresiz açmasın diye.
 
 İlk açılışta demo verisi kendiliğinden üretilir. Bağımlılıklar sürüm ve özetle (hash) sabittir;
 `requirements.in` değişince `pip-compile --generate-hashes --allow-unsafe` ile yeniden üretilir.
@@ -121,7 +123,7 @@ python -m emanet.yerel --ornek ornek.csv                 # biçimi görmek için
 python -m emanet.yerel cagrilar.csv --takma-ad           # veri/yerel.db kurulur, rapor yazılır
 python -m emanet.yerel cagrilar.csv --dokum bakim.csv    # teknik arıza dökümü de eklenir
 EMANET_ARIZA_OKUMA_ANAHTARI=<okuma anahtarı> python -m emanet.yerel cagrilar.csv --dokum https://ariza.kurum.local   # Arıza Defteri'nden
-EMANET_DB=veri/yerel.db python -m emanet          # http://localhost:8000
+EMANET_ZIYARETCI=1 EMANET_DB=veri/yerel.db python -m emanet          # http://localhost:8000 (kendi verinle kurulan veritabanı her kipte şifreyle açılır)
 ```
 
 - **Sütunlar:** zorunlu olanlar tarih, metin, konu, birim, çözen. İsteğe bağlı olanlar süre (ya da

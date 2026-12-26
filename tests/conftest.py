@@ -8,6 +8,9 @@ Yetkinin kendisi tests/test_yetki.py'de, çerezle ve bu ayar kapalıyken sınan�
 import os
 
 os.environ.setdefault("EMANET_DEMO_VARSAYILAN_ROL", "yonetici")
+# Kip açıkça yazılır (26 Aralık 2026): sunucu EMANET_ZIYARETCI olmadan başlamaz. Testler demo kipinde koşar; alt süreçle
+# açılan sunucular ortamı devralır. Kurum kipini deneyen testler kendi ortamında 0 yazar.
+os.environ.setdefault("EMANET_ZIYARETCI", "1")
 
 import pytest  # noqa: E402
 

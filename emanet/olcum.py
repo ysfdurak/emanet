@@ -106,20 +106,20 @@ def _gecisler(con: sqlite3.Connection, ids: list[int]) -> tuple[dict[int, list],
     if not ids:
         return araliklar, ilk_islem
     acik: dict[int, datetime] = {}
-    for parca in range(0, len(ids), 500):
-        dilim = ids[parca:parca + 500]
-        satir = con.execute(f"SELECT cagri_id, zaman, aciklama FROM cagri_olay WHERE tur='durum' AND cagri_id IN "
-                            f"({','.join('?' * len(dilim))}) ORDER BY cagri_id, zaman, id", dilim).fetchall()
-        for r in satir:
-            z = datetime.fromisoformat(r["zaman"][:16])
-            a = r["aciklama"] or ""
-            # Geçmiş veritabanında Türkçedir: __() ile aranırsa İngilizce istekte hiçbir satır tutmaz
-            if "→ İşlemde" in a and r["cagri_id"] not in ilk_islem and a.startswith((ASAMA_AD["atandi"], ASAMA_AD["acik"])):
-                ilk_islem[r["cagri_id"]] = z
-            if "→ Bilgi bekleniyor" in a:
-                acik[r["cagri_id"]] = z
-            elif a.startswith("Bilgi bekleniyor →") and r["cagri_id"] in acik:
-                araliklar[r["cagri_id"]].append((acik.pop(r["cagri_id"]), z))
+    # Tek sorgu (sorgu bütçesi, 25 Aralık 2026): 500'lük dilimlerle sorgu sayısı çağrı sayısıyla büyüyordu. Durum makinesi
+    # çağrı başınadır; çağrılar arası sıra sonucu değiştirmez.
+    satir = con.execute("SELECT cagri_id, zaman, aciklama FROM cagri_olay WHERE tur='durum' AND cagri_id IN "
+                        "(SELECT value FROM json_each(?)) ORDER BY cagri_id, zaman, id", (json.dumps(list(ids)),)).fetchall()
+    for r in satir:
+        z = datetime.fromisoformat(r["zaman"][:16])
+        a = r["aciklama"] or ""
+        # Geçmiş veritabanında Türkçedir: __() ile aranırsa İngilizce istekte hiçbir satır tutmaz
+        if "→ İşlemde" in a and r["cagri_id"] not in ilk_islem and a.startswith((ASAMA_AD["atandi"], ASAMA_AD["acik"])):
+            ilk_islem[r["cagri_id"]] = z
+        if "→ Bilgi bekleniyor" in a:
+            acik[r["cagri_id"]] = z
+        elif a.startswith("Bilgi bekleniyor →") and r["cagri_id"] in acik:
+            araliklar[r["cagri_id"]].append((acik.pop(r["cagri_id"]), z))
     return araliklar, ilk_islem
 
 

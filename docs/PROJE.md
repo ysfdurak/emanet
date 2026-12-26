@@ -909,6 +909,29 @@ sıkıştırma açık olmayan kurum da yararlanır. Sınır gevşetilmedi.
 **Kişi adı neden gerekli?** Emanet kişiye bağımlılık hesaplar. Anahtarsız dökümde çözen boştur; o zaman boş sonuç değil,
 nedenini söyleyen hata çıkar. Anahtar komut satırına yazılmaz (kabuk geçmişinde kalır) ve yönlendirilen adrese gönderilmez.
 
+## 8g. Kip açıkça yazılır: varsayılan yok (26 Aralık 2026)
+
+**Sorun.** Emanet iki kipte çalışır: demo (şifre yok, ziyaretçi rol seçer, her ziyaretçiye ayrı veri kopyası) ve kurum (kullanıcı adı ve şifreyle giriş, tek veritabanı). Hangisinde açılacağını `EMANET_ZIYARETCI` söyler. Kod "`0` yazmıyorsa demo" diyordu. Kurum kiti `0` yazdığı için kitle kurulan yerde sorun yoktu; ama depoyu elle kuran biri ayarı unutursa uygulama **şifresiz** açılır, gelen herkes rol seçip girerdi. Hata vermediği için de fark edilmezdi.
+
+**Karar.** Varsayılan kaldırıldı. `EMANET_ZIYARETCI` `1` ya da `0` değilse sunucu başlamaz ve ne yazılacağını söyler.
+
+| Seçenek | Ayar unutulursa | Neden seçilmedi / seçildi |
+| --- | --- | --- |
+| Varsayılan demo (eski) | Şifresiz açılır, kimse fark etmez | Sessiz ve güvensiz |
+| Varsayılan kurum | Kurum kipinde açılmaya çalışır; yönetici hesabı yoksa kimse giremez | Depoyu deneyen meraklı da "kurum" hatası görür, nedenini anlamaz |
+| **Varsayılan yok (seçilen)** | Başlamaz, iki seçeneği de söyler | Hata o gün düzeltilir; hangi kipin istendiği hiç tahmin edilmez |
+
+**Bedeli ve karşılığı.** `python -m emanet` artık tek başına açılmaz. Depoyu indirip deneyen kişi için `python -m emanet --demo` eklendi (bayrağı `emanet/__main__.py` okur). Bayrak yalnız `EMANET_ZIYARETCI` hiç yazılmamışsa `1` sayar; yazılı bir değeri ezmez. Ortam değişkeni yerine bayrak seçildi çünkü `EMANET_ZIYARETCI=1 python -m emanet` yazımı Windows komut satırında çalışmaz.
+
+**Portföy sunucusu nasıl etkilenmedi.** Sunucudaki ayar dosyası (`.env`) elle tutulur ve güncelleme onu değiştirmez. Kip bu yüzden `deploy/docker-compose.ortak.yml` içine yazıldı. Docker Compose'ta `environment:` altındaki değer `env_file:` ile gelen değerin **üstüne geçer**; yani `.env` ne derse desin portföy sunucusu demo açılır ve bu satır kodla aynı commit'te gelir. Kurum kiti bu dosyadaki ortam ayarlarını almaz, kendi `.env`'i `EMANET_ZIYARETCI=0` yazar.
+
+**Nerede.** `emanet/__main__.py` (`kip_denetimi`: denetim ve `--demo`), `deploy/docker-compose.ortak.yml`, `tests/conftest.py` (testler demo kipini açıkça yazar), iş akışlarında sunucuyu başlatan satırlar. Denetim sunucu girişinde durur; `emanet.api` içe aktarılırken eski varsayılan kalır, çünkü testler modülü ortam kurmadan içe aktarır ve Docker ile belgeler sunucuyu yalnız `python -m emanet` ile başlatır.
+
+**Test.** `tests/test_kip.py`: kip yokken ve tanınmayan değerlerde hata; sunucu gerçekten çıkış kodu 1 ile duruyor; dağıtım dosyası, demo komutu ve iş akışları kipi yazıyor. Denetim silinince test kırmızı oluyor (denendi).
+
+- 🧪 **Burada bir test daha yapalım:** sunucuda güncelleme kurulduktan sonra `docker exec emanet printenv EMANET_ZIYARETCI` → `1`. `.env`'de satır hiç olmasa da böyle çıkmalı.
+- 💡 **Şöyle daha iyi olur:** yeni bir kip ya da "kapalıysa güvensiz" bir ayar eklenirken aynı soru sorulur: ayar unutulursa ne olur? Cevap "sessizce açık kalır" ise varsayılan konmaz.
+
 ## 9. Mülakat soruları
 
 1. **Neden büyük dil modeli değil de klasik makine öğrenmesi?** Veri azken daha iyi ya da eşit, açıklanabilir, saniyede eğitilir, şirket verisi dışarı çıkmaz.
@@ -930,6 +953,8 @@ nedenini söyleyen hata çıkar. Anahtar komut satırına yazılmaz (kabuk geçm
    test bunu yakalamamıştı (docs/KIYAS.md).
 
 Daha fazlası: HAKIMIYET.md, 1–44. sorular (39–44: eğitim içeriği, devir, çağrı formu).
+
+- **Bir ayarın varsayılanını neden kaldırdınız?** Kip ayarı (`EMANET_ZIYARETCI`) unutulunca uygulama şifresiz açılıyordu ve hata vermiyordu. "Güvenli varsayılan" (kurum) da yanlış kipte açılmaya çalışıp anlaşılmaz bir hata verirdi. Varsayılanı kaldırınca unutulan ayar o gün, ne yazılacağını söyleyen bir iletiyle ortaya çıkıyor; ilk kez deneyen için de `python -m emanet --demo` var (8g).
 
 ## 10. Kendini test et
 
@@ -980,6 +1005,7 @@ satırının nasıl değiştiğine bak. Değeri geri al.
 
 | Tarih | Değişiklik |
 | --- | --- |
+| 2026-12-26 | Kip açıkça yazılır: `EMANET_ZIYARETCI` yoksa sunucu başlamaz (varsayılan demo kaldırıldı); `python -m emanet --demo`; portföy sunucusunun kipi dağıtım dosyasında (bkz. 8g). |
 | 15 Kasım 2026 | Kapsam belgesi: Emanet + Usta tek proje |
 | 16 Kasım 2026 | İlk sürüm; makine öğrenmesi; altı otomasyon; Emanet'e altı ekleme; değişimler ve denetim; kişi modeline kalite ağırlığı ve paylaştırma; yerel kurulum |
 | 24 Kasım 2026 | Güvenlik temeli: PolyForm Shield, ziyaretçi başına veri kopyası, CSP (sayfa üç dosyaya ayrıldı), Origin denetimi, gövde ve hız sınırları, gerçek IP, `/docs` kapalı, anahtarlı MCP, CSV formül enjeksiyonu, öznitelik kaçışı, sabit ve özetli bağımlılıklar, Python servis şablonuna uygun Docker/compose, CI ve dependabot; ysfdurak.com PR #55; bu doküman |
