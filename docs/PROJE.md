@@ -1005,7 +1005,7 @@ satırının nasıl değiştiğine bak. Değeri geri al.
 
 | Tarih | Değişiklik |
 | --- | --- |
-| 2026-12-26 | Kip açıkça yazılır: `EMANET_ZIYARETCI` yoksa sunucu başlamaz (varsayılan demo kaldırıldı); `python -m emanet --demo`; portföy sunucusunun kipi dağıtım dosyasında (bkz. 8g). |
+| 2026-12-26 | 1.3.2: kip açıkça yazılır: `EMANET_ZIYARETCI` yoksa sunucu başlamaz (varsayılan demo kaldırıldı); `python -m emanet --demo`; portföy sunucusunun kipi dağıtım dosyasında (bkz. 8g). |
 | 15 Kasım 2026 | Kapsam belgesi: Emanet + Usta tek proje |
 | 16 Kasım 2026 | İlk sürüm; makine öğrenmesi; altı otomasyon; Emanet'e altı ekleme; değişimler ve denetim; kişi modeline kalite ağırlığı ve paylaştırma; yerel kurulum |
 | 24 Kasım 2026 | Güvenlik temeli: PolyForm Shield, ziyaretçi başına veri kopyası, CSP (sayfa üç dosyaya ayrıldı), Origin denetimi, gövde ve hız sınırları, gerçek IP, `/docs` kapalı, anahtarlı MCP, CSV formül enjeksiyonu, öznitelik kaçışı, sabit ve özetli bağımlılıklar, Python servis şablonuna uygun Docker/compose, CI ve dependabot; ysfdurak.com PR #55; bu doküman |
