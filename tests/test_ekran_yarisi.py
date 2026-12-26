@@ -35,7 +35,8 @@ def _bos_port():
 @pytest.fixture(scope="module")
 def adres():
     port = _bos_port()
-    env = {**os.environ, "PORT": str(port), "HOST": "127.0.0.1"}
+    # Bütün testler tek adresten bir dakikada ~50 yazma yapar; demo sınırı 40 (429 "Çok fazla istek"). Kurum sınırıyla koşar.
+    env = {**os.environ, "PORT": str(port), "HOST": "127.0.0.1", "EMANET_ISTEK_SINIRI": "400"}
     p = subprocess.Popen([sys.executable, "-m", "emanet"], cwd=KOK, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     url = f"http://127.0.0.1:{port}/"
     try:
@@ -312,8 +313,11 @@ def test_giris_ekraninda_kurulum_kiti_baglantisi(sayfa):
     assert sayfa.hatalar == []
 
 
-def test_ag_koparsa_ayni_cagri_iki_kez_acilmaz(sayfa):
-    """EM-05: istek sunucuya ulaşır, yanıtı kaybolur; kullanıcı düğmeye yeniden basar. Tek çağrı açılır ve ekran bunu söyler."""
+@pytest.mark.parametrize("form_degisti", [False, True], ids=["ayni_form", "gec_gelen_bilgi"])
+def test_ag_koparsa_ayni_cagri_iki_kez_acilmaz(sayfa, form_degisti):
+    """EM-05: istek sunucuya ulaşır, yanıtı kaybolur; kullanıcı düğmeye yeniden basar. Tek çağrı açılır ve ekran bunu söyler.
+    gec_gelen_bilgi (25 Aralık 2026): iki basış arasında geç dönen cihaz yanıtı formu değiştirince ikinci çağrı açılıyordu;
+    yavaş makinede 8 denemenin 3'ünde. Burada değişiklik elle yapılır, sonuç makinenin hızına bağlı kalmaz."""
     from tests.yuk.senaryo import cagri_ac
     kayip = []
 
@@ -333,8 +337,38 @@ def test_ag_koparsa_ayni_cagri_iki_kez_acilmaz(sayfa):
         pass
     assert kayip, "çağrı isteği gönderilmedi"
     assert sayfa.is_enabled("#ac"), "bağlantı hatasından sonra düğme yeniden açılmalı"
+    if form_degisti:
+        sayfa.fill("#yer", "sevkiyat rampası 5")
     sayfa.click("#ac")
     sayfa.wait_for_selector(f"text=Bu çağrı zaten açılmıştı: #{kayip[0]}")
+    if form_degisti:
+        assert sayfa.locator("text=Sonradan değiştirdiğin alanlar eklenmedi").count(), "değişikliğin eklenmediği söylenmeli"
     sonraki = sayfa.evaluate("async (n) => (await fetch('api/cagri/' + n)).status", kayip[0] + 1)
     assert sonraki == 404, "ikinci çağrı açılmamalı"
     assert not sayfa.hatalar, sayfa.hatalar
+
+
+def test_envanterde_olmayan_cihaz_secilen_modeli_silmez(sayfa):
+    """Kişi modeli seçip envanterde olmayan bir numara yazınca seçimi ekranda duruyor ama çağrıya gitmiyordu (25 Aralık 2026)."""
+    gonderilen = []
+    sayfa.on("request", lambda r: r.method == "POST" and r.url.endswith("/api/cagri") and gonderilen.append(r.post_data_json))
+    from tests.yuk.senaryo import menu
+    menu(sayfa, "cagrilar", "cagri", "#metin")
+    sayfa.fill("#metin", "Yazıcı etiketleri boş çıkarıyor, ribon bitmiş olabilir")
+    sayfa.wait_for_selector("#asama2 [data-soru=model] button", timeout=20000)
+    for grup in sayfa.query_selector_all("#asama2 .secim"):
+        dugme = grup.query_selector("button")
+        if dugme:
+            dugme.click()
+    secilen = sayfa.locator("#asama2 [data-soru=model] button[aria-pressed=true]").first.inner_text()
+    with sayfa.expect_response(lambda r: "/api/cihaz/" in r.url):
+        sayfa.fill("#asama2 input[data-metin-cevap=cihaz]", "YOK-999")
+    sayfa.wait_for_selector("#cihazbilgi:has-text('YOK-999')")
+    if sayfa.locator("#yer").count():
+        sayfa.fill("#yer", "sevkiyat rampası 4")
+    sayfa.click("#ac")
+    try:
+        sayfa.wait_for_selector("#ana h2:has-text('açıldı')", timeout=20000)
+    except sync_api.TimeoutError:
+        pytest.fail(f"çağrı açılmadı; gönderilen: {gonderilen}; ekran: {sayfa.inner_text('#ana')[:1500]}")
+    assert gonderilen[0]["cevaplar"].get("model") == secilen
