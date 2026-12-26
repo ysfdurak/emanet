@@ -116,10 +116,17 @@ ONBELLEK_SN = 30
 _sonuclar: OrderedDict = OrderedDict()
 
 
-def _veri_imi() -> tuple:
-    ham = _etkin.get(ana_con)
-    yol = ham.execute("PRAGMA database_list").fetchone()[2] or ":memory:"
-    im = [yol, id(ham), ham.total_changes, date.today().isoformat()]
+#
+# Oturum yazması (giriş, çıkış) önbelleği bozmaz: hiçbir ekran oturum tablosunu okumaz. Ortak gece yük testi, 23-24 Aralık
+# 2026: kurum kipinde (herkes tek veritabanına yazar) 1000 kişinin vardiya başı girişi saniyede birkaç kez yazıyordu ve her
+# giriş bütün önbelleği boşaltıyordu (özet 4 → 40 ms, risk seyri 3 → 33 ms işlemci). Kurum kaydı demodan iki kat işlemci
+# harcadı (%36'ya %18), komşu kipinde ortak makinenin işlemci baskısıyla tek kilitte sıra p95 4 sn'ye çıktı.
+# Test: tests/test_onbellek_oturum.py.
+_oturum_izi: dict = {}   # yol → (oturum yazmasından önceki dosya imi, sonraki dosya imi, oturum yazmalarının toplam satırı)
+
+
+def _dosya_imi(yol: str) -> tuple:
+    im = []
     for ek in ("", "-wal"):
         try:
             st = os.stat(yol + ek)
@@ -129,7 +136,64 @@ def _veri_imi() -> tuple:
     return tuple(im)
 
 
+def _yol(ham) -> str:
+    return ham.execute("PRAGMA database_list").fetchone()[2] or ":memory:"
+
+
+@contextlib.contextmanager
+def _oturum_yazmasi(ham):
+    """Yalnız oturum tablosuna (ve oturum anahtarına) yazan işlem: önbellek anahtarı değişmesin diye izi tutulur.
+    Arada başka bir yazma olduysa (dosya imi son izle tutmuyor) taban o andaki imdir: o yazma yine önbelleği bozar."""
+    yol = _yol(ham)
+    once, tc = _dosya_imi(yol), ham.total_changes
+    yield
+    iz = _oturum_izi.get(yol)
+    taban = iz[0] if iz and iz[1] == once else once
+    _oturum_izi[yol] = (taban, _dosya_imi(yol), (iz[2] if iz else 0) + ham.total_changes - tc)
+
+
+def _veri_imi() -> tuple:
+    ham = _etkin.get(ana_con)
+    yol = _yol(ham)
+    dosya = _dosya_imi(yol)
+    iz = _oturum_izi.get(yol)
+    if iz and dosya == iz[1]:
+        dosya = iz[0]   # son yazma yalnız oturumdu: veri, ondan önceki haliyle aynı
+    return (yol, id(ham), ham.total_changes - (iz[2] if iz else 0), date.today().isoformat()) + dosya
+
+
+# Ağır özet ekranları kurumda en çok dakikada bir yeniden hesaplanır (karar: 25 Aralık 2026, C1). Kurumda herkes tek
+# veritabanına yazar; vardiya başında saniyede birkaç çağrı açılınca her yazma özeti ve risk haritasını baştan
+# hesaplatıyordu (özet ~40 ms işlemci, tek kilitte sıra). Bu ekranlar eğilim gösterir, anlık sayı değil: veri değişse de
+# ESKIME_SN saniyeden genç sonuç döner ve yanıt `veri_yasi_sn` taşır ("x sn önce hesaplandı"). Çağrı listesi, çağrı
+# detayı ve kişinin kendi işleri bu yoldan geçmez, yazınca hemen görünür. Demo (ziyaretçi kopyası) 0: eskisi gibi.
+# Test: tests/test_onbellek_eskime.py.
+ESKIME_SN = int(os.environ.get("EMANET_OZET_ESKIME_SN", "60" if _KURUM else "0"))
+ESKIYEBILIR = frozenset({"ozet", "risk", "risk_seyri", "firsatlar", "tek_kisi"})
+_eski: OrderedDict = OrderedDict()
+
+
+def _eskimis(ad: str, hesapla, *arg):
+    ham = _etkin.get(ana_con)
+    anahtar = (ad, arg, _yol(ham), id(ham), date.today().isoformat(), etkin_dil())
+    simdi = time.monotonic()
+    kayit = _eski.get(anahtar)
+    if kayit and simdi - kayit[0] < ESKIME_SN:
+        _eski.move_to_end(anahtar)
+        sonuc = kayit[1]
+        if isinstance(sonuc, dict):
+            sonuc = dict(sonuc, veri_yasi_sn=int(simdi - kayit[0]))
+        return sonuc
+    sonuc = hesapla(*arg)
+    _eski[anahtar] = (simdi, sonuc)
+    while len(_eski) > 256:
+        _eski.popitem(last=False)
+    return dict(sonuc, veri_yasi_sn=0) if isinstance(sonuc, dict) else sonuc
+
+
 def _onbellekli(ad: str, hesapla, *arg):
+    if ESKIME_SN > 0 and ad in ESKIYEBILIR:
+        return _eskimis(ad, hesapla, *arg)
     anahtar = (ad, arg, _veri_imi(), etkin_dil())   # sonuç metin içerir: dil de anahtarda
     simdi = time.monotonic()
     kayit = _sonuclar.get(anahtar)
@@ -886,7 +950,8 @@ def oturum(i: OturumIstek, request: Request):
         cerez = SimpleCookie({a.lower(): d for a, d in request.headers.items()}.get("cookie", ""))
         if yetki.CEREZ in cerez:
             with KILIT:
-                yetki.oturumu_kapat(ana_con, cerez[yetki.CEREZ].value)
+                with _oturum_yazmasi(ana_con):
+                    yetki.oturumu_kapat(ana_con, cerez[yetki.CEREZ].value)
         return _cerezli(dict(kim=None), None)
     ip = sinir_anahtari(gercek_ip(request.client.host if request.client else "", {k.lower(): v for k, v in request.headers.items()}))
     # Kaba kuvvet sınırı yalnız YANLIŞ denemeyi sayar: hesap başına 15 dakikada 10, ağ (IP) başına dakikada 20. Kurumda bütün
@@ -927,7 +992,9 @@ def oturum(i: OturumIstek, request: Request):
         k = yetki.kullanici(con, r["id"])
         if not k or not k["aktif"]:   # denetim sırasında hesap kapandıysa
             raise HTTPException(401, __('Kullanıcı adı ya da şifre yanlış.'))
-        return _cerezli(dict(kim=yetki.disariya(k)), yetki.jeton_uret(ana_con, k))
+        with _oturum_yazmasi(ana_con):
+            jeton = yetki.jeton_uret(ana_con, k)
+        return _cerezli(dict(kim=yetki.disariya(k)), jeton)
 
 
 class KullaniciIstek(BaseModel):

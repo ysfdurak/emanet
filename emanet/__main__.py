@@ -17,6 +17,7 @@ Yoğunluk sınırı iki katmandır (23 Aralık 2026):
   geriye dönük okunur ama 1000'in altındaki değer yükseltilir: o düzeyde sınır yine bağlantı sayısına takılır.
 """
 import os
+import sys
 
 import uvicorn
 
@@ -61,7 +62,24 @@ def _tanitici_tavani() -> int:
     return 10 ** 6 if yumusak == resource.RLIM_INFINITY else yumusak
 
 
+KIP_HATASI = ("EMANET_ZIYARETCI yazılmamış. Örnek veriyle denemek için: python -m emanet --demo (ya da EMANET_ZIYARETCI=1). "
+              "Kurum kurulumu için: EMANET_ZIYARETCI=0. Ayar unutulunca uygulama şifresiz açılmasın diye varsayılan yok.")
+
+
+def kip_denetimi(argv: list[str], ortam) -> str | None:
+    """Kip açıkça yazılır (26 Aralık 2026). Eskiden EMANET_ZIYARETCI yoksa demo açılırdı: elle kurulumda unutulan ayar
+    uygulamayı şifresiz (ziyaretçi rol seçer) açardı. Artık ayarsız başlamaz. `--demo` yalnız ayar hiç yazılmamışsa 1 sayar,
+    yazılı değeri ezmez. Denetim burada (sunucu girişinde) durur; api.py içe aktarılırken ortam hazırdır."""
+    if "--demo" in argv:
+        ortam.setdefault("EMANET_ZIYARETCI", "1")
+    return None if ortam.get("EMANET_ZIYARETCI") in ("0", "1") else KIP_HATASI
+
+
 def main() -> None:
+    hata = kip_denetimi(sys.argv[1:], os.environ)
+    if hata:
+        print("Emanet başlatılamadı, ayarları kontrol et:\n - " + hata, file=sys.stderr)
+        sys.exit(1)
     uvicorn.run("emanet.api:app", host=os.environ.get("HOST", "0.0.0.0"), port=int(os.environ.get("PORT", "8000")),
                 workers=isci_sayisi(), limit_concurrency=baglanti_siniri(), proxy_headers=False, server_header=False, date_header=False, log_level="info")
 
