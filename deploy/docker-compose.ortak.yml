@@ -9,6 +9,9 @@ services:
     container_name: emanet
     env_file: ../.env
     environment:
+      # Bu dosya yalnız portföy demosunun sunucusu içindir: kip burada açıkça yazılır, .env'deki değerin üstüne geçer.
+      # Uygulama EMANET_ZIYARETCI yazılmadan başlamaz (26 Aralık 2026). Kurum kiti bu satırı almaz, kendi .env'i 0 yazar.
+      EMANET_ZIYARETCI: "1"
       EMANET_MCP: "1"          # portföy demosunda Claude bağlantısı açık; kurum kurulumunda varsayılan kapalı
       EMANET_MCP_HERKESE: "1"  # demoda anahtarsız salt okunur bağlantı (Claude bağlayıcı dizini); kurumda yazılmaz
     restart: unless-stopped

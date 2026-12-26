@@ -32,7 +32,7 @@ jobs:
         run: |
           K=$(python -c "import secrets; print(secrets.token_hex(20))")
           mkdir -p /tmp/duman-demo /tmp/duman-kurum
-          EMANET_DB=/tmp/duman-demo/emanet.db PORT=8010 EMANET_YUK_TESTI_ANAHTARI=$K python -m emanet > duman-demo.log 2>&1 &
+          EMANET_ZIYARETCI=1 EMANET_DB=/tmp/duman-demo/emanet.db PORT=8010 EMANET_YUK_TESTI_ANAHTARI=$K python -m emanet > duman-demo.log 2>&1 &
           for i in $(seq 1 120); do curl -fs -o /dev/null http://localhost:8010/ && break; sleep 1; done
           python tests/yuk/senaryo_duman.py --adres http://localhost:8010/ --senaryo tests/yuk/senaryo.py --anahtar "$K"
           export YUK_EMANET_SIFRE=duman-testi-sifresi-2026
