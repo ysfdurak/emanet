@@ -372,3 +372,15 @@ def test_envanterde_olmayan_cihaz_secilen_modeli_silmez(sayfa):
     except sync_api.TimeoutError:
         pytest.fail(f"çağrı açılmadı; gönderilen: {gonderilen}; ekran: {sayfa.inner_text('#ana')[:1500]}")
     assert gonderilen[0]["cevaplar"].get("model") == secilen
+
+
+def test_arama_beklerken_ekran_degisince_hata_dusmez(sayfa):
+    """Çözüm notlarında arama yazıp 300 ms dolmadan başka ekrana geçince gecikmeli arama olmayan kutuyu okuyordu
+    (hoyrat testi, 26 Aralık 2026: "Cannot read properties of null (reading 'value')")."""
+    from tests.yuk.senaryo import menu
+    menu(sayfa, "cagrilar", "kartlar", "#q")
+    sayfa.fill("#q", "ribon")
+    sayfa.evaluate("document.querySelector('#altnav button[data-sayfa=kuyruk]').click()")
+    sayfa.wait_for_timeout(700)
+    assert sayfa.url.endswith("#kuyruk")
+    assert not sayfa.hatalar, sayfa.hatalar

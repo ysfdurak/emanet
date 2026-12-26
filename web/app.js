@@ -928,6 +928,7 @@ CIZ.otomasyon = async (veri) => {
 /* ---------------------------------------------------------------- Kartlar */
 CIZ.kartlar = async () => {
   $("#ana").innerHTML = ('<h2>' + __('Çözüm kütüphanesi') + '</h2><p class="alt">' + __('Yazılı çözüm kartları. Kartı olmayan konularda Usta, çağrılara düşülen notlardan yol gösterir; not da yoksa bilgi yalnızca kişilerde durur.') + '</p>\n    <div class="kart"><label for="q">' + __('Kartlarda ara') + '</label><input id="q" maxlength="100" placeholder="' + __a('Örn. ribon, adres, şifre') + '">\n      <div class="cipler" role="group" aria-label="' + __a('Ekip') + '" style="margin-top:.5rem">' + T.alanlar.map(a => `<button type="button" class="cip" data-ksuz="${kacHam(a.kod)}" aria-pressed="false">${kac(a.ad)}</button>`).join("") + '</div></div><div id="kk"></div>');
+  const ekranNo = gezinti;
   let kalan = null;   // ekip süzgeci (data-alan menüye, data-kalan kural düğmelerine ayrılmış)
   $("#ana").onclick = e => {
     const b = e.target.closest("[data-ksuz]"); if (!b) return;
@@ -935,6 +936,8 @@ CIZ.kartlar = async () => {
     document.querySelectorAll("[data-ksuz]").forEach(x => x.setAttribute("aria-pressed", x.dataset.ksuz === kalan)); yukle();
   };
   async function yukle() {
+    // Arama 300 ms bekler; bu sürede başka ekrana geçildiyse #q artık yoktur (hoyrat testi, tohum 20261226)
+    if (gezinti !== ekranNo || !$("#q")) return;
     const q = new URLSearchParams(); if ($("#q").value) q.set("q", $("#q").value); if (kalan) q.set("alan", kalan);
     let k; try { k = await api(`kartlar?${q}`); } catch (e) { if (!(e instanceof Eskidi) && $("#kk")) $("#kk").innerHTML = '<div class="not uyari">' + kac(e.message) + '</div>'; return; }
     $("#kk").innerHTML = ('<div class="iki genis"><div>' + (k.kartlar.map(c => ('<div class="kart"><b>' + kac(c.baslik) + '</b> ' + rozet("mavi", c.kategori) + adimlar(c.adimlar) + '\n      <div class="kucuk">' + (c.kok_neden ? __('Kök neden: {0} · Yazan: {1} · {2} çağrıda kullanıldı', [kac(c.kok_neden), kac(c.yazan || "-"), c.kullanim]) : __('Yazan: {0} · {1} çağrıda kullanıldı', [kac(c.yazan || "-"), c.kullanim])) + '</div></div>')).join("") || ('<div class="kart kucuk">' + __('Eşleşen kart yok.') + '</div>')) + '</div>\n      <div class="kart"><h3>' + __('Kartı olmayan konular') + '</h3><ul class="liste">' + k.kartsiz_kategoriler.map(c => ('<li>' + rozet(c.kritiklik === 3 ? "kirmizi" : c.kritiklik === 2 ? "sari" : "gri", __('Kritiklik {0}', [c.kritiklik])) + '<div class="govde">' + kac(c.ad) + '<div class="kucuk">' + __('{0} · {1} çağrının {2} tanesinde çözüm notu var', [kac(c.birim), c.toplam, c.notlu]) + '</div></div></li>')).join("") + '</ul></div></div>');
