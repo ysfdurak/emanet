@@ -354,3 +354,16 @@ def test_gece_sifirlamasi_gunluge_satir_yazar(c):
     satir = [k for k in kayitlar if k.startswith("Gece sıfırlaması")]
     assert len(satir) == 1, kayitlar
     assert "önceki 2000-01-01" in satir[0] and "çağrı" in satir[0]
+
+
+def test_kurumun_saat_dilimi_sayfaya_yazilir(monkeypatch):
+    """TZ verilen kurumda sayfadaki "bugün" de o dilimdedir (27 Aralık 2026); Türkiye'de sayfa değişmez."""
+    istemci = TestClient(app)
+    monkeypatch.setenv("TZ", "<+03>-3")
+    assert "data-saat-dilimi" not in istemci.get("/").text
+    monkeypatch.setenv("TZ", "America/New_York")
+    y = istemci.get("/")
+    assert '<html data-saat-dilimi="America/New_York" lang="tr"' in y.text and y.headers["cache-control"] == "no-cache"
+    monkeypatch.setenv("TZ", 'x"><script>/a')
+    assert "data-saat-dilimi" not in istemci.get("/").text
+    assert "OrtakSaat" in istemci.get("/saat-dilimi.js").text

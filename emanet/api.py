@@ -27,7 +27,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
@@ -2304,6 +2304,12 @@ def _duz_dosya(request: Request, ad: str, tur: str):
 
 @api.get("/")
 def anasayfa():
+    # Kurum TZ ile başka saat dilimi verdiyse sayfadaki "bugün" de o dilimdedir (web/saat-dilimi.js). POSIX biçimi (<+01>-1)
+    # tarayıcıda karşılığı olmadığından yazılmaz.
+    dilim = os.environ.get("TZ", "")
+    if re.fullmatch(r"[A-Za-z]+(/[A-Za-z0-9_+-]+)+", dilim) and dilim != "Europe/Istanbul":
+        sayfa = (WEB / "index.html").read_text(encoding="utf-8").replace("<html ", f'<html data-saat-dilimi="{dilim}" ', 1)
+        return HTMLResponse(sayfa, headers={"Cache-Control": "no-cache"})
     return FileResponse(WEB / "index.html", media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
 
 
@@ -2328,6 +2334,11 @@ def ortak_arayuz_betigi(request: Request):
 @api.get("/ortak-zaman.js")
 def ortak_zaman_betigi(request: Request):
     return _duz_dosya(request, "ortak-zaman.js", "text/javascript; charset=utf-8")
+
+
+@api.get("/saat-dilimi.js")
+def saat_dilimi_betigi(request: Request):
+    return _duz_dosya(request, "saat-dilimi.js", "text/javascript; charset=utf-8")
 
 
 # Arayüz çevirisi (anahtar tabanlı: __() + İngilizce katalog; kaynak ysfdurak.com/araclar/i18n)
