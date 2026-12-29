@@ -645,13 +645,13 @@ CIZ.cihaz = async (no) => {
       const hata = err => { if (!(err instanceof Eskidi)) $("#envsonuc").textContent = err.message; };
       if (g.tam && b.dataset.onay !== g.csv) {   // "tam liste" yanlışsa bütün envanter hurdaya ayrılır: önce say, sonra sor
         api("cihazlar/envanter", {...g, deneme: true}, {okuma: true}).then(s => {
-          b.dataset.onay = g.csv;
-          if (!s.hurdaya) return b.click();
-          $("#envsonuc").textContent = __('Listede olmayan {0} aktif cihaz hurdaya ayrılacak, {1} cihaz kalacak. Doğruysa “İçe aktar”a yeniden bas.', [s.hurdaya, s.toplam]);
+          b.dataset.onay = g.csv; b.kapanacak = s.kapanacak;   // onay "evet" değil, görülen numaraların listesidir
+          if (!s.kapanacak.length) return b.click();
+          $("#envsonuc").textContent = __('Listede olmayan {0} aktif cihaz hurdaya ayrılacak, {1} cihaz kalacak. Doğruysa “İçe aktar”a yeniden bas.', [s.kapanacak.length, s.toplam - s.kapanacak.length]) + " " + s.kapanacak.join(", ");
         }).catch(hata);
         return;
       }
-      api("cihazlar/envanter", g)
+      api("cihazlar/envanter", g.tam ? {...g, onay: b.kapanacak || []} : g)
         .then(async s => { bildir(__('Envanter: {0} eklendi, {1} güncellendi{2}.', [s.eklenen, s.guncellenen, s.hurdaya ? __(', {0} hurdaya ayrıldı', [s.hurdaya]) : ""])); if ($("#cno")) await CIZ.cihaz($("#cno").value);
           if (s.hatalar.length) $("#cgecmis").innerHTML = ('<div class="not uyari">' + s.hatalar.map(kac).join("<br>") + '</div>'); })
         .catch(hata);

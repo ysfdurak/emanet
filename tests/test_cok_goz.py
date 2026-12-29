@@ -235,12 +235,13 @@ TEK_CIHAZ = "no;tür;model;tesis\nEL-014;terminal;Zebra TC52;Gebze Ana Dağıtı
 def test_m49_deneme_yazmadan_sayar(con):
     once = con.execute("SELECT COUNT(*) FROM cihaz WHERE durum='aktif'").fetchone()[0]
     s = cagri_formu.envanter_ice_aktar(con, TEK_CIHAZ, tam=True, deneme=True)
-    assert s["hurdaya"] == once - 1 and s["toplam"] == 1
+    assert s["hurdaya"] == 0 and len(s["kapanacak"]) == once - 1 and s["toplam"] == once   # onaysız hiçbiri ayrılmaz
     assert con.execute("SELECT COUNT(*) FROM cihaz WHERE durum='aktif'").fetchone()[0] == once
 
 
 def test_m48_m50_hurda_cihaz_modelde_ve_uyarida_yok(con):
-    cagri_formu.envanter_ice_aktar(con, TEK_CIHAZ, tam=True)
+    onay = cagri_formu.envanter_ice_aktar(con, TEK_CIHAZ, tam=True, deneme=True)["kapanacak"]
+    cagri_formu.envanter_ice_aktar(con, TEK_CIHAZ, tam=True, onay=onay)
     o = cagri_formu.envanter_ozeti(con)
     assert len(o["modeller"]) == 1 and o["modeller"][0]["cihaz"] == 1
     assert o["modeller"][0]["cagri"] == cagri_formu.cihaz_gecmisi(con, "EL-014")["toplam"]

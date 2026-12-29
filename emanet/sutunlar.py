@@ -19,7 +19,8 @@ import math
 import re
 from datetime import datetime
 
-from .ice_aktarma import IceAktarmaHatasi, baslik_anahtari, sutunu_coz, tablo_oku
+from contextvars import ContextVar
+from .ice_aktarma import IceAktarmaHatasi, baslik_anahtari, kod_metni, sutunu_coz, tablo_oku, uyari_metni
 
 # Sıra önemlidir: aynı hedefe birden çok sütun uyuyorsa listede önce gelen alınır, ötekiler yok sayılır.
 # Örnek: ServiceNow dökümünde hem "resolved_by" hem "assigned_to" vardır; çözen "resolved_by"dır.
@@ -62,6 +63,20 @@ TARIH_BICIMLERI = (
 )
 
 
+# İsteğin arayüz dili. Yazma isteği Türkçe çalışır (api.py) ama ortak paketin uyarısı saklanmaz, yalnız yanıtta görünür:
+# cümlesi paketin kendi İngilizcesiyle gider, katalogda desenini tutmak gerekmez.
+ISTEK_DILI: ContextVar[str | None] = ContextVar("emanet_istek_dili", default=None)
+
+
+def uyari_dili() -> str:
+    return ISTEK_DILI.get() or etkin_dil()
+
+
+def okuma_uyarilari(t: dict, en_cok: int | None = None) -> list[str]:
+    """tablo_oku'nun uyarıları, kullanıcının dilinde: okuyucunun gördüğü sorun hiçbir ekranda sessiz kalmaz (kural K4)."""
+    return [uyari_metni(u, uyari_dili()) for u in t["uyarilar"]][:en_cok]
+
+
 def sutun_adi(ad: str) -> str:
     """Başlığın karşılaştırma anahtarı: ortak paketin baslik_anahtari'dir ("Süre (dk)" → "sure_dk", "EMAIL" → "email").
     Önceden ogrenme.kucult kullanılıyordu (I → ı): "DESCRIPTION" "descrıptıon" oluyor, büyük harfli İngilizce başlıklar
@@ -88,13 +103,14 @@ def hata_metni(e: IceAktarmaHatasi) -> str:
         "satir-siniri": __('Dökümde {0} satır var; en çok {1} satır alınır. Hiçbiri alınmadı, dökümü bölün.',
                            [a.get("bulunan"), a.get("sinir")]),
         "baslik-yok": __('Başlık satırı bulunamadı.'),
-    }.get(e.kod, str(e))
+        "kapanmayan-tirnak": __('Satır {0}: açılan tırnak dosyanın sonuna kadar kapanmıyor; dosya okunmadı.', [a.get("dosyaSatiri") or a.get("satir")]),
+    }.get(e.kod) or kod_metni(e.kod, uyari_dili())
 
 
 def atlama_nedeni(neden: str) -> str:
     """tablo_oku'nun atladığı satırın nedeni, kullanıcı diliyle."""
     return {"bos-satir": __('boş satır'), "ornek": __('şablondaki örnek satır'),
-            "uzun-hucre": __('hücre çok uzun'), "suren": __('arıza sürüyor')}.get(neden, neden)
+            "uzun-hucre": __('hücre çok uzun'), "suren": __('arıza sürüyor')}.get(neden) or kod_metni(neden, uyari_dili())
 
 
 def tablo(girdi: str | bytes, en_cok_satir: int, ornek_denetimi: bool = True) -> dict:

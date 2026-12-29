@@ -25,7 +25,7 @@ import statistics
 from collections import Counter
 from datetime import datetime, timedelta
 
-from .sutunlar import atlama_nedeni, bulunan_ozeti, deger, sayi_degeri, sayilar, sure_dk, tablo, tarih_oku, tarih_sirasi
+from .sutunlar import atlama_nedeni, bulunan_ozeti, deger, okuma_uyarilari, sayi_degeri, sayilar, sure_dk, tablo, tarih_oku, tarih_sirasi
 
 ZORUNLU = ["tarih", "birim", "konu", "cozen"]
 EN_FAZLA_SATIR = 60_000          # ~6 aylık orta boy BT masası (UCI 498: 3 ayda 24.905 olay)
@@ -98,6 +98,7 @@ def oku(metin: str | bytes) -> tuple[list[dict], list[str], dict]:
     if sira == "ay":
         notlar.append(__('Tarihler ay/gün/yıl sırasıyla okundu.'))
     satirlar, hatalar, nedenler = [], [], Counter()
+    notlar += okuma_uyarilari(t)   # okuyucunun gördüğü sorun sessiz kalmaz
     for a in t["atlananlar"]:
         nedenler[atlama_nedeni(a["neden"])] += 1
         if len(hatalar) < 10:
