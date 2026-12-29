@@ -645,13 +645,13 @@ CIZ.cihaz = async (no) => {
       const hata = err => { if (!(err instanceof Eskidi)) $("#envsonuc").textContent = err.message; };
       if (g.tam && b.dataset.onay !== g.csv) {   // "tam liste" yanlışsa bütün envanter hurdaya ayrılır: önce say, sonra sor
         api("cihazlar/envanter", {...g, deneme: true}, {okuma: true}).then(s => {
-          b.dataset.onay = g.csv;
-          if (!s.hurdaya) return b.click();
-          $("#envsonuc").textContent = __('Listede olmayan {0} aktif cihaz hurdaya ayrılacak, {1} cihaz kalacak. Doğruysa “İçe aktar”a yeniden bas.', [s.hurdaya, s.toplam]);
+          b.dataset.onay = g.csv; b.kapanacak = s.kapanacak;   // onay "evet" değil, görülen numaraların listesidir
+          if (!s.kapanacak.length) return b.click();
+          $("#envsonuc").textContent = __('Listede olmayan {0} aktif cihaz hurdaya ayrılacak, {1} cihaz kalacak. Doğruysa “İçe aktar”a yeniden bas.', [s.kapanacak.length, s.toplam - s.kapanacak.length]) + " " + s.kapanacak.join(", ");
         }).catch(hata);
         return;
       }
-      api("cihazlar/envanter", g)
+      api("cihazlar/envanter", g.tam ? {...g, onay: b.kapanacak || []} : g)
         .then(async s => { bildir(__('Envanter: {0} eklendi, {1} güncellendi{2}.', [s.eklenen, s.guncellenen, s.hurdaya ? __(', {0} hurdaya ayrıldı', [s.hurdaya]) : ""])); if ($("#cno")) await CIZ.cihaz($("#cno").value);
           if (s.hatalar.length) $("#cgecmis").innerHTML = ('<div class="not uyari">' + s.hatalar.map(kac).join("<br>") + '</div>'); })
         .catch(hata);
@@ -1503,11 +1503,10 @@ CIZ.ekibim = async () => {
   $("#df").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     if (f.size > 6e6) { bildir(__('Dosya 6 MB’tan büyük. Son 6 ayı ya da gereken sütunları (tarih, birim, konu, çözen, süre) dışa aktarın.')); return; }
-    const {metinCoz} = await import("/ice-aktarma.mjs");
-    let t; try { t = metinCoz(new Uint8Array(await f.arrayBuffer())).metin; }
+    let t; try { const {metinCoz} = await import("/ice-aktarma.mjs"); t = metinCoz(new Uint8Array(await f.arrayBuffer())).metin; }
     catch (h) {
       e.target.value = "";
-      bildir(h.kod === "bos" ? __('Dosya boş: okunacak satır yok.') : h.kod === "kodlama" ? __('Dosyanın karakter kodlaması bozuk.') : __('Bu dosya CSV metni değil (Excel, zip ya da resim olabilir). Excel’de “Farklı kaydet → CSV” ile kaydedip yeniden seç.'));
+      bildir(h.kod === "bos" ? __('Dosya boş: okunacak satır yok.') : h.kod === "kodlama" ? __('Dosyanın karakter kodlaması bozuk.') : !h.kod ? __('Dosya okunamadı. Bağlantını denetleyip yeniden dene.') : __('Bu dosya CSV metni değil (Excel, zip ya da resim olabilir). Excel’de “Farklı kaydet → CSV” ile kaydedip yeniden seç.'));
       return;
     }
     $("#dt").value = t.slice(0, 6e6);

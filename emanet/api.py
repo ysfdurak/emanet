@@ -35,9 +35,9 @@ from . import __version__, degisim, egitim, ice_aktar, katalog, ogrenme, otomasy
 from . import mcp_sunucu
 from .db import DB_YOLU, baglan, meta_al
 from .gercek_ip import gercek_ip, sinir_anahtari
-from .ice_aktarma import IceAktarmaHatasi, tablo_oku
+from .ice_aktarma import IceAktarmaHatasi, tablo_oku, yazma_engeli
 from .otomasyon import kucult
-from .sutunlar import hata_metni
+from .sutunlar import ISTEK_DILI, atlama_nedeni, hata_metni, okuma_uyarilari
 from .vardiya import etiketler as vardiya_etiketleri
 from . import devir as devir_surec
 from . import cagri_formu, kapi, olcum, yetki, yonlendirme
@@ -596,9 +596,11 @@ async def app(scope, receive, send):
     """İstek dili (X-Dil başlığı ya da ?lang=en; tarayıcıdaki i18n.js İngilizce kipte başlığı kendisi ekler) bu isteğin
     bütün __() çağrılarında geçerli olur (contextvar: eşzamanlı isteklerin dili karışmaz)."""
     dil = ""
+    istek_dili = ""
     if scope["type"] == "http":
         dil = next((v.decode("latin-1") for k, v in scope.get("headers", []) if k.lower() == b"x-dil"), "") or \
             parse_qs(scope.get("query_string", b"").decode("latin-1")).get("lang", [""])[0]
+        istek_dili = dil
         # İngilizce demoda kişi adları da İngilizcedir (adlar_en.py); kurumda adlar gerçek kişidir, dokunulmaz.
         if dil.lower().startswith("en") and scope["path"].startswith("/api/") and giris_kipi() == "demo":
             scope, receive, send = adlar_en.sar(scope, receive, send, _ADLAR)
@@ -608,6 +610,7 @@ async def app(scope, receive, send):
                 and not scope["path"].endswith("/simule"):
             dil = ""
 
+    istek_jetonu = ISTEK_DILI.set("en" if istek_dili.lower().startswith("en") else None)
     jeton = dil_ayarla(dil)
     try:
         # API kapısı (kapi.py): aynı anda işlenen /api isteği sınırlı, fazlası iş parçacığı tutmadan burada bekler.
@@ -629,6 +632,7 @@ async def app(scope, receive, send):
             k.cik()
     finally:
         dil_geri_al(jeton)
+        ISTEK_DILI.reset(istek_jetonu)
 
 
 _havuz_kuruldu = False
@@ -1130,6 +1134,9 @@ def kullanici_toplu(i: TopluIstek):
             alan.setdefault(_TOPLU_AD[anahtar], n)
     if set(alan) != {"kullanici_adi", "ad", "bolum"}:
         raise HTTPException(400, __('İlk satır başlık olmalı: Kullanıcı adı; Ad soyad; Bölüm'))
+    if yazma_engeli(t):   # "hatalı satır varsa hiçbiri açılmaz": okuyucunun atladığı ya da şüpheli bulduğu satır da hatadır
+        raise HTTPException(400, __('Liste okunurken sorunlu satır bulundu; hiçbir hesap açılmadı. {0}', [" ".join(
+            okuma_uyarilari(t, 3) + [__('{0}. satır: {1}', [x["satir"], atlama_nedeni(x["neden"])]) for x in yazma_engeli(t)["satirlar"][:5]])]))
     if len(t["satirlar"]) > TOPLU_EN_COK:
         raise HTTPException(400, __('Bir seferde en çok {0} hesap açılır; listeyi böl.', [TOPLU_EN_COK]))
     bolumler = {kucult(b): b for b in katalog.ACAN_BIRIMLER}
@@ -1448,7 +1455,8 @@ def cihaz(no: str):
 class EnvanterIstek(BaseModel):
     csv: str = Field(min_length=3, max_length=2_000_000)
     tam: bool = False
-    deneme: bool = False   # yazmadan say: kaç cihaz eklenir, güncellenir, hurdaya ayrılır
+    deneme: bool = False   # yazmadan say: kaç cihaz eklenir, güncellenir, hurdaya ayrılacak cihazlar hangileri
+    onay: list[str] = Field(default_factory=list, max_length=20_000)   # kullanıcının görüp onayladığı, hurdaya ayrılacak numaralar
 
 
 @api.post("/api/cihazlar/envanter")
@@ -1456,7 +1464,7 @@ def cihaz_envanter(i: EnvanterIstek):
     """Demirbaş sisteminden alınan cihaz listesini (CSV) içe aktarır."""
     with KILIT:
         try:
-            return cagri_formu.envanter_ice_aktar(con, i.csv, i.tam, i.deneme)
+            return cagri_formu.envanter_ice_aktar(con, i.csv, i.tam, i.deneme, i.onay)
         except ValueError as e:
             raise HTTPException(400, str(e))
 

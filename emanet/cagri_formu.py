@@ -20,9 +20,9 @@ import sqlite3
 from datetime import datetime, timedelta
 
 from . import katalog as K
-from .ice_aktarma import IceAktarmaHatasi, tablo_oku
+from .ice_aktarma import IceAktarmaHatasi, kapanacak_metni, kapanacaklar, tablo_oku, yazma_engeli
 from .otomasyon import kucult
-from .sutunlar import atlama_nedeni, hata_metni
+from .sutunlar import atlama_nedeni, hata_metni, okuma_uyarilari, uyari_dili
 
 # Soru türleri: metin (kısa serbest yazı) | secim (seçeneklerden biri)
 SORULAR: dict[str, list[dict]] = {
@@ -434,11 +434,15 @@ _TUR = {"yazici": "yazici", "yazıcı": "yazici", "etiket yazıcısı": "yazici"
         "handheld": "terminal", "handheld terminal": "terminal"}
 
 
-def envanter_ice_aktar(con: sqlite3.Connection, metin: str, tam: bool = False, deneme: bool = False) -> dict:
+def envanter_ice_aktar(con: sqlite3.Connection, metin: str, tam: bool = False, deneme: bool = False,
+                       onay: list[str] | None = None) -> dict:
     """Demirbaş sisteminden alınan CSV'yi cihaz tablosuna yazar (varsa günceller).
     Sütunlar: no (gerekli), tür, model, yer, seri no, durum. tam=True: listede olmayan aktif cihazlar hurdaya ayrılır
     (tam döküm geldiğinde; kısmi dökümde kullanılmaz). deneme=True: hiçbir şey yazmadan ne olacağını sayar (ekran hurdaya
-    ayırmadan önce kaç cihaz olduğunu sorar)."""
+    ayırmadan önce kaç cihaz olduğunu sorar).
+    Hurdaya ayırmanın iki kapısı var (29 Aralık 2026, hata defteri "ortak içe aktarma şablonu"): dosyada atlanan, doldurulan ya
+    da şüpheli satır varken tam liste yazılmaz (yazma_engeli); listede olmayan cihaz yalnız `onay`da numarasıyla geçiyorsa
+    hurdaya ayrılır (kapanacaklar). Onaysız istekte ekleme ve güncelleme yapılır, hiçbir cihaz kapanmaz."""
     # Okuma ortak paketle (ice_aktarma.tablo_oku): ayraç bütün tablodan, RFC 4180, başlık satırı. Satır sınırı aşılınca
     # kesilmez, hata verir: kesik listeyle tam=True, listenin sonundaki cihazları hurdaya ayırırdı.
     if not (metin or "").strip():
@@ -447,16 +451,26 @@ def envanter_ice_aktar(con: sqlite3.Connection, metin: str, tam: bool = False, d
         t = tablo_oku(metin, en_cok_satir=ENVANTER_SATIR)
     except IceAktarmaHatasi as e:
         raise ValueError(hata_metni(e)) from None
+    engel = yazma_engeli(t) if tam else None
+    if engel:
+        nedenler = " ".join(okuma_uyarilari(t, 3)
+                            + [__('{0}. satır: {1}', [x["satir"], atlama_nedeni(x["neden"])]) for x in engel["satirlar"][:5]])
+        raise ValueError(__('Tam liste yazılmadı: dosyada sorunlu satır var, hiçbir cihaz değişmedi. {0}', [nedenler]))
     alan = {}
     for i, k in enumerate(t["anahtarlar"]):
         alan.setdefault(_ENVANTER_AD.get(k, k), i)
     if "no" not in alan:
         raise ValueError(__('Eksik sütun: no (cihaz numarası)'))
     okuyucu = [(x["satir"], {ad: x["hucreler"][i] for ad, i in alan.items()}) for x in t["satirlar"]]
+    bos_no = [i for i, r in okuyucu if not cihaz_no(r.get("no"))]
+    if tam and bos_no:   # numarası boş satırın hangi cihaz olduğu bilinmez: "listede yok" sayılıp hurdaya ayrılabilirdi
+        raise ValueError(__('Tam liste yazılmadı: dosyada sorunlu satır var, hiçbir cihaz değişmedi. {0}',
+                            [" ".join(__('{0}. satır: numara boş', [i]) for i in bos_no[:5])]))
     simdi = datetime.now().date().isoformat()
     eklenen = guncellenen = 0
     hatalar, gorulen = [__('{0}. satır: {1}', [a["satir"], atlama_nedeni(a["neden"])]) for a in t["atlananlar"]
                        if a["neden"] != "bos-satir"], set()
+    hatalar = okuma_uyarilari(t) + hatalar
     for i, r in okuyucu:
         no = cihaz_no(r.get("no"))
         if not no:
@@ -483,15 +497,18 @@ def envanter_ice_aktar(con: sqlite3.Connection, metin: str, tam: bool = False, d
             eklenen += 1
         gorulen.add(no)
     hurdaya = 0
+    kapanacak, kapanacak_metin = [], ""
     if tam and gorulen:
-        for (n,) in con.execute("SELECT no FROM cihaz WHERE durum='aktif'").fetchall():
-            if n not in gorulen:
-                con.execute("UPDATE cihaz SET durum='hurda', guncelleme=? WHERE no=?", (simdi, n))
-                hurdaya += 1
+        aktif = [n for (n,) in con.execute("SELECT no FROM cihaz WHERE durum='aktif'").fetchall()]
+        k = kapanacaklar(aktif, [cihaz_no(r.get("no")) for _, r in okuyucu], satirlar=[i for i, _ in okuyucu], onaylanan=onay)
+        kapanacak, kapanacak_metin = k["kapanacak"], kapanacak_metni(k, uyari_dili())
+        for n in k["kapat"]:
+            con.execute("UPDATE cihaz SET durum='hurda', guncelleme=? WHERE no=?", (simdi, n))
+        hurdaya = len(k["kapat"])
     toplam = con.execute("SELECT COUNT(*) FROM cihaz WHERE durum='aktif'").fetchone()[0]
     con.rollback() if deneme else con.commit()
     return dict(eklenen=eklenen, guncellenen=guncellenen, hurdaya=hurdaya, hatalar=hatalar[:20],
-                toplam=toplam, deneme=deneme)
+                toplam=toplam, deneme=deneme, kapanacak=kapanacak, kapanacak_metin=kapanacak_metin)
 
 
 def envanter_ozeti(con: sqlite3.Connection, simdi: datetime | None = None) -> dict:

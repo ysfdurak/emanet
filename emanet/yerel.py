@@ -37,7 +37,7 @@ from pathlib import Path
 
 from . import sutunlar
 from .ice_aktar import _tarih, _vardiya
-from .ice_aktarma import IceAktarmaHatasi, metin_coz
+from .ice_aktarma import IceAktarmaHatasi, metin_coz, uyari_metni
 from .ogrenme import kucult
 
 ZORUNLU = ["tarih", "metin", "konu", "birim", "cozen"]
@@ -63,7 +63,7 @@ def oku(metin: str | bytes) -> tuple[list[dict], list[str]]:
         raise ValueError(f"Eksik sütun: {', '.join(eksik)}. Bulunan sütunlar: {sutunlar.bulunan_ozeti(t['basliklar'])}. "
                          f"Gerekenler: {', '.join(ZORUNLU)}")
     sureler = sutunlar.sayilar([r["hucreler"][es["sure_dk"]] if "sure_dk" in es else None for r in t["satirlar"]])
-    satirlar, hatalar = [], []
+    satirlar, hatalar = [], [uyari_metni(u) for u in t["uyarilar"]]
     for a in t["atlananlar"]:
         if len(hatalar) < 10:
             hatalar.append(f"Satır {a['satir']}: {sutunlar.atlama_nedeni(a['neden'])}")
