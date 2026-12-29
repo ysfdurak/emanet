@@ -1503,11 +1503,10 @@ CIZ.ekibim = async () => {
   $("#df").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     if (f.size > 6e6) { bildir(__('Dosya 6 MB’tan büyük. Son 6 ayı ya da gereken sütunları (tarih, birim, konu, çözen, süre) dışa aktarın.')); return; }
-    const {metinCoz} = await import("/ice-aktarma.mjs");
-    let t; try { t = metinCoz(new Uint8Array(await f.arrayBuffer())).metin; }
+    let t; try { const {metinCoz} = await import("/ice-aktarma.mjs"); t = metinCoz(new Uint8Array(await f.arrayBuffer())).metin; }
     catch (h) {
       e.target.value = "";
-      bildir(h.kod === "bos" ? __('Dosya boş: okunacak satır yok.') : h.kod === "kodlama" ? __('Dosyanın karakter kodlaması bozuk.') : __('Bu dosya CSV metni değil (Excel, zip ya da resim olabilir). Excel’de “Farklı kaydet → CSV” ile kaydedip yeniden seç.'));
+      bildir(h.kod === "bos" ? __('Dosya boş: okunacak satır yok.') : h.kod === "kodlama" ? __('Dosyanın karakter kodlaması bozuk.') : !h.kod ? __('Dosya okunamadı. Bağlantını denetleyip yeniden dene.') : __('Bu dosya CSV metni değil (Excel, zip ya da resim olabilir). Excel’de “Farklı kaydet → CSV” ile kaydedip yeniden seç.'));
       return;
     }
     $("#dt").value = t.slice(0, 6e6);

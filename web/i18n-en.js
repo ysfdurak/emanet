@@ -2596,6 +2596,7 @@ window.I18N_EN = {
  "Ad eşleşmesi kapansın mı? Bağlanmamış {0} eski çağrı artık çalışanlara görünmez (ekip ve yönetici görür). Bu adım geri alınmaz.": "Turn off name matching? {0} unlinked old calls will no longer be visible to employees (the team and administrators still see them). This step can't be undone.",
  "Ad eşleşmesi kapatıldı.": "Name matching turned off.",
  "Eski çağrılar yalnız açık bir çağrı açan hesabına bağlanır.": "Old calls can only be linked to an active requester account.",
+ "Dosya okunamadı. Bağlantını denetleyip yeniden dene.": "The file could not be read. Check your connection and try again.",
  "Dosya boş: okunacak satır yok.": "The file is empty: no rows to read.",
  "Dosyanın karakter kodlaması bozuk.": "The file's character encoding is broken.",
  "Tam liste yazılmadı: dosyada sorunlu satır var, hiçbir cihaz değişmedi. {0}": "The full list was not saved: the file has problem rows, and no device was changed. {0}",
