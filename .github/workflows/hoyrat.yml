@@ -36,7 +36,7 @@ jobs:
       - name: Kur
         run: |
           pip install --require-hashes -r requirements-dev.txt
-          python3 -m playwright install --with-deps chromium
+          python3 -m playwright install chromium
       - name: Ekranları hoyratça kullan
         env:
           PYTHONUNBUFFERED: '1'
