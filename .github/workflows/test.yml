@@ -21,7 +21,7 @@ jobs:
       - name: Bağımlılıklar (özetlerle doğrulanarak)
         run: pip install --require-hashes -r requirements-dev.txt
       - name: Tarayıcı (ekran yarışı ve telefonda taşma testleri için Chromium)
-        run: python -m playwright install --with-deps chromium
+        run: python -m playwright install chromium
       - name: Testler (model, risk, otomasyon, API güvenliği, MCP, yerel kurulum, tarayıcı)
         env:
           TARAYICI_TESTI_ZORUNLU: "1"   # CI'da Chromium yoksa tarayıcı testleri atlanmaz, düşer
@@ -65,7 +65,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
-      - run: pip install --require-hashes -r requirements-dev.txt && python -m playwright install --with-deps chromium
+      - run: pip install --require-hashes -r requirements-dev.txt && python -m playwright install chromium
       - name: Ekran testleri (her rol)
         env:
           TARAYICI_TESTI_ZORUNLU: "1"
