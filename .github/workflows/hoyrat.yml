@@ -6,8 +6,6 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '13 3 * * 6' # Cumartesi 06:13 TR = 03:13 UTC
-  pull_request:
-    paths: ['.github/workflows/hoyrat.yml', 'tests/ekran/hoyrat*']
 permissions:
   contents: read
 concurrency:
@@ -16,7 +14,7 @@ concurrency:
 jobs:
   hoyrat:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
