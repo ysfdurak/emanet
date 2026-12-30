@@ -120,3 +120,43 @@ def test_sunucu_yanit_vermezse_yukleniyor_yazisi_kalmaz(adres, sayfa):  # noqa: 
     s.goto(adres)
     s.wait_for_selector("#ana .kart")
     assert "Yükleniyor" not in s.inner_text("#ana")
+
+
+@pytest.mark.parametrize("dil", ["tr", "en"])
+def test_erken_istekler_ayni_dilde_bir_kez_ve_koddan_once(adres, sayfa, dil):  # noqa: F811
+    """Açılışın okuma istekleri kod inerken başlar (30 Aralık 2026). İlk denemede İngilizce açılışta X-Dil başlığı yoktu,
+    sunucu metinleri Türkçe geliyordu; ayrıca aynı istek iki kez gitmemeli."""
+    s = _yeni(sayfa)
+    istek = []
+    s.on("request", lambda r: istek.append((re.sub(r"^.*?/(api/)?", "", re.sub(r"^https?://[^/]+", "", r.url)), r.headers.get("x-dil"))))
+    s.goto(adres + "?lang=" + dil)
+    s.wait_for_selector("#ana .hizli")
+    s.wait_for_timeout(500)
+    for yol in ("oturum", "tanimlar", "ozet", "tek-kisiye-kalanlar?gun_sayisi=7"):
+        assert [d for y, d in istek if y == yol] == ["en" if dil == "en" else None], (yol, istek)
+    assert s.evaluate("Object.keys(window.ERKEN).length") == 0, "kullanılmayan erken istek: i18n-yukle.js ile app.js ayrışmış"
+    metin = s.inner_text("#ana")
+    assert ("failed" in metin or "times" in metin) if dil == "en" else "kez" in metin
+    assert not sayfa.hatalar
+
+
+@pytest.mark.parametrize("dusen", ["oturum", "tanimlar", "ozet"])
+def test_erken_istek_duserse_uygulama_kendisi_ister(adres, sayfa, dusen):  # noqa: F811
+    s = _yeni(sayfa)
+    sayac = {}
+
+    def dusur(r):
+        y = r.request.url.split("/api/")[1]
+        sayac[y] = sayac.get(y, 0) + 1
+        r.abort() if sayac[y] == 1 else r.continue_()
+    s.route(re.compile(rf"/api/{dusen}$"), dusur)
+    s.goto(adres)
+    s.wait_for_selector("#ana .hizli")
+    assert sayac[dusen] == 2
+
+
+def test_kucuk_betikler_sirayla_beklemez():
+    """defer'siz betikler telefonda birbiri ardına iniyordu (dört gidiş dönüş, ~0,6 sn)."""
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    bekleyen = [m for m in re.findall(r"<script[^>]*src=[^>]*>", html) if "defer" not in m]
+    assert bekleyen == ['<script src="/i18n-yukle.js">'], bekleyen

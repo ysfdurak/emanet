@@ -122,13 +122,20 @@ window.addEventListener("unhandledrejection", e => { if (e.reason instanceof Esk
 const BAGLANTI_OKU = __('Sunucuya ulaşılamıyor. İnternet bağlantını kontrol edip sayfayı yenile.');
 const BAGLANTI_YAZ = __('Bağlantı yok, işlem kaydedilmedi. Bağlantı gelince tekrar dene; yazdıkların silinmedi.');
 
+/* i18n-yukle.js'in kod inerken başlattığı yanıt; her biri bir kez kullanılır. Düştüyse normal istek yapılır (hata iletisi oradan). */
+async function erkenAl(yol) {
+  const p = window.ERKEN && window.ERKEN[yol];
+  if (!p) return fetch("/api/" + yol);
+  delete window.ERKEN[yol];
+  return p.catch(() => fetch("/api/" + yol));
+}
 /* okuma: POST ile soru sorulan ama bir şey kaydetmeyen uçlar (öneri, öncelik): bağlantı iletisi "kaydedilmedi" demez. */
 async function api(yol, govde, {okuma = false} = {}) {
   const no = gezinti;
   const kayit = govde && !okuma;
   let y;
   try {
-    y = await fetch("/api/" + yol, govde ? {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(govde)} : undefined);
+    y = govde ? await fetch("/api/" + yol, {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(govde)}) : await erkenAl(yol);
   } catch {
     if (no !== gezinti && !kayit) throw new Eskidi();
     const m = kayit ? BAGLANTI_YAZ : BAGLANTI_OKU;
@@ -1538,7 +1545,7 @@ const KURULUM_KITI = "https://github.com/ysfdurak/emanet/blob/main/kurulum/KURUL
 async function girisEkrani(ileti) {
   KIM = null; kimGoster();
   let o;
-  try { o = await (await fetch("/api/oturum")).json(); } catch { $("#nav").innerHTML = ""; $("#altnav").hidden = true; $("#ana").innerHTML = '<div class="kart">' + BAGLANTI_OKU + '</div>'; return; }
+  try { o = await (await erkenAl("oturum")).json(); } catch { $("#nav").innerHTML = ""; $("#altnav").hidden = true; $("#ana").innerHTML = '<div class="kart">' + BAGLANTI_OKU + '</div>'; return; }
   if (o.kim) { KIM = o.kim; return KIM.sifre_degistir ? sifreEkrani() : basla(); }
   // Menü oturum yoksa boşaltılır: oturum açıkken hazır menü (index.html) silinip yeniden çizilince sayfa iki kez kayıyordu
   // (telefonda CLS 0,04 + 0,04; 20 Aralık 2026 ekran testi kayma)
