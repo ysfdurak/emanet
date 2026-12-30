@@ -1,6 +1,6 @@
 """Yük senaryosu duman testi: projenin tests/yuk/senaryo.py dosyasındaki her rolün her adımı kısa zaman aşımıyla denenir.
 
-Kaynak: ysfdurak.com/sablonlar/kurum-paketi/yuk/senaryo_duman.py (sürüm 3: girişin yanıtları da denetlenir). İlk biçimi Arıza Defteri'ndeydi
+Kaynak: ysfdurak.com/sablonlar/kurum-paketi/yuk/senaryo_duman.py (sürüm 4: olasılıklı dallar zorla denenir). İlk biçimi Arıza Defteri'ndeydi
 (tests/yuk/senaryo_duman.py, 18 Aralık 2026); "diğer projelere taşınması açık iş" olarak kaldı.
 
 Neden? Gece yük testi ve kullanıcı gibi deneyen ajan bu senaryoyla girer. Uygulama değişip senaryo eski kalınca adımlar
@@ -9,9 +9,10 @@ aynı kırılma görüldü: Nabız'da kırmızı etikete zorunlu soru eklenmişt
 kurum kipine şifreli giriş gelmişti (kayıt yalnız statik dosyalardan oluştu). Bu test aynı kırılmayı PR'da yakalar.
 
 Rastgele dallar: senaryo adımları olasılıkla dallanır (kırmızı etiket %30, sorunlu madde %20). Her adım --tekrar kez
-(varsayılan 6) farklı tohumla denenir; %30'luk bir dalın hiç denenmeme olasılığı 6 denemede %12'dir, ama dal
-her PR'da yeniden denendiği için kalıcı bir kırılma birkaç PR içinde mutlaka görünür. Tohum yazdırılır, düşen deneme
-aynı tohumla yinelenebilir (--tohum).
+(varsayılan 6) farklı tohumla denenir. Tohum yazdırılır, düşen deneme aynı tohumla yinelenebilir (--tohum).
+Sürüm 4 (30 Aralık 2026): ayrıca iki zorlamalı tur koşar; `random.random() < p` biçimli bütün dallara bir turda girilir,
+ötekinde hiçbirine girilmez. Tohum her PR'da aynı olduğu için denenmeyen dal hiç denenmiyordu: Nabız'da "kırmızı etiket +
+ekipman duruyor" (%30 × %10) zorunlu arıza türünü seçmiyordu, PR yeşil kaldı, gece kaydı her gece 30 sn takıldı.
 
 Kullanım (projenin CI'ında, uygulama ayaktayken):
     python3 ../ysfdurak.com/sablonlar/kurum-paketi/yuk/senaryo_duman.py --adres http://localhost:8080/ \
@@ -38,6 +39,7 @@ Sınır: senaryonun izlediği yol ölçülür; senaryo arayüzde kısa yolu atl�
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib.util
 import json
 import random
@@ -82,6 +84,22 @@ def yalin_oku(sayfa) -> dict:
     return v or {}
 
 
+ZORLAMALI = (("bütün olasılıklı dallar", 0.0), ("hiçbir olasılıklı dal", 0.999999))
+
+
+@contextlib.contextmanager
+def dal_zorla(deger: float | None):
+    """random.random() sabit değer verir; choice/randrange etkilenmez. None: gerçek rastgele."""
+    if deger is None:
+        yield
+        return
+    asil, random.random = random.random, lambda: deger
+    try:
+        yield
+    finally:
+        random.random = asil
+
+
 def kisa(e: Exception) -> str:
     return f"{type(e).__name__}: {(str(e).splitlines() or [''])[0][:160]}"
 
@@ -120,9 +138,10 @@ def main() -> int:
         for rol in sen.ROLLER:
             genislik = getattr(sen, "ROL_EKRAN", {}).get(rol, 1280)
             adimlar = dict(sen.ADIMLAR[rol])   # tekrar yazılan adım (sıklık) bir kez sayılır
-            for n in range(g.tekrar):
-                tohum = g.tohum * 1000 + n
-                random.seed(tohum)
+            for n in range(g.tekrar + len(ZORLAMALI)):
+                zor_ad, zor = ZORLAMALI[n - g.tekrar] if n >= g.tekrar else ("", None)
+                tohum = f"{g.tohum * 1000 + n}, {zor_ad}" if zor_ad else g.tohum * 1000 + n
+                random.seed(g.tohum * 1000 + n)
                 baglam = tarayici.new_context(viewport={"width": genislik, "height": 900}, accept_downloads=True,
                                               extra_http_headers={"X-Yuk-Testi": g.anahtar} if g.anahtar else None)
                 baglam.set_default_timeout(g.zaman_asimi)
@@ -145,8 +164,9 @@ def main() -> int:
                     yanitlar.clear()
                     once, t0 = yalin_oku(sayfa), time.monotonic()
                     try:
-                        adim(sayfa)
-                        if g.yalin:
+                        with dal_zorla(zor):
+                            adim(sayfa)
+                        if g.yalin and zor is None:   # zorlamalı tur sıradan işi temsil etmez, ortancaya girmez
                             son = yalin_oku(sayfa)
                             if once and son:
                                 olcum.setdefault(f"{rol}/{ad}", []).append({
