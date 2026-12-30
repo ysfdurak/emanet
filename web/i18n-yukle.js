@@ -51,3 +51,26 @@
   if (d) { d.textContent = 'Türkçe'; d.lang = 'tr'; }
   document.write('<script src="/i18n-en.js" defer><\/script>');
 })();
+
+// Açılışın okuma istekleri kod inerken başlar (30 Aralık 2026). Önce app.js iniyor, sonra oturum → tanımlar → özet sırayla
+// isteniyordu; ekran testinde İngilizce açılış sınırın üstünde geziyordu (2528 ms, sınır 2500). İstekler ve sayıları aynı, yalnız
+// daha erken. app.js her yanıtı bir kez alır (erkenAl); almadıysa ya da istek düştüyse kendisi ister.
+window.ERKEN = {};
+(function (E) {
+  'use strict';
+  // i18n.js henüz yok: İngilizcede X-Dil başlığını burası ekler, yoksa sunucu metinleri Türkçe gelir. Dil kuralı onunla aynı.
+  var q = /[?&]lang=(en|tr)(?:&|$)/.exec(location.search), dil = q && q[1];
+  if (!dil) try { dil = localStorage.getItem('dil'); } catch (e) { /* depolama kapalı: Türkçe */ }
+  var getir = function (yol) { return fetch('/api/' + yol, dil === 'en' ? { headers: { 'X-Dil': 'en' } } : undefined); };
+  var iste = function (yol) { E[yol] = getir(yol); E[yol].catch(function () { /* app.js yeniden ister */ }); };
+  E.oturum = getir('oturum').then(function (y) {
+    return y.json().then(function (o) {
+      if (y.ok && o.kim && !o.kim.sifre_degistir) {
+        iste('tanimlar');
+        if ((o.kim.rol === 'yonetici' || o.kim.rol === 'lider') && /^(#genel)?$/.test(location.hash)) { iste('ozet'); iste('tek-kisiye-kalanlar?gun_sayisi=7'); }
+      }
+      return { ok: y.ok, status: y.status, json: function () { return Promise.resolve(o); } };
+    });
+  });
+  E.oturum.catch(function () { /* app.js yeniden ister */ });
+})(window.ERKEN);
