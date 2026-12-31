@@ -346,8 +346,14 @@ def cagri_ac(metin: str, acan_birim: str = "Depolama", aciliyet: int = 2, vardiy
         cevap = cagri_formu.cevaplari_dogrula(k["kod"], cevaplar, zorunlu_denetle=False, con=con)
         ek, onc = None, None
         if etki or kapsam or cevap or yer:
-            onc = cagri_formu.aciliyet_hesapla(etki, kapsam, sevkiyat, k["kritiklik"], k["kod"] in cagri_formu.TALEP_KONULARI)
-            aciliyet = onc["seviye"]
+            talep = k["kod"] in cagri_formu.TALEP_KONULARI
+            if etki or kapsam or sevkiyat or talep:
+                onc = cagri_formu.aciliyet_hesapla(etki, kapsam, sevkiyat, k["kritiklik"], talep)
+                aciliyet = onc["seviye"]
+            else:
+                # Metinde yalnız cihaz numarası ya da yer geçince hesap "işi yavaşlatıyor + yalnız ben" varsayıyor ve
+                # verilen "yüksek" sessizce "düşük" oluyordu (MCP beş koşu turu, 31 Aralık 2026). Verilen aciliyet kalır.
+                onc = dict(seviye=aciliyet, gerekce=__('Bildirilen aciliyet → {0}', [cagri_formu.ACILIYET_AD.get(aciliyet, aciliyet)]))
             ek = cagri_formu.ek_bilgi_json(k["kod"], cevap, etki, kapsam, sevkiyat, None, onc)
         cihaz = cevap.get("cihaz")
         yer = yer or ((cagri_formu.cihaz_kaydi(con, cihaz) or {}).get("yer"))
