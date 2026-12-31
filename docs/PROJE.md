@@ -1084,6 +1084,7 @@ satırının nasıl değiştiğine bak. Değeri geri al.
 | 24 Aralık 2026 | 1.3.0 · EM-04 Arıza Defteri dökümü, EM-06 telefon menüsü, EM-07 belgeler ve sürüm, EM-08 `alpha`, MCP `cagri_ac` tekrar koruması (§8f). |
 | 24 Aralık 2026 | EM-05: ağ kopup yeniden gönderilen çağrı ikinci kez açılmaz; hata sonrası düğme yeniden çalışır; kurumda MCP talimatı, kılavuzdaki ayar adları, IPv6 sınırı (§8e). |
 | 25 Aralık 2026 | 1.3.1 · EM-05 tamamlandı: gönderim kimliği bütün forma değil sorunun metnine bağlı. Kopan istekten sonra geç dönen cihaz yanıtı formu değiştirince ikinci çağrı açılıyordu. Değişiklik yapıldıysa "sonradan değiştirdiğin alanlar eklenmedi" der. Envanterde olmayan cihaz numarası kişinin seçtiği modeli silmez. |
+| 1 Ocak 2027 | Yayınlanmadı · Aynı kayıt iki sekmede açıkken biri ötekini silmez: devir görüşmesinde yalnız değişen cevap yazılır, aynı cevabı ikisi de değiştirdiyse sonraki durur ve kayıtlı metin sorunun altında çıkar; kullanıcı düzenlemede yalnız değişen alan uygulanır (eski ekrandaki ad düzeltmesi kapatılan hesabı açmaz, rolü ve ekibi geri almaz). İstek `onceki` ile ekranın gördüğü değeri taşır, çakışma 409; `onceki` yoksa eskisi gibi yazılır. "Kullanıcı ekle" var olan hesabın üzerine yazmaz (`tests/test_iki_sekme.py`). |
 
 ## Yıllar birikmiş geçmiş (23 Aralık 2026)
 30.000 çağrılık (yaklaşık üç yıl) veriyle denendi. Model her kapanan çağrıda yeniden eğitiliyor; eğitim 23 sn sürünce çağrıyı kapatan kişi, kilit yüzünden öteki herkes de bekliyordu.

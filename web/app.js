@@ -148,7 +148,7 @@ async function api(yol, govde, {okuma = false} = {}) {
     // Kayıt hatası ekran değişse de söylenir (kullanıcı kaydettiğini sanmasın); okuma hatası eski ekranınsa söylenmez.
     if (kayit || no === gezinti) bildir(m);
     if (no !== gezinti) throw new Eskidi(m);
-    throw new Bildirildi(m);
+    throw Object.assign(new Bildirildi(m), {durum: y.status});
   }
   if (kayit) olcIslem(yol);
   if (no !== gezinti) throw new Eskidi();
@@ -1051,11 +1051,49 @@ async function surenDevirler() {
 const tarihKisa = iso => kisaTarih(iso);
 
 /* ---------------------------------------------------------------- Devir süreci */
+/* Görüşme cevapları iki sekmede ya da iki kişiyle birlikte doldurulabilir: ekran her alanın sunucudan gördüğü değeri tutar,
+   yalnız değişen soruyu gönderir. Aynı cevabı başkası da değiştirdiyse sunucu 409 döner; öteki metin sorunun altında çıkar. */
+const GR_ALAN = {cevap: "gorusme", kosul: "gkosul", dogrulayan: "gdogrulayan"};
+function gorusmeDefteri() {
+  const temel = {}, catisan = new Set();   // temel["0.cevap"] = {v: sunucudaki, g: kutuya yazıldığı hâli}
+  const kutu = (no, a) => $(`[data-${GR_ALAN[a]}="${no}"]`);
+  const hepsi = d => d.gorusme.flatMap(g => Object.keys(GR_ALAN).map(a => [g, a, g.no + "." + a]));
+  const elde = (no, a) => { const e = kutu(no, a), t = temel[no + "." + a]; return !!e && !!t && e.value !== t.g; };
+  return {
+    yarim: d => hepsi(d).filter(([g, a]) => elde(g.no, a)).map(([g, a, k]) => [k, kutu(g.no, a).value]),
+    cizildi(d, yarim) {   // dokunulmamış alan yeni değeri gösterir ve temeli yenilenir; yazılmış olan kutuda kalır, temeli eskir
+      const yazilan = new Map(yarim);
+      for (const [g, a, k] of hepsi(d)) {
+        const e = kutu(g.no, a);
+        if (yazilan.has(k)) { e.value = yazilan.get(k); if (catisan.has(g.no)) temel[k] = {v: g[a], g: g[a]}; }   // öteki metin aşağıda gösterilir
+        else { e.value = e.defaultValue; temel[k] = {v: g[a], g: e.value}; }
+      }
+      for (const no of catisan) {
+        if (!Object.keys(GR_ALAN).some(a => elde(no, a))) { catisan.delete(no); continue; }
+        const g = d.gorusme[no], fark = Object.keys(GR_ALAN).filter(a => elde(no, a) && g[a]);
+        const el = document.createElement("div"); el.className = "not uyari"; el.dataset.gcakisma = no;
+        el.innerHTML = '<b>' + __('Bu soruyu başka biri de değiştirdi; senin yazdığın kaydedilmedi.') + '</b>' +
+          (fark.length ? ' ' + __('Kayıtlı olan:') + fark.map(a => `<div translate="no">${kac(g[a])}</div>`).join("") : "") +
+          '<div>' + __('Kutuda senin yazdığın duruyor. İkisini birleştirip yeniden kaydet.') + '</div>';
+        const s = kutu(no, "cevap").closest(".gorusme-soru"); s.append(el); s.closest("details").open = true;
+      }
+    },
+    degisen: d => d.gorusme.filter(g => Object.keys(GR_ALAN).some(a => elde(g.no, a))).map(g => g.no),
+    govde(no) {
+      const al = f => Object.fromEntries(Object.keys(GR_ALAN).map(a => [a, f(a)]));
+      return {...al(a => kutu(no, a).value), onceki: al(a => temel[no + "." + a].v)};
+    },
+    kaydedildi(d, no, gonderilen) { catisan.delete(no); for (const a in GR_ALAN) temel[no + "." + a] = {v: d.gorusme[no][a], g: gonderilen[a]}; },
+    cakisti: no => catisan.add(no),
+  };
+}
 const ASAMA = [__('Başlamadı'), __('İzledi'), __('Birlikte'), __('Tek başına')];
 CIZ.devir = async (id) => {
   if (!id) { const L = await api("devir-sureci"); if (!L.length) return git("giderse"); id = L[0].id; }
   let d = await api("devir-sureci/" + id), cizildi = false;
+  const defter = gorusmeDefteri();
   const ciz = () => {
+    const cevapYarim = defter.yarim(d);
     const yarim = cizildi ? yarimlar($("#ana")) : [];   // kaydedilmemiş görüşme cevapları
     cizildi = true;
     const yuzdeI = Math.round(d.ilerleme * 100);
@@ -1065,7 +1103,7 @@ CIZ.devir = async (id) => {
       ${m.recete && !m.yapildi ? ('<span class="sahip"><select data-sahip-sec="' + kacHam(m.recete) + '" aria-label="' + __a('Yeni sahip') + '">' + d.adaylar.map(a => `<option value="${kacHam(a.id)}">${kac(a.ad)}</option>`).join("") + '</select> <button class="dugme kucuk ikincil" data-sahip="' + kacHam(m.recete) + '">' + __('Ver') + '</button></span>') : ""}
       ${m.kod.startsWith("kart:") && !m.yapildi ? ('<button class="dugme kucuk ikincil" data-sayfa="kartlar">' + __('Kart yaz') + '</button>') : ""}
     </li>`).join("") + '</ul>\n    <p class="kucuk">' + __('Yuvarlak işaretliler kendiliğinden ölçülür (açık çağrı kalmadı mı, kart yazıldı mı); kutulu olanları sen işaretlersin.') + '</p></div>\n    <div class="kart"><details ' + (d.gorusme.some(g => g.cevap) ? "open" : "") + '><summary><h3 style="display:inline">' + __('Bilgi aktarım görüşmesi') + '</h3> <span class="kucuk">' + __('· {0}/{1} soru cevaplandı', [d.gorusme.filter(g => g.cevap.trim()).length, d.gorusme.length]) + '</span></summary>\n      <p class="kucuk">' + __('Sistemin çağrılardan çıkaramayacağı bilgi: dışarıdan kimler aranır, yazılmamış püf noktaları, dönemsel işler. Ayrılan kişiyle 30-45 dakikalık bir görüşmede doldurun.') + '</p>\n      ' + d.gorusme.map(g => `<div class="gorusme-soru"><label for="gr${g.no}">${g.no + 1}. ${kac(g.soru)} <span class="rozet gri">${kac(g.tur)}</span></label><textarea id="gr${g.no}" data-gorusme="${g.no}" rows="2" maxlength="2000">${kac(g.cevap)}</textarea>` + '<div class="sira gorusme-ek"><div><label for="grk' + g.no + '" class="kucuk">' + __('Hangi koşulda geçerli?') + '</label><input id="grk' + g.no + '" data-gkosul="' + g.no + '" maxlength="300" value="' + kac(g.kosul) + '"></div><div><label for="grd' + g.no + '" class="kucuk">' + __('Kim doğruladı?') + '</label><input id="grd' + g.no + '" data-gdogrulayan="' + g.no + '" maxlength="300" value="' + kac(g.dogrulayan) + '"></div></div></div>').join("") + (d.kapanis.dogrulanmamis ? '<p class="kucuk">' + __('{0} cevap doğrulanmadı: tutanakta "yalnız ayrılanın beyanı" diye görünür.', [d.kapanis.dogrulanmamis]) + '</p>' : "") + '\n      <p><button class="dugme kucuk ikincil" id="grkaydet">' + __('Cevapları kaydet') + '</button></p></details></div>\n    <div class="kart"><h3>' + __('Devir takvimi') + '</h3>\n      ' + (d.takvim && d.takvim.oturumlar.length ? ('<p class="kucuk">' + __('Kalan kart yazma ve öğretme oturumları. Haftada en fazla:') + '</p>\n        <p class="kucuk">' + __('{0} (ayrılan) {1}{2} saat{3}', [kac(d.kisi.ad), '<b>', sy(d.haftalik_sinir), '</b>']) + '\n        <button class="dugme kucuk ikincil" data-dsinir="-1" aria-label="' + __a('Ayrılanın haftalık devir saatini azalt') + '">−</button> <button class="dugme kucuk ikincil" data-dsinir="1" aria-label="' + __a('Ayrılanın haftalık devir saatini artır') + '">+</button>\n        · devralanlar <b>' + __('{0} saat', [sy(d.devralan_sinir)]) + '</b>\n        <button class="dugme kucuk ikincil" data-dvsinir="-1" aria-label="' + __a('Devralanın haftalık devir saatini azalt') + '">−</button> <button class="dugme kucuk ikincil" data-dvsinir="1" aria-label="' + __a('Devralanın haftalık devir saatini artır') + '">+</button></p>\n        ' + devirDarbogaz(d) + '\n        ' + devirTakvimi(d)) : ('<p class="kucuk">' + __('Kalan oturum yok: konular devredildi ya da devralan seçilmedi.') + '</p>')) + '</div>\n    <p><a class="dugme" href="' + indir("devir-sureci/" + kac(d.id) + "/tutanak.md") + '" download>' + __('Devir tutanağını indir') + '</a>\n      ' + (d.durum === "acik" ? ('<button class="dugme ikincil" id="dkapat">' + __('Devri tamamla, ayrıldı olarak kaydet') + '</button>') : "") + '\n      ' + (d.durum === "acik" && T.mod !== "yerel" ? ('<span class="demo-etiket" title="' + __a('Gösterim içindir; gerçek kullanımda bu düğme yok') + '">' + __('Demo') + '</span> <button class="dugme ikincil" id="dilerlet">' + __('2 hafta ilerlet') + '</button>') : "") + '</p>');
-    yarimKoy(yarim);
+    yarimKoy(yarim); defter.cizildi(d, cevapYarim);
   };
   ciz(); surenDevirler();
   const yenile = async (yol, govde, ileti) => {
@@ -1083,11 +1121,15 @@ CIZ.devir = async (id) => {
     const sn = e.target.closest("[data-dsinir]"); if (sn) return yenile(`devir-sureci/${d.id}/sinir`, {saat: Math.max(1, Math.min(40, d.haftalik_sinir + +sn.dataset.dsinir))}, __('Ayrılanın haftalık devir saati değişti.'));
     const sv = e.target.closest("[data-dvsinir]"); if (sv) return yenile(`devir-sureci/${d.id}/sinir`, {devralan_saat: Math.max(1, Math.min(40, d.devralan_sinir + +sv.dataset.dvsinir))}, __('Devralanın haftalık devir saati değişti.'));
     if (e.target.id === "grkaydet") {
-      for (const t of document.querySelectorAll("[data-gorusme]")) {
-        const no = t.dataset.gorusme;
-        await api(`devir-sureci/${d.id}/gorusme/${no}`, {cevap: t.value, kosul: $(`[data-gkosul="${no}"]`).value, dogrulayan: $(`[data-gdogrulayan="${no}"]`).value});
+      const catisan = [];
+      for (const no of defter.degisen(d)) {
+        const govde = defter.govde(no);
+        try { defter.kaydedildi(await api(`devir-sureci/${d.id}/gorusme/${no}`, govde), no, govde); }
+        catch (err) { if (err.durum !== 409) throw err; defter.cakisti(no); catisan.push(no + 1); }
       }
-      return yenile("devir-sureci/" + d.id, undefined, __('Görüşme cevapları kaydedildi.'));
+      return yenile("devir-sureci/" + d.id, undefined, catisan.length
+        ? __('{0}. soruyu başka biri de değiştirmiş: senin yazdığın kaydedilmedi, kutuda duruyor. Kayıtlı olan sorunun altında.', [catisan.join(", ")])
+        : __('Görüşme cevapları kaydedildi.'));
     }
     if (e.target.id === "dkapat") {
       if (e.target.dataset.onay !== "1") {
@@ -1670,6 +1712,15 @@ CIZ.kullanicilar = async () => {
     '<div class="kart"><h3>' + __('Yetki geçmişi') + '</h3><p class="kucuk">' + __('Kim kime hangi rolü verdi, hangi hesabı kapattı. Kayıt silinmez ve düzenlenmez; şifrenin kendisi yazılmaz.') + '</p>' +
     (G.length ? '<ul class="liste">' + G.map(g => `<li><span class="kucuk" style="min-width:6.5rem">${tarih(g.zaman)}</span><div class="govde"><b translate="no">${kacHam(g.hedef)}</b> · ${kac(YETKI_ISLEM[g.islem] || g.islem)}${g.ayrinti ? ` <span class="kucuk">· <span translate="no">${kac(g.ayrinti)}</span></span>` : ""}<div class="kucuk">${__('Yapan')}: <span translate="no">${kacHam(g.yapan)}</span></div></div></li>`).join("") + '</ul>'
       : '<p class="kucuk">' + __('Henüz kayıt yok.') + '</p>') + '</div>';
+  // Düzenlemede ekranın gördüğü hesap ve formun o andaki hâli: yalnız değiştirilen alan uygulanır. Yoksa eski sekmedeki ad
+  // düzeltmesi, arada kapatılan hesabı yeniden açıyor, rolü ve ekibi geri alıyordu (sunucu: _yalniz_degisen).
+  let duzenlenen = null;
+  const formdan = () => {
+    const r = $("#ur").value, ekip = ["uzman", "lider"].includes(r);
+    return {ad: $("#uad").value.trim(), rol: r, acan_birim: r === "talep" ? $("#ua").value || null : null,
+      kisi_id: ekip ? +$("#up").value || null : null, birim_id: ekip ? +$("#ub").value || null : null,
+      lokasyon_id: ekip ? +$("#ul").value || null : null, aktif: $("#uak").checked, bolum_sefi: r === "talep" && $("#usef").checked};
+  };
   const alanlar = () => { const r = $("#ur").value; $("#u-acan").hidden = r !== "talep"; $("#u-kisi").hidden = $("#u-birim").hidden = $("#u-depo").hidden = !["uzman", "lider"].includes(r); };
   $("#ur").onchange = alanlar; alanlar();
   $("#ana").onclick = e => {
@@ -1678,6 +1729,8 @@ CIZ.kullanicilar = async () => {
     $("#uk").value = u.kullanici_adi; $("#uad").value = u.ad; $("#ur").value = u.rol; $("#ua").value = u.acan_birim || "";
     $("#up").value = u.kisi_id || ""; $("#ub").value = u.birim_id || ""; $("#ul").value = u.lokasyon_id || ""; $("#uak").checked = !!u.aktif; $("#usef").checked = !!u.bolum_sefi; $("#us").value = "";
     $("#ubaslik").textContent = __('Düzenle: {0}', [u.kullanici_adi]); alanlar(); $("#uad").focus();
+    const ilk = formdan();
+    duzenlenen = {ad: u.kullanici_adi, ilk, gorulen: Object.fromEntries(Object.keys(ilk).map(a => [a, typeof ilk[a] === "boolean" ? !!u[a] : u[a]]))};
   };
   const esbagla = $("#esbagla");
   if (esbagla) esbagla.onclick = async () => {
@@ -1722,13 +1775,11 @@ CIZ.kullanicilar = async () => {
     } catch (err) { if (!(err instanceof Eskidi)) bildir(err.message); } finally { dugme.disabled = false; }
   };
   $("#ukaydet").onclick = async () => {
-    const r = $("#ur").value;
+    const kullanici_adi = $("#uk").value.trim().toLowerCase(), form = formdan();
+    const d = duzenlenen && duzenlenen.ad === kullanici_adi ? duzenlenen : null;
+    if (d) for (const a in form) if (form[a] === d.ilk[a]) form[a] = d.gorulen[a];
     try {
-      await api("kullanicilar", {kullanici_adi: $("#uk").value.trim().toLowerCase(), ad: $("#uad").value.trim(), rol: r,
-        acan_birim: r === "talep" ? $("#ua").value || null : null, kisi_id: ["uzman", "lider"].includes(r) ? +$("#up").value || null : null,
-        birim_id: ["uzman", "lider"].includes(r) ? +$("#ub").value || null : null,
-        lokasyon_id: ["uzman", "lider"].includes(r) ? +$("#ul").value || null : null, sifre: $("#us").value || null, aktif: $("#uak").checked,
-        bolum_sefi: r === "talep" && $("#usef").checked});
+      await api("kullanicilar", {kullanici_adi, ...form, sifre: $("#us").value || null, ...(d ? {onceki: d.gorulen} : {yeni: true})});
       bildir(__('Kullanıcı kaydedildi.')); git("kullanicilar", "yenile");
     } catch (err) { if (!(err instanceof Eskidi)) bildir(err.message); }
   };

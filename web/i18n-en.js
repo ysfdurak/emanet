@@ -2667,5 +2667,12 @@ window.I18N_EN = {
  "arıza sürüyor": "failure still open",
  "Bu çağrı zaten açık (#{0}); ikinci kez açılmadı. Ayrı bir sorunsa metinde farkı yaz.": "This call is already open (#{0}); it was not opened again. If it is a separate problem, state the difference in the text.",
  "idempotency_key 8-64 karakter olmalı (harf, rakam, tire).": "idempotency_key must be 8-64 characters (letters, digits, hyphen).",
- "Bu idempotency_key başka bir çağrıda kullanılmış; yeni çağrı için yeni anahtar ver.": "This idempotency_key was used for another call; provide a new key for a new call."
+ "Bu idempotency_key başka bir çağrıda kullanılmış; yeni çağrı için yeni anahtar ver.": "This idempotency_key was used for another call; provide a new key for a new call.",
+ "Bu soruyu başka biri de değiştirdi; senin yazdığın kaydedilmedi.": "Someone else also changed this question; what you typed was not saved.",
+ "Kayıtlı olan:": "Currently saved:",
+ "Kutuda senin yazdığın duruyor. İkisini birleştirip yeniden kaydet.": "Your text is still in the box. Combine the two and save again.",
+ "{0}. soruyu başka biri de değiştirmiş: senin yazdığın kaydedilmedi, kutuda duruyor. Kayıtlı olan sorunun altında.": "Someone else also changed question {0}: what you typed was not saved and is still in the box. The saved text is shown below the question.",
+ "Bu hesabı ekranın açıkken başka biri değiştirdi. Kaydedilmedi; sayfayı yenileyip son hâline bakarak yeniden dene.": "Someone else changed this account while your screen was open. Nothing was saved; reload the page, check its current state and try again.",
+ "Bu kullanıcı adıyla bir hesap zaten var. Listede Düzenle ile değiştirin.": "An account with this username already exists. Use Edit in the list to change it.",
+ "Bu soruyu ekranın açıkken başka biri değiştirdi; yazdığın kaydedilmedi.": "Someone else changed this question while your screen was open; what you typed was not saved."
 };
