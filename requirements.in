@@ -1,6 +1,6 @@
 # Çalışma bağımlılıkları. requirements.txt bundan üretilir (sürüm + özet):
 #   pip-compile --generate-hashes --allow-unsafe -o requirements.txt requirements.in
-fastapi==0.168.3
+fastapi==0.169.1
 uvicorn==0.58.0
 # Hızlı HTTP ayrıştırıcı ve olay döngüsü (uvicorn kendiliğinden kullanır): saf Python h11 ve asyncio istek başına
 # işlemcinin büyük payını tutuyordu, tek süreçte komşu yükünde kuyruk çöküyordu (ortak gece yük testi, 31 Aralık 2026).
