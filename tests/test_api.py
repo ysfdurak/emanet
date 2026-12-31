@@ -1,11 +1,7 @@
-"""API ve MCP uçlarının duman testi."""
+"""API ve MCP uçlarının duman testi. Test ortamı (veritabanı, MCP anahtarı, çerez) tests/conftest.py'de."""
 import os
 import tempfile
 
-os.environ["EMANET_DB"] = os.path.join(tempfile.mkdtemp(), "api.db")
-os.environ["EMANET_GUVENLI_CEREZ"] = "0"          # TestClient http kullanır; Secure çerez geri gönderilmez
-os.environ["EMANET_MCP"] = "1"
-os.environ["EMANET_MCP_ANAHTARLARI"] = "test-anahtari-0123456789abcdef"
 MCP_ANAHTAR = os.environ["EMANET_MCP_ANAHTARLARI"]
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
