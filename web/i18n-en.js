@@ -1506,6 +1506,7 @@ window.I18N_EN = {
  "Talebiniz otomatik karşılanamadı ({0}). {1} ilgilenecek.": "Your request could not be fulfilled automatically ({0}). {1} will take care of it.",
  "Talep": "Request",
  "Talep ({0}); talepler arızaların önüne geçmez.": "Request ({0}); requests do not go ahead of faults.",
+ "Bildirilen aciliyet → {0}": "Reported urgency → {0}",
  "Talep eden": "Requester",
  "Talep eden kişinin bedeni ve son teslim tarihi kontrol edilir": "Check the requester's size and last handover date",
  "Talep karşılama": "Request fulfilment",
