@@ -3,10 +3,13 @@
 uvicorn'un vekil başlıklarını yorumlaması kapalıdır (proxy_headers=False): istemcinin gerçek IP'sini
 yalnız güvenilen vekilden (Caddy/Cloudflare) gelen başlıkla gercek_ip.py belirler.
 
-İşçi sayısı (EMANET_ISCI, varsayılan 1): tek süreç 200'ün üstünde eşzamanlı etkin kullanıcıda sıraya girer (yük testi,
-deploy/KURULUM.md). Kurumda 2 işçi bu sınırı yaklaşık ikiye katlar; model önbelleği süreç başınadır (mem_limit 1g).
-MCP açıkken (EMANET_MCP=1) işçi sayısı 1'e sabitlenir: MCP oturum yöneticisi süreç içinde tutulur, ikinci süreç başka
-işçide açılan oturumu tanımaz. Hız sınırı sayaçları da süreç başınadır (2 işçide sınır pratikte ikiye katlanır).
+Tek süreç çalışır; EMANET_ISCI artık okunmaz (31 Aralık 2026). 1'den büyük verilirse uyarı yazılır, tek süreçle başlar.
+Neden: (1) boş veritabanında iki süreç örnek veriyi aynı anda üretiyor, ikincisi "UNIQUE constraint failed: birim.ad"
+alıyor ve uvicorn bütün sunucuyu durduruyordu (ortak yük testi 2 işçi denemesi; yerelde aynen). Kurulum kılavuzu 200+
+kullanıcılı kuruma tam bunu öneriyordu. (2) Hesap başına yanlış şifre kilidi ve IP hız sınırı süreç içinde sayılıyor:
+2 işçide sınırlar fiilen ikiye katlanıyordu. (3) MCP oturumları süreç içinde tutulur. Kapasite tek süreci hafifleterek
+karşılandı: hızlı HTTP katmanı (httptools, uvloop), istek başına erişim günlüğü yok, yanıtlar doğrudan json.dumps
+(hizli_json.py). Yerel ölçümde (tek çekirdek, aynı çekirdekte %40 komşu yükü) çöküş eşiği ~900 → ~1500 istek/sn.
 
 Yoğunluk sınırı iki katmandır (23 Aralık 2026):
 - Asıl sınır API kapısıdır (kapi.py; EMANET_API_ESZAMANLI, varsayılan 24): aynı anda işlenen /api isteği sınırlıdır,
@@ -23,16 +26,16 @@ import uvicorn
 
 
 def isci_sayisi(ortam=os.environ) -> int:
-    """EMANET_ISCI'yi okur (1-8). MCP açıksa 1 döner; geçersiz değerde 1."""
+    """Her zaman 1. Eski kurulumlarda kalmış EMANET_ISCI > 1 için neden yazılır (modül belgesi)."""
     try:
         n = int(ortam.get("EMANET_ISCI", "1"))
     except ValueError:
         n = 1
-    n = min(max(n, 1), 8)
-    if n > 1 and ortam.get("EMANET_MCP", "0") == "1":
-        print("EMANET_ISCI > 1 ama MCP açık: MCP oturumları süreç içinde tutulduğu için tek işçiyle başlatılıyor.", flush=True)
-        return 1
-    return n
+    if n > 1:
+        print("EMANET_ISCI artık kullanılmıyor, tek süreçle başlatılıyor: çok süreçte ilk açılışta veri üretimi çakışıyor ve "
+              "hesap kilidi ile hız sınırı süreç başına sayılıyordu. Tek süreç bu sürümde yaklaşık %65 daha çok istek karşılar. "
+              ".env'den EMANET_ISCI satırını silebilirsiniz.", flush=True)
+    return 1
 
 
 def baglanti_siniri(ortam=os.environ) -> int:
@@ -81,7 +84,8 @@ def main() -> None:
         print("Emanet başlatılamadı, ayarları kontrol et:\n - " + hata, file=sys.stderr)
         sys.exit(1)
     uvicorn.run("emanet.api:app", host=os.environ.get("HOST", "0.0.0.0"), port=int(os.environ.get("PORT", "8000")),
-                workers=isci_sayisi(), limit_concurrency=baglanti_siniri(), proxy_headers=False, server_header=False, date_header=False, log_level="info")
+                workers=isci_sayisi(), limit_concurrency=baglanti_siniri(), proxy_headers=False, server_header=False, date_header=False, log_level="info",
+                access_log=False)
 
 
 if __name__ == "__main__":

@@ -1946,22 +1946,22 @@
       "id": "em-18b",
       "unite": "u12",
       "tur": "yaz",
-      "soru": "200'den fazla eşzamanlı kullanıcı beklenen kurumda işçi sayısını nasıl artırırsın, MCP açıksa neden artmaz?",
-      "cevap": "`.env`'de `EMANET_ISCI=2` ve compose'da `mem_limit: 1g` (model önbelleği süreç başınadır). MCP açıksa uygulama tek işçiyle başlar: MCP oturumları süreç içinde tutulur, başka işçiye düşen istek oturumu bulamazdı.",
+      "soru": "200'den fazla eşzamanlı kullanıcı beklenen kurumda neden işçi sayısı artırılmaz, kapasite nereden geldi?",
+      "cevap": "Tek süreç çalışır; `EMANET_ISCI` okunmaz (31 Aralık 2026: 2 işçide boş veritabanında sunucu açılmıyordu, hesap kilidi ve hız sınırı süreç başına sayılıyordu). `.env`'de kalan satır açılışta uyarı yazdırır. Kapasite istek başına işlemciden geldi: httptools ve uvloop, erişim günlüğü kapalı, yanıtlar `hizli_json` ile (çöküş eşiği ~900 → ~1500 istek/sn).",
       "anahtar": [
-        "EMANET_ISCI",
-        "mem_limit|1g|bellek",
-        "MCP oturum|süreç içinde|tek işçi"
+        "EMANET_ISCI|tek süreç",
+        "boş veritabanı|açılmıyordu|hesap kilidi",
+        "httptools|uvloop|hizli_json|erişim günlüğü"
       ],
       "ipuclari": [
         "emanet/__main__.py",
-        "HAKIMIYET.md › 9. Yayın (Dockerfile, deploy/docker-compose.ortak.yml, ysfdurak.com/sunucu/kurulum-emanet.sh)",
-        ".env'de EMANET_ISCI=2…"
+        "docs/PROJE.md › 8h",
+        "İki süreç boş veritabanında aynı anda ne yapar?"
       ],
       "kaynak": [
         {
           "dosya": "docs/HAKIMIYET.md",
-          "alinti": "200'den fazla eşzamanlı kullanıcı beklenen kurumda işçi sayısını nasıl artırırsın, MCP açıksa neden artmaz?"
+          "alinti": "200'den fazla eşzamanlı kullanıcı beklenen kurumda neden işçi sayısı artırılmaz, kapasite nereden geldi?"
         },
         {
           "dosya": "emanet/__main__.py",

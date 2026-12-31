@@ -77,7 +77,7 @@ Darboğaz tek çekirdek (Python): istek tek başına hızlı (öneri 38 ms, ça�
 500 kişinin aynı anda bu hızla çağrı açması 2,5 dakikada 3.700 çağrı demek; gerçek bir depoda günde birkaç yüz çağrı açılır.
 Yoğunlukta istekler hata yerine sırada bekler (23 Aralık 2026, `emanet/kapi.py`): aynı anda en çok 32 API isteği (`EMANET_API_ESZAMANLI`) ve 6 giriş (`EMANET_GIRIS_ESZAMANLI`) işlenir, fazlası bekler; statik dosyalar ve sağlık denetimi beklemez. 20 sn (girişte 45 sn; `EMANET_API_BEKLEME_SN`, `EMANET_GIRIS_BEKLEME_SN`) sırada kalan istek 503 alır. Eski `EMANET_ESZAMANLI=200` açık bağlantı sınırıydı; boştaki bağlantıları da saydığı için yoğunlukta her isteği geri çeviriyordu. Şimdi `EMANET_BAGLANTI` (varsayılan 4000) yalnız emniyettir.
 
-200+ eşzamanlı etkin kullanıcı beklenen kurumda: `.env` içinde `EMANET_ISCI=2` ve compose'da `mem_limit: 1g` (model önbelleği süreç başına). MCP açıksa (`EMANET_MCP=1`) uygulama tek işçiyle başlar: MCP oturumları süreç içinde tutulur.
+Uygulama tek süreç çalışır. 31 Aralık 2026'ya kadar burada 200+ kullanıcı için `EMANET_ISCI=2` öneriliyordu; o ayar boş veritabanında sunucunun açılmamasına yol açıyordu (iki süreç örnek veriyi aynı anda üretiyordu) ve hesap kilidi ile hız sınırını süreç başına sayıyordu. Artık okunmaz; `.env`'de kaldıysa açılışta uyarı yazılır, sunucu tek süreçle başlar, satırı silebilirsiniz. Tek süreç aynı sürümde hızlı HTTP katmanı ve hafif yanıt yazımıyla yaklaşık %65 daha çok istek karşılar.
 
 Saat dilimi: Emanet vardiyayı ve gün sınırını yerel saatten okur. `TZ` verilmezse Türkiye saati (UTC+3) kullanılır; kurum başka saat dilimindeyse `.env` içine `TZ=Europe/Berlin` gibi bir değer yazın (imajda zoneinfo yoksa POSIX biçimi kullanın, ör. `TZ=<+01>-1`).
 

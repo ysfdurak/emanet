@@ -32,7 +32,7 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from . import __version__, degisim, egitim, ice_aktar, katalog, ogrenme, otomasyon, risk, takip, takvim, usta, veri_uret
-from . import mcp_sunucu
+from . import hizli_json, mcp_sunucu
 from .db import DB_YOLU, baglan, meta_al
 from .gercek_ip import gercek_ip, sinir_anahtari
 from .ice_aktarma import IceAktarmaHatasi, tablo_oku, yazma_engeli
@@ -388,6 +388,8 @@ async def yasam(_: FastAPI):   # olay-dongusu-izinli: açılış, sunucu henüz 
 
 # Belge sayfaları kapalı: Swagger dış CDN'den betik yükler ve şema saldırgana harita olur.
 api = FastAPI(title="Emanet + Usta", version=__version__, lifespan=yasam, docs_url=None, redoc_url=None, openapi_url=None)
+# Uçlar FastAPI'nin genel kodlayıcısı yerine doğrudan json.dumps ile yanıtlanır (aynı baytlar; işlemci, 31 Aralık 2026)
+api.router.route_class = hizli_json.HizliRota
 if mcp_app is not None:
     api.router.routes.extend(mcp_app.routes)
 if acik_mcp_app is not None:

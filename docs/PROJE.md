@@ -784,7 +784,7 @@ Ortak parçalar `ysfdurak.com/sablonlar/kurum-paketi`'den. Emanet'e: yedek arac�
 soruları cevaplar, çağrıyı açar): 100 etkin kullanıcıda p95 53 ms, 200'de 517 ms, 500'de 4,1 sn; hata yok, bellek en çok 613/768 MB.
 Darboğaz tek uvicorn süreci (bir çekirdek). Tek istek hızlı (öneri 38 ms, çağrı açma 14-23 ms); 500 kişinin bu hızla çağrı açması
 2,5 dakikada 3.700 çağrı demek, gerçek depoda günde birkaç yüz. Bu yüzden "500'de yavaş" bir hata değil, kapasite bilgisi;
-kurum belgesinde (deploy/KURULUM.md) `workers=2` önerisiyle yazıldı.
+kurum belgesinde (deploy/KURULUM.md) `workers=2` önerisiyle yazıldı. (31 Aralık 2026: öneri kaldırıldı; 2 işçide boş veritabanında sunucu açılmıyordu, kapasite tek süreci hafifleterek artırıldı: bkz. 8h.)
 
 **Bulunan hata:** ziyaretçi kopyası bağlantı sınırı (40) aşılınca en eski bağlantı *hemen* kapatılıyordu; FastAPI eşzamanlı
 uçları iş parçacığı havuzunda çalıştığı için o kopyayı kullanan istek kapanmış bağlantıya düşebiliyordu (Kalkan ve Zimmet'teki
@@ -812,8 +812,10 @@ kapatılmaz ve silinmez (`tests/test_api.py::test_ziyaretci_baglantisi_kullanimd
 
 Doğrulama: yerel yarış betiği (gecikmeli ağ, 8 hızlı ekran geçişi) önce 2 sayfa hatası, sonra 0; ajan önce 4 bulgu, sonra 0 bulgu / 25 geçen deneme; `pytest` 169 test.
 
-**Mülakatta sorulabilir:** Python'da tek süreç neden 200 kullanıcıda yavaşlar, ne yaparsınız? (GIL, CPU'ya bağlı model;
-`workers=N` + süreç başına model önbelleği belleği → `mem_limit` artar; ya da öneriyi önbelleğe almak)
+**Mülakatta sorulabilir:** Python'da tek süreç neden 200 kullanıcıda yavaşlar, ne yaparsınız? (GIL, CPU'ya bağlı model.
+Önce istek başına işlemciyi ölç: burada payın çoğu veride değil altyapıdaydı (saf Python HTTP ayrıştırıcı, erişim günlüğü,
+FastAPI'nin genel kodlayıcısı). `workers=N` süreç içinde tutulan her şeyi (hesap kilidi, hız sınırı, ilk veri üretimi,
+MCP oturumu) bölüştürür; onları paylaşılan yere taşımadan açmak güvenlik sınırını ikiye katlar ve açılışta yarış doğurur.)
 
 ## 8c-2. Kullanım ölçümü: işlemler (21 Aralık 2026)
 
@@ -932,6 +934,38 @@ nedenini söyleyen hata çıkar. Anahtar komut satırına yazılmaz (kabuk geçm
 - 🧪 **Burada bir test daha yapalım:** sunucuda güncelleme kurulduktan sonra `docker exec emanet printenv EMANET_ZIYARETCI` → `1`. `.env`'de satır hiç olmasa da böyle çıkmalı.
 - 💡 **Şöyle daha iyi olur:** yeni bir kip ya da "kapalıysa güvensiz" bir ayar eklenirken aynı soru sorulur: ayar unutulursa ne olur? Cevap "sessizce açık kalır" ise varsayılan konmaz.
 
+## 8h. Komşu yükünde kuyruk çöküşü ve çok işçi kapatıldı (1.3.4, 31 Aralık 2026)
+
+**Sorun.** Ortak gece yük testinde Emanet dört gece üst üste komşu kipinde 800 ms sınırını aştı (27-30 Aralık; bir gece demo, bir gece kurum kaydı: 1094-1960 ms). Tek kipte 13-54 ms. Bütün uçlar birlikte yavaşlıyordu, p50 16 ms iken p95 1,4 sn.
+
+**İçeride ne oluyordu?** Neredeyse her uç tek bir kilitten (`KILIT`) ve tek veritabanı bağlantısından geçer: uygulama tek kasalı bir kuyruk gibi çalışır. Kuyrukta bekleme, kasanın doluluk oranı 1'e yaklaşınca patlar. Tek kipte doluluk yeterince düşük; komşular işlemciden biraz pay alınca (o gece işlemci beklemesi en çok %25) her istek biraz uzar, doluluk eşiği geçer, p95 saniyelere çıkar. Bu yüzden sonuç "iki kararlı durumlu"ydu: aynı kod bir gece geçti, öteki gece kaldı.
+
+**Çözüm: istek başına işlemciyi düşürmek.** Profil (py-spy, gece karışımı) payın çoğunun veride değil altyapıda olduğunu gösterdi:
+
+| Değişiklik | Neden | Çöküş eşiği (yerel, tek çekirdek, %40 komşu) |
+| --- | --- | --- |
+| Önce | | ~900 istek/sn |
+| `httptools` + `uvloop` | uvicorn saf Python ayrıştırıcıyla (h11) ve asyncio ile çalışıyordu | ~1050 |
+| Erişim günlüğü kapalı | her istek bir günlük satırı biçimlendirip yazıyordu (vekil Caddy zaten tutuyor) | ~1250 |
+| `hizli_json.py` | FastAPI yanıtı önce `jsonable_encoder` ile Python'da dolaşıyordu (işlemcinin ~%14'ü) | ~1500 |
+
+`hizli_json.HizliRota` her ucu sarar, sonucu `HizliJSON` ile Starlette'in JSONResponse'uyla aynı biçimde (`ensure_ascii=False`, `allow_nan=False`, `","/":"`) yazar; JSON'un doğrudan yazamadığı değer (tarih, küme, Decimal, model) çıkarsa yalnız o değer için eski kodlayıcı çağrılır. Baytlar eskisiyle aynıdır. Yanıt modeli, dönüş türü ya da 200 dışı durum kodu olan uç sarılmaz.
+
+**Çok işçi neden kapatıldı?** Kurulum kılavuzu 200+ kullanıcıya `EMANET_ISCI=2` öneriyordu. 2 işçiyle ölçmek isterken ortak yük testi kurum hesaplarını açarken düştü; yerelde aynısı: boş veritabanında iki süreç örnek veriyi aynı anda üretiyor, ikincisi `UNIQUE constraint failed: birim.ad` alıyor, uvicorn bütün sunucuyu durduruyor. Ayrıca hesap başına yanlış şifre kilidi ve IP hız sınırı süreç içinde sayılıyordu (2 işçide iki kat deneme), MCP oturumları süreç belleğinde. Bunları paylaşılan yere taşımak ayrı bir iş; o yapılmadan çok işçi güvenli değil. `EMANET_ISCI` artık okunmaz; 1'den büyükse açılışta uyarı yazılır ve tek süreçle başlar.
+
+**Seçenekler.**
+
+| Seçenek | Kazanç | Neden seçildi / seçilmedi |
+| --- | --- | --- |
+| Eşiği gevşetmek | yok | sorunu görünmez yapar |
+| 2 işçi | iki çekirdek | açılışta yarış, güvenlik sınırları ikiye katlanır |
+| **Tek süreci hafifletmek (seçilen)** | ~%65 kapasite | davranış ve çıktı aynı; demo ve kurum ikisi de kazanır |
+
+**Test.** `tests/test_hizli_json.py` (bayt eşitliği tarih, küme, Decimal, enum, pydantic, Türkçe harflerle; bütün uçların sarılı olduğu; yanıt modeli ve 201 olan uçların sarılmadığı), `tests/test_isci.py` (eski ayar tek sürece düşer ve uyarı yazar). Ortak yük testi bu dalla emanet ve emanet-kurum kayıtlarında koşar.
+
+- 🧪 **Burada bir test daha yapalım:** sunucuda güncelleme kurulunca `docker logs emanet 2>&1 | tail -3` erişim satırı (`"GET /api/... 200 OK"`) göstermemeli; `/healthz` `"surum":"1.3.4"`.
+- 💡 **Şöyle daha iyi olur:** sonraki büyük kazanç okuma uçlarını kilitten çıkarmak (iş parçacığı başına salt okuma bağlantısı, WAL). Bu, kilidin bugün koruduğu yazma sırasının yeniden düşünülmesini ister; ayrı iş.
+
 ## 9. Mülakat soruları
 
 1. **Neden büyük dil modeli değil de klasik makine öğrenmesi?** Veri azken daha iyi ya da eşit, açıklanabilir, saniyede eğitilir, şirket verisi dışarı çıkmaz.
@@ -1005,6 +1039,7 @@ satırının nasıl değiştiğine bak. Değeri geri al.
 
 | Tarih | Değişiklik |
 | --- | --- |
+| 2026-12-31 | 1.3.4: komşu yükünde kuyruk çöküşü: httptools/uvloop, erişim günlüğü kapalı, yanıtlar `hizli_json` ile (aynı baytlar); `EMANET_ISCI` okunmaz (2 işçide boş veritabanında sunucu açılmıyordu) (bkz. 8h). |
 | 2026-12-26 | 1.3.2: kip açıkça yazılır: `EMANET_ZIYARETCI` yoksa sunucu başlamaz (varsayılan demo kaldırıldı); `python -m emanet --demo`; portföy sunucusunun kipi dağıtım dosyasında (bkz. 8g). |
 | 15 Kasım 2026 | Kapsam belgesi: Emanet + Usta tek proje |
 | 16 Kasım 2026 | İlk sürüm; makine öğrenmesi; altı otomasyon; Emanet'e altı ekleme; değişimler ve denetim; kişi modeline kalite ağırlığı ve paylaştırma; yerel kurulum |
