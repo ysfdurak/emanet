@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from emanet import risk, takvim, usta, veri_uret, yetki
+from emanet import risk, takip, takvim, usta, veri_uret, yetki
 from emanet import yonlendirme as Y
 from emanet.db import baglan
 
@@ -222,3 +222,22 @@ def test_suresi_dolan_ve_kapatilan_hesabin_oturumu_duser(con, monkeypatch):
     assert yetki.jeton_coz(con, con, jeton)
     con.execute("UPDATE kullanici SET aktif=0 WHERE id=?", (k["id"],))
     assert yetki.jeton_coz(con, con, jeton) is None
+
+
+# ---------------------------------------------------------------- dikkat listesi
+
+@pytest.mark.parametrize("degisen,uyarir", [
+    ({}, True),                                  # kırmızı, tek bilen, çağrıların tam %60'ı bir kişide
+    ({"en_cok_cozen": {"ad": "Ada", "pay": 0.59}}, False),
+    ({"en_cok_cozen": None}, False),             # çözen yoksa kimsenin adı yazılmaz
+    ({"yetkin_sayisi": 2}, False),               # yedeği var
+    ({"seviye": "sari"}, False),
+    ({"yeni_konu": True}, False),                # yeni sistemin kendi erken uyarısı var
+])
+def test_yedegi_yok_uyarisi_yalniz_sartlari_tasiyan_konuya(con, monkeypatch, degisen, uyarir):
+    ornek = next(dict(r) for r in risk.risk_haritasi(con))
+    satir = {**ornek, "ad": "Deneme konusu", "seviye": "kirmizi", "yetkin_sayisi": 1, "yeni_konu": None,
+             "en_cok_cozen": {"ad": "Ada", "pay": 0.6}, **degisen}
+    monkeypatch.setattr(risk, "risk_haritasi", lambda *a, **k: [satir])
+    metinler = [d["metin"] for d in takip.dikkat(con) if d["sayfa"] == "giderse"]
+    assert any("Deneme konusu" in m for m in metinler) is uyarir

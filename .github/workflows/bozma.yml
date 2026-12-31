@@ -17,5 +17,5 @@ jobs:
     uses: ysfdurak/ysfdurak.com/.github/workflows/bozma.yml@main
     with:
       kur: pip install --require-hashes -r requirements-dev.txt
-      dilimler: '["1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8", "8/8"]'   # takım GitHub'da ~200 sn; dört dilim 20 dk sınırını aştı
+      dilimler: '["1/3", "2/3", "3/3"]'
       adet: 3

@@ -1,5 +1,5 @@
 {
- "_aciklama": "Bozma testi (ysfdurak.com/araclar/bozma): her satır bir iş kuralı; kural bozulunca testler kırmızı olmalı. Komut yalnız kural testleridir: bütün takım CI makinesinde 15 dakika sürüyor.",
+ "_aciklama": "Bozma testi (ysfdurak.com/araclar/bozma): her satır bir iş kuralı; kural bozulunca testler kırmızı olmalı. Komut yalnız kural testleridir: bütün takım CI makinesinde 15 dakika sürüyor. Her kuralda 'test', onu yakalayan dosyadır (31 Aralık 2026'da tek tek ölçüldü): 200 sn yerine 10-30 sn.",
  "komut": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py tests/test_emanet.py tests/test_yonlendirme.py tests/test_takvim.py tests/test_yetki.py tests/test_degisim.py tests/test_kararlar.py tests/test_cok_goz.py tests/test_kiyas_gercek.py tests/test_toplu_cihaz_vardiya.py",
  "hizli": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py tests/test_yonlendirme.py tests/test_takvim.py",
  "rastgele": {
@@ -14,357 +14,58 @@
   ]
  },
  "kurallar": [
-  {
-   "id": "R01",
-   "dosya": "emanet/risk.py",
-   "eski": "PENCERE_GUN = 90",
-   "yeni": "PENCERE_GUN = 60",
-   "kural": "Risk son 90 güne bakar"
-  },
-  {
-   "id": "R02",
-   "dosya": "emanet/risk.py",
-   "eski": "YETKIN_ESIGI = 3\n",
-   "yeni": "YETKIN_ESIGI = 4\n",
-   "kural": "Üç çözümle bilen sayılır"
-  },
-  {
-   "id": "R03",
-   "dosya": "emanet/risk.py",
-   "eski": "2: 0.5, 3: 0.2}",
-   "yeni": "2: 0.5, 3: 0.5}",
-   "kural": "3 bilen varsa yedek riski 0,2"
-  },
-  {
-   "id": "R04",
-   "dosya": "emanet/risk.py",
-   "eski": "KIRMIZI, SARI = 60, 35",
-   "yeni": "KIRMIZI, SARI = 65, 35",
-   "kural": "Kırmızı sınırı 60"
-  },
-  {
-   "id": "R05",
-   "dosya": "emanet/risk.py",
-   "eski": "\"kirmizi\" if puan >= KIRMIZI",
-   "yeni": "\"kirmizi\" if puan > KIRMIZI",
-   "kural": "Tam 60 puan kırmızıdır"
-  },
-  {
-   "id": "R06",
-   "dosya": "emanet/risk.py",
-   "eski": "{1: 0.6, 2: 0.8, 3: 1.0}",
-   "yeni": "{1: 0.8, 2: 0.8, 3: 1.0}",
-   "kural": "Kritiklik 1 çarpanı 0,6"
-  },
-  {
-   "id": "R07",
-   "dosya": "emanet/risk.py",
-   "eski": "if (toplam and yetkin) else 1.0",
-   "yeni": "if toplam else 1.0",
-   "kural": "Düzenli çözen yoksa yoğunlaşma en yüksek sayılır"
-  },
-  {
-   "id": "R08",
-   "dosya": "emanet/risk.py",
-   "eski": "yog = max(yog, yog_taban)",
-   "yeni": "yog = yog",
-   "kural": "Kişi gidince yoğunlaşma iyileşmiş sayılmaz"
-  },
-  {
-   "id": "R09",
-   "dosya": "emanet/risk.py",
-   "eski": "* (1 - oto_payi) + A_KART",
-   "yeni": "+ A_KART",
-   "kural": "Otomasyon payı bağımlılığı düşürür"
-  },
-  {
-   "id": "R10",
-   "dosya": "emanet/risk.py",
-   "eski": "return toplam < SEYREK_ESIK and kritiklik < 3",
-   "yeni": "return toplam < SEYREK_ESIK",
-   "kural": "Nadir ama kritik konu seyrek sayılıp gizlenmez"
-  },
-  {
-   "id": "R11",
-   "dosya": "emanet/risk.py",
-   "eski": "AND bagli=0 AND kapanis<=? AND kapanis>=? \"",
-   "yeni": "AND kapanis<=? AND kapanis>=? \"",
-   "kural": "Toplu arızaya bağlı çağrılar çözüm sayılmaz"
-  },
-  {
-   "id": "R12",
-   "dosya": "emanet/risk.py",
-   "eski": "\"WHERE p.aktif=1 OR (? AND p.cikis>?) ORDER BY p.id\"",
-   "yeni": "\"WHERE p.aktif=1 OR (? AND p.cikis>?) OR 1 ORDER BY p.id\"",
-   "kural": "Ayrılan kişi bilen sayılmaz"
-  },
-  {
-   "id": "R13",
-   "dosya": "emanet/risk.py",
-   "eski": "if gun < PRATIK_KAYBI_GUN:",
-   "yeni": "if gun < 0:",
-   "kural": "60 gün geçmeden pratiği kalmadı denmez"
-  },
-  {
-   "id": "R14",
-   "dosya": "emanet/risk.py",
-   "eski": "if p != kisi_id and p in v[\"kisiler\"] and c < donem_sonu}",
-   "yeni": "if False}",
-   "kural": "Ya giderse: ayrılmak üzere olan yedek sayılmaz"
-  },
-  {
-   "id": "R15",
-   "dosya": "emanet/risk.py",
-   "eski": "carpan = 1.1 if y[\"yetkin_sayisi\"] >= 1 else (1.5 if k[\"kart_var\"] else 2.5)",
-   "yeni": "carpan = 1.1 if y[\"yetkin_sayisi\"] >= 1 else (2.5 if k[\"kart_var\"] else 1.5)",
-   "kural": "Yazılı çözüm varsa bekleme daha az"
-  },
-  {
-   "id": "R16",
-   "dosya": "emanet/risk.py",
-   "eski": "beklenen = (toplam + v[\"ayrilan\"][k[\"id\"]]) / PENCERE_GUN",
-   "yeni": "beklenen = toplam / PENCERE_GUN",
-   "kural": "Ayrılanların çağrıları da gelmeye devam eder"
-  },
-  {
-   "id": "R17",
-   "dosya": "emanet/risk.py",
-   "eski": "kizaran = [e[\"ad\"] for e in etkilenen if e[\"seviye_sonra\"] == \"kirmizi\" and e[\"seviye_once\"] != \"kirmizi\"]",
-   "yeni": "kizaran = [e[\"ad\"] for e in etkilenen if e[\"seviye_sonra\"] == \"kirmizi\"]",
-   "kural": "Kırmızıya dönen listesinde zaten kırmızı olan yer almaz"
-  },
-  {
-   "id": "R18",
-   "dosya": "emanet/risk.py",
-   "eski": "                   and p[\"id\"] not in giden]",
-   "yeni": "                   ]",
-   "kural": "Ayrılacak kişiye eğitim verilmez"
-  },
-  {
-   "id": "R19",
-   "dosya": "emanet/risk.py",
-   "eski": "w = birim(s[\"saat\"])",
-   "yeni": "w = birim(s[\"saat\"]) - 1",
-   "kural": "Plan saat bütçesini aşmaz"
-  },
-  {
-   "id": "R20",
-   "dosya": "emanet/risk.py",
-   "eski": "erken = bool(en and toplam >= ANAHTAR_MIN and en[1] / toplam >= ANAHTAR_PAY)",
-   "yeni": "erken = False",
-   "kural": "Yeni sistemde bilgi tek kişide toplanıyorsa erken uyarı"
-  },
-  {
-   "id": "R21",
-   "dosya": "emanet/risk.py",
-   "eski": "eski=gun is not None and gun > TAZELIK_GUN",
-   "yeni": "eski=False",
-   "kural": "14 gün veri gelmezse bayat uyarısı"
-  },
-  {
-   "id": "R22",
-   "dosya": "emanet/risk.py",
-   "eski": "sonuc.sort(key=lambda r: (-r[\"puan\"], -r[\"toplam_cozum\"], r[\"ad\"]))",
-   "yeni": "sonuc.sort(key=lambda r: (-r[\"puan\"], r[\"toplam_cozum\"], r[\"ad\"]))",
-   "kural": "Eşit puanda çok çağrılı konu önce"
-  },
-  {
-   "id": "U01",
-   "dosya": "emanet/usta.py",
-   "eski": "baslangic<=? AND bitis>=?",
-   "yeni": "baslangic<=? AND bitis>?",
-   "kural": "İznin son günü de izinlidir"
-  },
-  {
-   "id": "U02",
-   "dosya": "emanet/usta.py",
-   "eski": "    if not cirak_modu_acik(con) or aciliyet >= 3:",
-   "yeni": "    if not cirak_modu_acik(con):",
-   "kural": "Acil çağrı çırağa verilmez"
-  },
-  {
-   "id": "U03",
-   "dosya": "emanet/usta.py",
-   "eski": "    if kat[\"kritiklik\"] >= 3 and not devralan:\n        return None\n",
-   "yeni": "",
-   "kural": "Kritik konu çırağa verilmez",
-   "denk": "aynı kural çırak adayı süzgecinde de yazılı (kat.kritiklik < 3)"
-  },
-  {
-   "id": "U04",
-   "dosya": "emanet/usta.py",
-   "eski": "    if not ustalar:\n        return None     # yanında bilen yoksa çırağa verilmez\n",
-   "yeni": "    if not ustalar:\n        ustalar = adaylar\n",
-   "kural": "Yanında bilen yoksa çırağa verilmez"
-  },
-  {
-   "id": "U05",
-   "dosya": "emanet/usta.py",
-   "eski": "and acik.get(u[\"id\"], 0) < CIRAK_ACIK_SINIR]",
-   "yeni": "]",
-   "kural": "Çırağa aynı anda en çok 2 açık çağrı"
-  },
-  {
-   "id": "U06",
-   "dosya": "emanet/usta.py",
-   "eski": "adaylar = [u for u in musait if u[\"vardiya\"] == vardiya] or musait",
-   "yeni": "adaylar = musait",
-   "kural": "Vardiyada olan varken başkasına atanmaz"
-  },
-  {
-   "id": "U07",
-   "dosya": "emanet/usta.py",
-   "eski": "if tesiste:\n            adaylar = tesiste",
-   "yeni": "if tesiste:\n            pass",
-   "kural": "Yerinde iş tesistekine gider"
-  },
-  {
-   "id": "U08",
-   "dosya": "emanet/usta.py",
-   "eski": "    if len(g) < 3:\n",
-   "yeni": "    if False:\n",
-   "kural": "İzinli kişiye vermek gerekçe ister"
-  },
-  {
-   "id": "U09",
-   "dosya": "emanet/usta.py",
-   "eski": "if not u.get(\"koordinator\") and u[\"id\"] not in (haric or set())]",
-   "yeni": "if u[\"id\"] not in (haric or set())]",
-   "kural": "Müdüre doğrudan çağrı atanmaz"
-  },
-  {
-   "id": "U10",
-   "dosya": "emanet/usta.py",
-   "eski": "    if kategori_id is None and oneri[\"soru_gerekli\"]:",
-   "yeni": "    if False:",
-   "kural": "Konu belirsizse sorulur, sessizce açılmaz"
-  },
-  {
-   "id": "Y01",
-   "dosya": "emanet/yetki.py",
-   "eski": "c[\"acan_birim\"] == k[\"acan_birim\"])",
-   "yeni": "True)",
-   "kural": "Aynı adlı ama başka bölümden kişi çağrıyı göremez"
-  },
-  {
-   "id": "Y02",
-   "dosya": "emanet/yetki.py",
-   "eski": "    elif k[\"rol\"] == U:\n        ok = bool(k.get(\"kisi_id\")) and c[\"atanan_kisi_id\"] == k[\"kisi_id\"]",
-   "yeni": "    elif k[\"rol\"] == U:\n        ok = ekipte",
-   "kural": "Uzman yalnız kendi çağrısında işlem yapar"
-  },
-  {
-   "id": "Y03",
-   "dosya": "emanet/yetki.py",
-   "eski": "        raise PermissionError(__('Kendi talebini onaylayamazsın; onayı sistem yöneticisi verir.') if durum == \"sef_kendi\"\n                              else __('Kendi talebini onaylayamazsın.'))",
-   "yeni": "        pass",
-   "kural": "Kimse kendi talebini onaylayamaz"
-  },
-  {
-   "id": "Y04",
-   "dosya": "emanet/yetki.py",
-   "eski": "if not p or p[1] < time.time():",
-   "yeni": "if not p:",
-   "kural": "Oturum süresi dolunca kapanır"
-  },
-  {
-   "id": "Y05",
-   "dosya": "emanet/yetki.py",
-   "eski": "return k if k and k[\"aktif\"] and str(k[\"oturum_surumu\"]) == surum else None",
-   "yeni": "return k if k and k[\"aktif\"] else None",
-   "kural": "Şifre değişince eski oturumlar düşer"
-  },
-  {
-   "id": "Y06",
-   "dosya": "emanet/yetki.py",
-   "eski": "    if k[\"rol\"] == T and k.get(\"bolum_sefi\"):\n        satir",
-   "yeni": "    if k[\"rol\"] in (T, L) and (k.get(\"bolum_sefi\") or k[\"rol\"] == L):\n        satir",
-   "kural": "BT lideri onay listesi görmez",
-   "denk": "liderin cevaplama yetkisi mesaj_denetle'de ayrıca denetleniyor"
-  },
-  {
-   "id": "Y07",
-   "dosya": "emanet/yetki.py",
-   "eski": "    return rol == Y\n\n\n# ---",
-   "yeni": "    return rol in (L, Y)\n\n\n# ---",
-   "kural": "Kuralı yazılmamış uç yalnız yöneticiye açık"
-  },
-  {
-   "id": "Y08",
-   "dosya": "emanet/yetki.py",
-   "eski": "    if not (k[\"rol\"] == L and r[\"birim_id\"] == k.get(\"ekip\")):",
-   "yeni": "    if k[\"rol\"] != L:",
-   "kural": "Lider başka ekibin konu süresini değiştiremez"
-  },
-  {
-   "id": "Y09",
-   "dosya": "emanet/yetki.py",
-   "eski": "if k and k[\"aktif\"] and",
-   "yeni": "if k and",
-   "kural": "Kapatılan hesabın açık oturumu düşer"
-  },
-  {
-   "id": "Y10",
-   "dosya": "emanet/yetki.py",
-   "eski": "depo = \" AND (c.lokasyon_id IS NULL OR c.lokasyon_id=?)\" if k.get(\"lokasyon_id\") else \"\"",
-   "yeni": "depo = \" AND (c.lokasyon_id IS NULL OR c.lokasyon_id=? OR 1)\" if k.get(\"lokasyon_id\") else \"\"",
-   "kural": "Lider başka deponun listesini görmez"
-  },
-  {
-   "id": "N01",
-   "dosya": "emanet/yonlendirme.py",
-   "eski": "    if onceki >= 1:",
-   "yeni": "    if onceki >= 2:",
-   "kural": "İkinci aktarım müdüre gider"
-  },
-  {
-   "id": "N02",
-   "dosya": "emanet/yonlendirme.py",
-   "eski": "haric={gonderen_id} if gonderen_id else None",
-   "yeni": "haric=None",
-   "kural": "Aktarılan çağrı gönderene dönmez"
-  },
-  {
-   "id": "N03",
-   "dosya": "emanet/yonlendirme.py",
-   "eski": "AND aktif=1 AND koordinator=0 AND birim_id IN \"",
-   "yeni": "AND koordinator=0 AND birim_id IN \"",
-   "kural": "Müdür ayrılmış kişiye çağrı veremez"
-  },
-  {
-   "id": "N04",
-   "dosya": "emanet/yonlendirme.py",
-   "eski": "or (r[\"kod\"], r[\"belirti\"], r[\"yeni_alan\"]) in reddedilen",
-   "yeni": "",
-   "kural": "Reddedilen kural önerisi yeniden çıkmaz"
-  },
-  {
-   "id": "N05",
-   "dosya": "emanet/yonlendirme.py",
-   "eski": "        if oran is not None and oran < ONERI_ORAN:\n            continue\n",
-   "yeni": "",
-   "kural": "Oran %30'un altındaysa kural önerilmez"
-  },
-  {
-   "id": "T01",
-   "dosya": "emanet/takvim.py",
-   "eski": "gun not in izin_gunleri.get(k, ()) and ",
-   "yeni": "",
-   "kural": "İzinli güne eğitim konmaz"
-  },
-  {
-   "id": "T02",
-   "dosya": "emanet/takvim.py",
-   "eski": "+ sure <= sinir(hafta, k) + 1e-9",
-   "yeni": "<= sinir(hafta, k) + 1e-9",
-   "kural": "Haftalık eğitim sınırı aşılmaz"
-  },
-  {
-   "id": "T03",
-   "dosya": "emanet/takvim.py",
-   "eski": "gun_sira = max(gun_sira, adim_son[s[\"onceki\"]] + 1)",
-   "yeni": "pass",
-   "kural": "Taslak bitmeden düzeltme olmaz"
-  }
+  {"id": "R01", "dosya": "emanet/risk.py", "eski": "PENCERE_GUN = 90", "yeni": "PENCERE_GUN = 60", "kural": "Risk son 90 güne bakar", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_emanet.py"},
+  {"id": "R02", "dosya": "emanet/risk.py", "eski": "YETKIN_ESIGI = 3\n", "yeni": "YETKIN_ESIGI = 4\n", "kural": "Üç çözümle bilen sayılır", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kiyas_gercek.py"},
+  {"id": "R03", "dosya": "emanet/risk.py", "eski": "2: 0.5, 3: 0.2}", "yeni": "2: 0.5, 3: 0.5}", "kural": "3 bilen varsa yedek riski 0,2", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kiyas_gercek.py"},
+  {"id": "R04", "dosya": "emanet/risk.py", "eski": "KIRMIZI, SARI = 60, 35", "yeni": "KIRMIZI, SARI = 65, 35", "kural": "Kırmızı sınırı 60", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "R05", "dosya": "emanet/risk.py", "eski": "\"kirmizi\" if puan >= KIRMIZI", "yeni": "\"kirmizi\" if puan > KIRMIZI", "kural": "Tam 60 puan kırmızıdır", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "R06", "dosya": "emanet/risk.py", "eski": "{1: 0.6, 2: 0.8, 3: 1.0}", "yeni": "{1: 0.8, 2: 0.8, 3: 1.0}", "kural": "Kritiklik 1 çarpanı 0,6", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_emanet.py"},
+  {"id": "R07", "dosya": "emanet/risk.py", "eski": "if (toplam and yetkin) else 1.0", "yeni": "if toplam else 1.0", "kural": "Düzenli çözen yoksa yoğunlaşma en yüksek sayılır", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_cok_goz.py"},
+  {"id": "R08", "dosya": "emanet/risk.py", "eski": "yog = max(yog, yog_taban)", "yeni": "yog = yog", "kural": "Kişi gidince yoğunlaşma iyileşmiş sayılmaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_emanet.py"},
+  {"id": "R09", "dosya": "emanet/risk.py", "eski": "* (1 - oto_payi) + A_KART", "yeni": "+ A_KART", "kural": "Otomasyon payı bağımlılığı düşürür", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_degisim.py"},
+  {"id": "R10", "dosya": "emanet/risk.py", "eski": "return toplam < SEYREK_ESIK and kritiklik < 3", "yeni": "return toplam < SEYREK_ESIK", "kural": "Nadir ama kritik konu seyrek sayılıp gizlenmez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_cok_goz.py"},
+  {"id": "R11", "dosya": "emanet/risk.py", "eski": "AND bagli=0 AND kapanis<=? AND kapanis>=? \"", "yeni": "AND kapanis<=? AND kapanis>=? \"", "kural": "Toplu arızaya bağlı çağrılar çözüm sayılmaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_toplu_cihaz_vardiya.py"},
+  {"id": "R12", "dosya": "emanet/risk.py", "eski": "\"WHERE p.aktif=1 OR (? AND p.cikis>?) ORDER BY p.id\"", "yeni": "\"WHERE p.aktif=1 OR (? AND p.cikis>?) OR 1 ORDER BY p.id\"", "kural": "Ayrılan kişi bilen sayılmaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_degisim.py"},
+  {"id": "R13", "dosya": "emanet/risk.py", "eski": "if gun < PRATIK_KAYBI_GUN:", "yeni": "if gun < 0:", "kural": "60 gün geçmeden pratiği kalmadı denmez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "R14", "dosya": "emanet/risk.py", "eski": "if p != kisi_id and p in v[\"kisiler\"] and c < donem_sonu}", "yeni": "if False}", "kural": "Ya giderse: ayrılmak üzere olan yedek sayılmaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_cok_goz.py"},
+  {"id": "R15", "dosya": "emanet/risk.py", "eski": "carpan = 1.1 if y[\"yetkin_sayisi\"] >= 1 else (1.5 if k[\"kart_var\"] else 2.5)", "yeni": "carpan = 1.1 if y[\"yetkin_sayisi\"] >= 1 else (2.5 if k[\"kart_var\"] else 1.5)", "kural": "Yazılı çözüm varsa bekleme daha az", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "R16", "dosya": "emanet/risk.py", "eski": "beklenen = (toplam + v[\"ayrilan\"][k[\"id\"]]) / PENCERE_GUN", "yeni": "beklenen = toplam / PENCERE_GUN", "kural": "Ayrılanların çağrıları da gelmeye devam eder", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_cok_goz.py"},
+  {"id": "R17", "dosya": "emanet/risk.py", "eski": "kizaran = [e[\"ad\"] for e in etkilenen if e[\"seviye_sonra\"] == \"kirmizi\" and e[\"seviye_once\"] != \"kirmizi\"]", "yeni": "kizaran = [e[\"ad\"] for e in etkilenen if e[\"seviye_sonra\"] == \"kirmizi\"]", "kural": "Kırmızıya dönen listesinde zaten kırmızı olan yer almaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "R18", "dosya": "emanet/risk.py", "eski": "                   and p[\"id\"] not in giden]", "yeni": "                   ]", "kural": "Ayrılacak kişiye eğitim verilmez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "R19", "dosya": "emanet/risk.py", "eski": "w = birim(s[\"saat\"])", "yeni": "w = birim(s[\"saat\"]) - 1", "kural": "Plan saat bütçesini aşmaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_emanet.py"},
+  {"id": "R20", "dosya": "emanet/risk.py", "eski": "erken = bool(en and toplam >= ANAHTAR_MIN and en[1] / toplam >= ANAHTAR_PAY)", "yeni": "erken = False", "kural": "Yeni sistemde bilgi tek kişide toplanıyorsa erken uyarı", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_degisim.py"},
+  {"id": "R21", "dosya": "emanet/risk.py", "eski": "eski=gun is not None and gun > TAZELIK_GUN", "yeni": "eski=False", "kural": "14 gün veri gelmezse bayat uyarısı", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_degisim.py"},
+  {"id": "R22", "dosya": "emanet/risk.py", "eski": "sonuc.sort(key=lambda r: (-r[\"puan\"], -r[\"toplam_cozum\"], r[\"ad\"]))", "yeni": "sonuc.sort(key=lambda r: (-r[\"puan\"], r[\"toplam_cozum\"], r[\"ad\"]))", "kural": "Eşit puanda çok çağrılı konu önce", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kiyas_gercek.py"},
+  {"id": "R23", "dosya": "emanet/takip.py", "eski": "r[\"en_cok_cozen\"][\"pay\"] >= 0.6", "yeni": "r[\"en_cok_cozen\"][\"pay\"] >= 0.7", "kural": "Çağrıların en az %60'ı tek kişideyse yedeği yok uyarısı çıkar", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "R24", "dosya": "emanet/takip.py", "eski": "r[\"seviye\"] == \"kirmizi\" and r[\"yetkin_sayisi\"] <= 1", "yeni": "r[\"seviye\"] == \"kirmizi\" and r[\"yetkin_sayisi\"] <= 2", "kural": "İki bilen varsa yedeği yok denmez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "R25", "dosya": "emanet/takip.py", "eski": ">= 0.6 and not r[\"yeni_konu\"]", "yeni": ">= 0.6 or not r[\"yeni_konu\"]", "kural": "Yedeği yok uyarısı yeni sistemin erken uyarısını tekrarlamaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "U01", "dosya": "emanet/usta.py", "eski": "baslangic<=? AND bitis>=?", "yeni": "baslangic<=? AND bitis>?", "kural": "İznin son günü de izinlidir", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "U02", "dosya": "emanet/usta.py", "eski": "    if not cirak_modu_acik(con) or aciliyet >= 3:", "yeni": "    if not cirak_modu_acik(con):", "kural": "Acil çağrı çırağa verilmez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_degisim.py"},
+  {"id": "U03", "dosya": "emanet/usta.py", "eski": "    if kat[\"kritiklik\"] >= 3 and not devralan:\n        return None\n", "yeni": "", "kural": "Kritik konu çırağa verilmez", "denk": "aynı kural çırak adayı süzgecinde de yazılı (kat.kritiklik < 3)", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "U04", "dosya": "emanet/usta.py", "eski": "    if not ustalar:\n        return None     # yanında bilen yoksa çırağa verilmez\n", "yeni": "    if not ustalar:\n        ustalar = adaylar\n", "kural": "Yanında bilen yoksa çırağa verilmez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "U05", "dosya": "emanet/usta.py", "eski": "and acik.get(u[\"id\"], 0) < CIRAK_ACIK_SINIR]", "yeni": "]", "kural": "Çırağa aynı anda en çok 2 açık çağrı", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "U06", "dosya": "emanet/usta.py", "eski": "adaylar = [u for u in musait if u[\"vardiya\"] == vardiya] or musait", "yeni": "adaylar = musait", "kural": "Vardiyada olan varken başkasına atanmaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_emanet.py"},
+  {"id": "U07", "dosya": "emanet/usta.py", "eski": "if tesiste:\n            adaylar = tesiste", "yeni": "if tesiste:\n            pass", "kural": "Yerinde iş tesistekine gider", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "U08", "dosya": "emanet/usta.py", "eski": "    if len(g) < 3:\n", "yeni": "    if False:\n", "kural": "İzinli kişiye vermek gerekçe ister", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kararlar.py"},
+  {"id": "U09", "dosya": "emanet/usta.py", "eski": "if not u.get(\"koordinator\") and u[\"id\"] not in (haric or set())]", "yeni": "if u[\"id\"] not in (haric or set())]", "kural": "Müdüre doğrudan çağrı atanmaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "U10", "dosya": "emanet/usta.py", "eski": "    if kategori_id is None and oneri[\"soru_gerekli\"]:", "yeni": "    if False:", "kural": "Konu belirsizse sorulur, sessizce açılmaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_emanet.py"},
+  {"id": "Y01", "dosya": "emanet/yetki.py", "eski": "c[\"acan_birim\"] == k[\"acan_birim\"])", "yeni": "True)", "kural": "Aynı adlı ama başka bölümden kişi çağrıyı göremez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "Y02", "dosya": "emanet/yetki.py", "eski": "    elif k[\"rol\"] == U:\n        ok = bool(k.get(\"kisi_id\")) and c[\"atanan_kisi_id\"] == k[\"kisi_id\"]", "yeni": "    elif k[\"rol\"] == U:\n        ok = ekipte", "kural": "Uzman yalnız kendi çağrısında işlem yapar", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_yetki.py"},
+  {"id": "Y03", "dosya": "emanet/yetki.py", "eski": "        raise PermissionError(__('Kendi talebini onaylayamazsın; onayı sistem yöneticisi verir.') if durum == \"sef_kendi\"\n                              else __('Kendi talebini onaylayamazsın.'))", "yeni": "        pass", "kural": "Kimse kendi talebini onaylayamaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kararlar.py"},
+  {"id": "Y04", "dosya": "emanet/yetki.py", "eski": "if not p or p[1] < time.time():", "yeni": "if not p:", "kural": "Oturum süresi dolunca kapanır", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "Y05", "dosya": "emanet/yetki.py", "eski": "return k if k and k[\"aktif\"] and str(k[\"oturum_surumu\"]) == surum else None", "yeni": "return k if k and k[\"aktif\"] else None", "kural": "Şifre değişince eski oturumlar düşer", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_yetki.py"},
+  {"id": "Y06", "dosya": "emanet/yetki.py", "eski": "    if k[\"rol\"] == T and k.get(\"bolum_sefi\"):\n        satir", "yeni": "    if k[\"rol\"] in (T, L) and (k.get(\"bolum_sefi\") or k[\"rol\"] == L):\n        satir", "kural": "BT lideri onay listesi görmez", "denk": "liderin cevaplama yetkisi mesaj_denetle'de ayrıca denetleniyor", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "Y07", "dosya": "emanet/yetki.py", "eski": "    return rol == Y\n\n\n# ---", "yeni": "    return rol in (L, Y)\n\n\n# ---", "kural": "Kuralı yazılmamış uç yalnız yöneticiye açık", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_yetki.py"},
+  {"id": "Y08", "dosya": "emanet/yetki.py", "eski": "    if not (k[\"rol\"] == L and r[\"birim_id\"] == k.get(\"ekip\")):", "yeni": "    if k[\"rol\"] != L:", "kural": "Lider başka ekibin konu süresini değiştiremez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kararlar.py"},
+  {"id": "Y09", "dosya": "emanet/yetki.py", "eski": "if k and k[\"aktif\"] and", "yeni": "if k and", "kural": "Kapatılan hesabın açık oturumu düşer", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "Y10", "dosya": "emanet/yetki.py", "eski": "depo = \" AND (c.lokasyon_id IS NULL OR c.lokasyon_id=?)\" if k.get(\"lokasyon_id\") else \"\"", "yeni": "depo = \" AND (c.lokasyon_id IS NULL OR c.lokasyon_id=? OR 1)\" if k.get(\"lokasyon_id\") else \"\"", "kural": "Lider başka deponun listesini görmez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_yetki.py"},
+  {"id": "N01", "dosya": "emanet/yonlendirme.py", "eski": "    if onceki >= 1:", "yeni": "    if onceki >= 2:", "kural": "İkinci aktarım müdüre gider", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_yonlendirme.py"},
+  {"id": "N02", "dosya": "emanet/yonlendirme.py", "eski": "haric={gonderen_id} if gonderen_id else None", "yeni": "haric=None", "kural": "Aktarılan çağrı gönderene dönmez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "N03", "dosya": "emanet/yonlendirme.py", "eski": "AND aktif=1 AND koordinator=0 AND birim_id IN \"", "yeni": "AND koordinator=0 AND birim_id IN \"", "kural": "Müdür ayrılmış kişiye çağrı veremez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "N04", "dosya": "emanet/yonlendirme.py", "eski": "or (r[\"kod\"], r[\"belirti\"], r[\"yeni_alan\"]) in reddedilen", "yeni": "", "kural": "Reddedilen kural önerisi yeniden çıkmaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "N05", "dosya": "emanet/yonlendirme.py", "eski": "        if oran is not None and oran < ONERI_ORAN:\n            continue\n", "yeni": "", "kural": "Oran %30'un altındaysa kural önerilmez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"},
+  {"id": "T01", "dosya": "emanet/takvim.py", "eski": "gun not in izin_gunleri.get(k, ()) and ", "yeni": "", "kural": "İzinli güne eğitim konmaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_cok_goz.py"},
+  {"id": "T02", "dosya": "emanet/takvim.py", "eski": "+ sure <= sinir(hafta, k) + 1e-9", "yeni": "<= sinir(hafta, k) + 1e-9", "kural": "Haftalık eğitim sınırı aşılmaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_takvim.py"},
+  {"id": "T03", "dosya": "emanet/takvim.py", "eski": "gun_sira = max(gun_sira, adim_son[s[\"onceki\"]] + 1)", "yeni": "pass", "kural": "Taslak bitmeden düzeltme olmaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_kural_sinirlari.py"}
  ]
 }
