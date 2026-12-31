@@ -546,9 +546,10 @@ Sorular:
 - **Konteyner:** salt okunur kök, yazma yalnız `/veri` birimine ve 64 MB `/tmp`'ye; `cap_drop: ALL`,
   `no-new-privileges`, 768 MB bellek, 128 süreç, kayıt sınırı. Port açılmaz; Caddy ortak `web`
   ağından `emanet:8000`'e iletir.
-- **Başlatma:** `python -m emanet` (uvicorn, vekil başlıklarını yorumlamaz). İşçi sayısı `EMANET_ISCI`
-  (varsayılan 1, en çok 8; `__main__.py` → `isci_sayisi`). MCP açıksa (`EMANET_MCP=1`) her zaman tek işçi:
-  MCP oturumları süreç belleğinde tutulur, ikinci işçiye düşen istek oturumu bulamaz.
+- **Başlatma:** `python -m emanet` (uvicorn, vekil başlıklarını yorumlamaz). Her zaman tek süreç
+  (`__main__.py` → `isci_sayisi`; `EMANET_ISCI` 31 Aralık 2026'dan beri okunmaz, 1'den büyükse uyarı yazılır). Neden:
+  çok süreçte ilk açılışta veri üretimi çakışıyordu (sunucu açılmıyordu), hesap kilidi ve hız sınırı süreç başınaydı, MCP
+  oturumları süreç belleğinde. Hızlı HTTP katmanı (httptools, uvloop), erişim günlüğü yok, yanıtlar `hizli_json.py` ile.
 - **Yoğunluk:** `/api` istekleri API kapısından geçer (`kapi.py`): aynı anda 32 iş + 6 giriş, fazlası olay döngüsünde
   bekler, 20 sn (giriş 45 sn) sonra 503. İş parçacığı havuzu 48; 10'u hep statik dosya ve sağlık denetimine kalır.
   uvicorn bağlantı sınırı (`EMANET_BAGLANTI`, 4000) yalnız emniyet: eski 200'lük sınır boştaki keep-alive
@@ -699,8 +700,8 @@ belirleyici sözcükleri yazıyor; emin olmadığında soruyor. Risk puanı ise 
 15c. Ekran değişince bekleyen `api()` çağrısı `Eskidi` fırlatır ve sayfa yazılmaz. Önceden "Ya giderse" içindeki boş
     `catch` bunu yutup eski sonucu yeni ekrana (eğitim planı) yazıyordu; artık `Eskidi` geri fırlatılır, hata iletisi
     gösteren `catch`'ler de onu sessizce geçer. Koruma: `tests/test_ekran_yarisi.py` yanıtı 1,5 sn geciktirip dener.
-18b. `.env`'de `EMANET_ISCI=2` ve compose'da `mem_limit: 1g` (model önbelleği süreç başınadır). MCP açıksa uygulama
-    tek işçiyle başlar: MCP oturumları süreç içinde tutulur, başka işçiye düşen istek oturumu bulamazdı.
+18b. Tek süreç çalışır; `EMANET_ISCI` okunmaz (31 Aralık 2026: 2 işçide boş veritabanında sunucu açılmıyordu, hesap
+    kilidi ve hız sınırı süreç başına sayılıyordu). `.env`'de kalan satır açılışta uyarı yazdırır.
 18c. Veri yeniden üretilince kap çıktısına "Gece sıfırlaması: …" satırı düşer; `docker logs emanet | grep "Gece sıfırlaması"`
     her gün bir satır göstermeli. Önceden sıfırlama sessizdi, pilot ölçütünü kanıtlayan kayıt yoktu.
 18d. Kap 9 Aralık'ta planlı durdurmayla yeniden kuruldu; `RestartCount 0` yalnız sonrasını gösteriyordu, önceki dönem
