@@ -563,7 +563,7 @@ Sorular:
 Sorular:
 17. Bu proje neden GitHub Pages ya da Cloudflare Workers'ta değil de VPS'te?
 18. Sunucu yeniden başlarsa veri kaybolur mu, önemli mi?
-18b. 200'den fazla eşzamanlı kullanıcı beklenen kurumda işçi sayısını nasıl artırırsın, MCP açıksa neden artmaz?
+18b. 200'den fazla eşzamanlı kullanıcı beklenen kurumda neden işçi sayısı artırılmaz, kapasite nereden geldi?
 18c. Gece sıfırlamasının her gün çalıştığını neyle gösterirsin?
 18d. Pilot ölçüt 1 (14 gün kararlılık) "sağlandı" sayıldı; hangi kanıt eksikti ve ders neydi?
 
@@ -701,7 +701,8 @@ belirleyici sözcükleri yazıyor; emin olmadığında soruyor. Risk puanı ise 
     `catch` bunu yutup eski sonucu yeni ekrana (eğitim planı) yazıyordu; artık `Eskidi` geri fırlatılır, hata iletisi
     gösteren `catch`'ler de onu sessizce geçer. Koruma: `tests/test_ekran_yarisi.py` yanıtı 1,5 sn geciktirip dener.
 18b. Tek süreç çalışır; `EMANET_ISCI` okunmaz (31 Aralık 2026: 2 işçide boş veritabanında sunucu açılmıyordu, hesap
-    kilidi ve hız sınırı süreç başına sayılıyordu). `.env`'de kalan satır açılışta uyarı yazdırır.
+    kilidi ve hız sınırı süreç başına sayılıyordu). `.env`'de kalan satır açılışta uyarı yazdırır. Kapasite istek başına
+    işlemciden geldi: httptools ve uvloop, erişim günlüğü kapalı, yanıtlar `hizli_json` ile (çöküş eşiği ~900 → ~1500 istek/sn).
 18c. Veri yeniden üretilince kap çıktısına "Gece sıfırlaması: …" satırı düşer; `docker logs emanet | grep "Gece sıfırlaması"`
     her gün bir satır göstermeli. Önceden sıfırlama sessizdi, pilot ölçütünü kanıtlayan kayıt yoktu.
 18d. Kap 9 Aralık'ta planlı durdurmayla yeniden kuruldu; `RestartCount 0` yalnız sonrasını gösteriyordu, önceki dönem
