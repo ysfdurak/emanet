@@ -217,7 +217,8 @@ def test_tek_kisiye_kalanlar(con):
 
 def test_gh033_risk_ve_model_ciktisi_veri_kaynagi_ve_insan_onayi_tasir():
     """Denetim GH-033: sentetik veriyle üretilen risk ve model başarısı gerçek kurum performansı gibi sunulmaz."""
-    from emanet import mcp_sunucu
+    from emanet import api, mcp_sunucu
+    api.gunluk_kontrol()   # demo verisi: eskiden başka bir test dosyasının önce koşmuş olmasına bağlıydı
     r = mcp_sunucu.risk_haritasi()
     assert r["veri"]["tur"] in ("sentetik", "kurum")
     assert "öneri" in r["veri"]["not"] and "yönetici" in r["veri"]["not"]

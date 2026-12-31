@@ -10,9 +10,15 @@ concurrency:
   group: test-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  test:
+  # Takım tek işte 15-20 dk sürüyordu, sınır 20 (31 Aralık 2026: bir koşu 19 dk 34 sn). Dosyalar sırayla iki parçaya bölünür;
+  # yeni test dosyası kendiliğinden bir parçaya düşer. Her dosya tek başına da geçer (tests/test_sira_bagimsiz.py).
+  birim:
     runs-on: ubuntu-latest
     timeout-minutes: 20   # portföy kuralı: iş başına 20 dk
+    strategy:
+      fail-fast: false
+      matrix:
+        parca: [0, 1]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -26,7 +32,19 @@ jobs:
         env:
           TARAYICI_TESTI_ZORUNLU: "1"   # CI'da Chromium yoksa tarayıcı testleri atlanmaz, düşer
           ATLAMA_YASAK: "1"   # atlanan her test başarısız (sunucu açılmadı, modül yok, veride kayıt yok): tests/conftest.py
-        run: python -m pytest -q --ignore=tests/test_ekran.py   # ekran testi ayrı işte (aşağıda)
+        run: |
+          ls tests/test_*.py | grep -v '^tests/test_ekran.py$' | awk 'NR % 2 == ${{ matrix.parca }}' > parca.txt   # ekran testi ayrı işte (aşağıda)
+          [ -s parca.txt ] || { echo "test dosyası bulunamadı"; exit 1; }
+          python -m pytest -q --durations=10 $(cat parca.txt)
+  duman:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: pip install --require-hashes -r requirements-dev.txt && python -m playwright install chromium
       # Gece yük testi ve kullanıcı gibi deneyen ajan tests/yuk/senaryo.py ile girer. Uygulama değişip senaryo eski kalınca
       # gece testi sessizce boşalıyordu (19 Aralık 2026: kurum kipindeki şifreli giriş, giriş sınırı, talep rolünde 403).
       # Rol × ekran (25 Aralık 2026): her rol menüsündeki her ekranı açar; okuma istekleri 401/403/404/5xx almamalı, ekran
@@ -55,6 +73,17 @@ jobs:
         run: node tools/ogrenme-kontrol.mjs
       - name: Bilinen açıklar (pip-audit)
         run: pip install pip-audit && pip-audit -r requirements.txt --require-hashes --disable-pip
+  # Dal koruması "test" adlı denetimi bekler. always(): parçalardan biri düşünce bu iş atlanmaz (atlanan zorunlu denetim yeşil sayılır), kırmızı olur.
+  test:
+    needs: [birim, duman]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Bütün parçalar geçti mi
+        run: |
+          echo "birim: ${{ needs.birim.result }} · duman: ${{ needs.duman.result }}"
+          [ "${{ needs.birim.result }}" = success ] && [ "${{ needs.duman.result }}" = success ]
 
   # Ekran testi tek başına bütün testlerin yarısı kadar sürüyor (yerelde 559 sn'nin 284'ü): ayrı işte aynı anda koşar (22 Aralık 2026).
   ekran:

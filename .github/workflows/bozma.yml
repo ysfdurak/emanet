@@ -1,0 +1,21 @@
+# Bozma testi: iş kuralları (tests/bozma.json) tek tek bilerek bozulur, testler kırmızı olmalı; her hafta kodda rastgele yerler de denenir.
+# Araç ve gerekçe: ysfdurak.com/araclar/bozma/README.md. Saat: ysfdurak.com/sunucu/tetik/takvim.txt; aşağıdaki cron yedektir.
+name: Bozma testi
+on:
+  workflow_dispatch:
+  pull_request:   # kural listesi değişince PR'da da koşar
+    paths: [tests/bozma.json, .github/workflows/bozma.yml]
+  schedule:
+    - cron: '13 0 * * 2' # Salı 03:13 TR = 00:13 UTC
+permissions:
+  contents: read
+concurrency:
+  group: bozma-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  bozma:
+    uses: ysfdurak/ysfdurak.com/.github/workflows/bozma.yml@main
+    with:
+      kur: pip install --require-hashes -r requirements-dev.txt
+      dilimler: '["1/4", "2/4", "3/4", "4/4"]'
+      adet: 8
