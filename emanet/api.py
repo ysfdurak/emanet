@@ -19,6 +19,7 @@ import re
 import secrets
 import sqlite3
 import time
+from collections import Counter
 from collections import OrderedDict, defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
@@ -34,6 +35,7 @@ from pydantic import BaseModel, Field
 from . import __version__, degisim, egitim, ice_aktar, katalog, ogrenme, otomasyon, risk, takip, takvim, usta, veri_uret
 from . import hizli_json, mcp_sunucu
 from .db import DB_YOLU, baglan, meta_al
+from .dil import eslesme_anahtari, gorunen
 from .gercek_ip import gercek_ip, sinir_anahtari
 from .ice_aktarma import IceAktarmaHatasi, tablo_oku, yazma_engeli
 from .otomasyon import kucult
@@ -868,6 +870,8 @@ class GirisIstek(BaseModel):
 
 class CikisIstek(BaseModel):
     ad: str = Field(min_length=3, max_length=60)
+    sicil: str | None = Field(None, max_length=20)   # aynı görünen iki etkin hesap varsa hangisi
+    hesap_no: int | None = Field(None, ge=1, le=2 ** 62)   # ekranda seçilen hesap (tanimlar: no); verildiyse yalnız o kapanır
 
 
 class DokumIstek(BaseModel):
@@ -1350,6 +1354,15 @@ def tanimlar():
     return d
 
 
+def _hesap_listesi() -> list[dict]:
+    """ikiz: aynı görünen adla birden çok etkin hesap var (çıkışta sicil sorulur). Sicil bu yanıta girmez: herkes okur,
+    parola sıfırlamada kimlik sicille doğrulanır."""
+    h = [dict(r) for r in con.execute("SELECT rowid AS no, ad, birim, gorev, durum FROM hesap ORDER BY birim, ad")]
+    say = Counter(eslesme_anahtari(x["ad"]) for x in h if x["durum"] == "aktif")
+    ikiz = lambda x: x["durum"] == "aktif" and say[eslesme_anahtari(x["ad"])] > 1
+    return [dict(x, ikiz=True) if ikiz(x) else x for x in h]
+
+
 def _tanimlar():
         return dict(
             birimler=[dict(r) for r in con.execute("SELECT * FROM birim ORDER BY id")],
@@ -1368,7 +1381,7 @@ def _tanimlar():
             ornek_metinler=[r[0][:90] for r in con.execute(
                 "SELECT c.metin FROM cagri c WHERE c.kaynak='usta' AND c.id IN (SELECT MAX(id) FROM cagri "
                 "WHERE kaynak='usta' GROUP BY kategori_id) ORDER BY c.id DESC LIMIT 6")] if yerel_mi() else [],
-            hesaplar=[dict(r) for r in con.execute("SELECT ad, birim, gorev, durum FROM hesap ORDER BY birim, ad")],
+            hesaplar=_hesap_listesi(),
             gorevler=list(katalog.GOREV_PAKETLERI),
             acan_birimler=katalog.ACAN_BIRIMLER, vardiyalar=vardiya_etiketleri(),
             lokasyonlar=[dict(r) for r in con.execute("SELECT id, ad FROM lokasyon ORDER BY id")],
@@ -1830,7 +1843,7 @@ def ise_giris(i: GirisIstek):
 @api.post("/api/otomasyon/isten-cikis")
 def isten_cikis(i: CikisIstek):
     with KILIT:
-        return otomasyon.isten_cikis(con, i.ad)
+        return otomasyon.isten_cikis(con, i.ad, i.sicil, i.hesap_no)
 
 
 # ------------------------------------------------------------------ Emanet
