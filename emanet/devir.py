@@ -359,9 +359,15 @@ def madde_isaretle(con: sqlite3.Connection, devir_id: int, kod: str, yapildi: bo
     con.commit()
 
 
+class Cakisma(ValueError):
+    """Kaydı bu ekran açıkken başkası değiştirdi: üzerine yazılmaz (sunucu 409 döner)."""
+
+
 def gorusme_kaydet(con: sqlite3.Connection, devir_id: int, soru_no: int, cevap: str, kosul: str | None = None,
-                   dogrulayan: str | None = None) -> None:
-    """Cevabı ve (verildiyse) geçerli olduğu koşulu ve doğrulayanı kaydeder; verilmeyen alan eski değerini korur."""
+                   dogrulayan: str | None = None, onceki: dict | None = None) -> None:
+    """Cevabı ve (verildiyse) geçerli olduğu koşulu ve doğrulayanı kaydeder; verilmeyen alan eski değerini korur.
+    onceki: ekranın gördüğü değerler. Ekranda değişmemiş alana dokunulmaz; değişen alanı bu arada başkası da
+    değiştirdiyse Cakisma (iki sekme ya da lider ile yönetici aynı görüşmeyi doldururken cevaplar siliniyordu)."""
     _acik_devir(con, devir_id)
     if not 0 <= soru_no < len(GORUSME_SORULARI):
         raise ValueError(__('Soru bulunamadı'))
@@ -371,9 +377,13 @@ def gorusme_kaydet(con: sqlite3.Connection, devir_id: int, soru_no: int, cevap: 
         raise ValueError(__('Koşul ve doğrulayan en fazla {0} karakter olabilir', [GORUSME_EK_SINIR]))
     g = json.loads(con.execute("SELECT gorusme FROM devir WHERE id=?", (devir_id,)).fetchone()[0] or "{}")
     eski = _cevap(g.get(str(soru_no)))
-    g[str(soru_no)] = dict(cevap=cevap.strip(),
-                           kosul=(kosul if kosul is not None else eski["kosul"]).strip(),
-                           dogrulayan=(dogrulayan if dogrulayan is not None else eski["dogrulayan"]).strip())
+    yeni = {a: (v if v is not None else eski[a]).strip() for a, v in (("cevap", cevap), ("kosul", kosul), ("dogrulayan", dogrulayan))}
+    if onceki is not None:
+        gorulen = {a: (onceki.get(a) or "").strip() for a in yeni}
+        yeni = {a: eski[a] if v == gorulen[a] else v for a, v in yeni.items()}
+        if any(yeni[a] != eski[a] and eski[a].strip() != gorulen[a] for a in yeni):
+            raise Cakisma(__('Bu soruyu ekranın açıkken başka biri değiştirdi; yazdığın kaydedilmedi.'))
+    g[str(soru_no)] = yeni
     con.execute("UPDATE devir SET gorusme=? WHERE id=?", (json.dumps(g, ensure_ascii=False), devir_id))
     con.commit()
 

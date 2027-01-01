@@ -402,6 +402,11 @@ async def deger_hatasi(_: Request, hata: ValueError):
     return JSONResponse({"detail": str(hata)}, status_code=400)
 
 
+@api.exception_handler(devir_surec.Cakisma)
+async def cakisma_hatasi(_: Request, hata: devir_surec.Cakisma):
+    return JSONResponse({"detail": str(hata)}, status_code=409)
+
+
 @api.exception_handler(OverflowError)
 async def tasma_hatasi(_: Request, hata: OverflowError):
     # 2^63 ve üstü numara SQLite'a sığmaz (hoyrat test, 18 Aralık 2026: 500 dönüyordu)
@@ -1003,6 +1008,22 @@ def oturum(i: OturumIstek, request: Request):
         return _cerezli(dict(kim=yetki.disariya(k)), jeton)
 
 
+class KullaniciOnceki(BaseModel):
+    """Düzenleme ekranının açıldığında gördüğü hesap."""
+    ad: str | None = None
+    rol: str | None = None
+    kisi_id: int | None = None
+    birim_id: int | None = None
+    acan_birim: str | None = None
+    lokasyon_id: int | None = None
+    aktif: bool = True
+    bolum_sefi: bool = False
+
+
+# Birlikte değişen alanlar: rolü bir ekranda, ekibi ötekinde değiştiren iki kayıt karışıp kimsenin istemediği yetkiyi vermesin
+KULLANICI_ALAN_GRUPLARI = (("ad",), ("aktif",), ("rol", "kisi_id", "birim_id", "acan_birim", "lokasyon_id", "bolum_sefi"))
+
+
 class KullaniciIstek(BaseModel):
     kullanici_adi: str = Field(min_length=2, max_length=60, pattern=r"^[a-z0-9._-]+$")
     ad: str = Field(min_length=2, max_length=80)
@@ -1014,6 +1035,22 @@ class KullaniciIstek(BaseModel):
     sifre: str | None = Field(None, min_length=10, max_length=200)
     aktif: bool = True
     bolum_sefi: bool = False   # çağrı açan hesabında: bölümünün yazılım ve yetki taleplerini onaylar
+    onceki: KullaniciOnceki | None = None   # düzenlemede: ekranın gördüğü değerler
+    yeni: bool = False   # "Kullanıcı ekle" formundan: var olan hesabın üzerine yazılmaz
+
+
+def _yalniz_degisen(i: KullaniciIstek, simdiki: dict) -> KullaniciIstek:
+    """Ekranda dokunulmamış alan hesabın şimdiki değerinde kalır; ikisi de değiştirdiyse 409. Eski sekmeden yapılan ad
+    düzeltmesi, arada kapatılan hesabı yeniden açıyor ve rolü geri alıyordu (1 Ocak 2027)."""
+    al = {}
+    for grup in KULLANICI_ALAN_GRUPLARI:
+        ist, gor = [getattr(i, a) for a in grup], [getattr(i.onceki, a) for a in grup]
+        var = [bool(simdiki[a]) if a in ("aktif", "bolum_sefi") else simdiki[a] for a in grup]
+        if ist == gor:
+            al.update(zip(grup, var))
+        elif var not in (gor, ist):
+            raise HTTPException(409, __('Bu hesabı ekranın açıkken başka biri değiştirdi. Kaydedilmedi; sayfayı yenileyip son hâline bakarak yeniden dene.'))
+    return i.model_copy(update=al)
 
 
 @api.get("/api/kullanicilar")
@@ -1028,8 +1065,14 @@ def kullanicilar():
 
 @api.post("/api/kullanicilar")
 def kullanici_kaydet(i: KullaniciIstek):
-    """Kullanıcı ekler ya da (aynı kullanıcı adıyla) günceller. Şifre verilmezse eskisi kalır; yenisi eski oturumları kapatır."""
+    """Kullanıcı ekler ya da (aynı kullanıcı adıyla) günceller. Şifre verilmezse eskisi kalır; yenisi eski oturumları kapatır.
+    onceki verilirse yalnız ekranda değiştirilen alanlar uygulanır."""
     with KILIT:
+        simdiki = con.execute("SELECT * FROM kullanici WHERE kullanici_adi=?", (i.kullanici_adi,)).fetchone()
+        if simdiki and i.yeni and not simdiki["demo"]:
+            raise HTTPException(409, __('Bu kullanıcı adıyla bir hesap zaten var. Listede Düzenle ile değiştirin.'))
+        if simdiki and i.onceki:
+            i = _yalniz_degisen(i, dict(simdiki))
         if i.rol in ("uzman", "lider") and not (i.kisi_id or i.birim_id):
             raise HTTPException(400, __('Destek uzmanı ve ekip lideri için kişi kaydı ya da ekip seçin.'))
         if i.rol == "talep" and not i.acan_birim:
@@ -1984,10 +2027,17 @@ class DevirMaddeIstek(BaseModel):
     yapildi: bool
 
 
+class DevirGorusmeOnceki(BaseModel):
+    cevap: str = Field(default="", max_length=4000)
+    kosul: str = Field(default="", max_length=4000)
+    dogrulayan: str = Field(default="", max_length=4000)
+
+
 class DevirGorusmeIstek(BaseModel):
     cevap: str = Field(max_length=2000)
     kosul: str | None = Field(default=None, max_length=300)        # bilgi hangi koşulda geçerli
     dogrulayan: str | None = Field(default=None, max_length=300)   # bilgiyi kim doğruladı
+    onceki: DevirGorusmeOnceki | None = None   # ekranın gördüğü değerler; yoksa (eski ekran) denetimsiz yazılır
 
 
 class DevirSahipIstek(BaseModel):
@@ -2041,7 +2091,8 @@ def devir_madde(devir_id: int, kod: str, i: DevirMaddeIstek):
 def devir_gorusme(devir_id: int, soru_no: int, i: DevirGorusmeIstek):
     with KILIT:
         _devir_yetki(devir_id)
-        devir_surec.gorusme_kaydet(con, devir_id, soru_no, i.cevap, i.kosul, i.dogrulayan)
+        devir_surec.gorusme_kaydet(con, devir_id, soru_no, i.cevap, i.kosul, i.dogrulayan,
+                                   i.onceki.model_dump() if i.onceki else None)
         return devir_surec.durum(con, devir_id)
 
 
