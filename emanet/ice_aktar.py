@@ -174,10 +174,12 @@ def yukle(con: sqlite3.Connection, metin: str, kaynak: str = "Döküm") -> dict:
     satirlar, hatalar, bilgi = oku(metin)
     cur = con.cursor()
     birim = {a: r["id"] for (a,), r in adla(con.execute("SELECT id, ad FROM birim ORDER BY id"), "ad").items()}
-    kisi = {a: r["id"] for (a,), r in adla(con.execute("SELECT id, ad FROM kisi ORDER BY id"), "ad").items()}
+    kisi = {a: r["id"] for (a,), r in adla(con.execute("SELECT id, ad, aktif FROM kisi ORDER BY id"), "ad",
+                                                  etkin=lambda r: r["aktif"]).items()}
     # Konu, birimin adıyla aranır: birimi eskiden ikiye bölünmüşse konusu iki satırdan hangisine bağlıysa orada bulunur
-    konular = con.execute("SELECT k.id, k.ad, b.ad AS birim FROM kategori k JOIN birim b ON b.id=k.birim_id ORDER BY k.id").fetchall()
-    kategori = {a: r["id"] for a, r in adla(konular, "ad", "birim").items()}
+    konular = con.execute("SELECT k.id, k.ad, b.ad AS birim, k.emeklilik IS NULL OR k.emeklilik>date('now','localtime') AS acik "
+                          "FROM kategori k JOIN birim b ON b.id=k.birim_id ORDER BY k.id").fetchall()
+    kategori = {a: r["id"] for a, r in adla(konular, "ad", "birim", etkin=lambda r: r["acik"]).items()}
     konu_sayisi = len(konular)
     yeni = Counter()
 

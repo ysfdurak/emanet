@@ -91,11 +91,12 @@ def eslesme_anahtari(metin: str) -> str:
     return re.sub(" {2,}", " ", "".join(out)).strip() or metin
 
 
-def adla(satirlar, *alanlar: str) -> dict[tuple, object]:
-    """Kayıtların eşleşme anahtarı → kayıt. Eskiden ikiye bölünmüş adda görünmez karaktersiz olan kazanır; kayıtlar değişmez."""
+def adla(satirlar, *alanlar: str, etkin=lambda r: True) -> dict[tuple, object]:
+    """Kayıtların eşleşme anahtarı → kayıt. Aynı anahtarda önce etkin olan (çalışan kişi, kapanmamış konu), sonra görünmez
+    karaktersiz olan kazanır: ayrılan kayda yazılan yeni satır çalışanın payını düşürüyordu. Kayıtlar değişmez."""
     ikili = [(tuple(r[a] for a in alanlar), r) for r in satirlar]
     ikili = [(tuple(map(eslesme_anahtari, ham)), ham, r) for ham, r in ikili]
-    return {k: r for k, ham, r in sorted(ikili, key=lambda x: sum(map(str.__eq__, x[0], x[1])))}
+    return {k: r for k, ham, r in sorted(ikili, key=lambda x: (bool(etkin(x[2])), sum(map(str.__eq__, x[0], x[1]))))}
 
 
 def kisalt(metin: str, n: int) -> str:

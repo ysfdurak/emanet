@@ -41,7 +41,7 @@ import sqlite3
 from datetime import datetime, timedelta
 
 from . import katalog as K
-from .dil import gorunen, sayi, tam, yuvarla
+from .dil import eslesme_anahtari, gorunen, sayi, tam, yuvarla
 from .ogrenme import kucult as _kucult, ortanca_dk
 
 
@@ -168,13 +168,21 @@ def _mesaj(con, o: dict | None, cagri_id, kime: str, rol: str, tur: str, metin: 
     return cur.lastrowid
 
 
+def hesaplari_bul(con, ad: str) -> list[dict]:
+    """Bu adla görünen bütün hesaplar (dil.eslesme_anahtari). Kişi hesaba yalnız buradan eşlenir: ham adla arayınca görünmez
+    karakterli ikinci hesap görülmüyor, işten çıkan kişinin hesabı açık kalıyordu (1 Ocak 2027). Önce etkin, sonra görünmez karaktersiz olan gelir."""
+    k = eslesme_anahtari(ad)
+    out = [dict(r, roller=json.loads(r["roller"]), yazilimlar=json.loads(r["yazilimlar"]))
+           for r in con.execute("SELECT * FROM hesap ORDER BY rowid") if eslesme_anahtari(r["ad"]) == k]
+    return sorted(out, key=lambda h: (h["durum"] != "aktif", h["ad"] != k))
+
+
 def _hesap(con, ad: str) -> dict | None:
-    r = con.execute("SELECT * FROM hesap WHERE ad=?", (ad,)).fetchone()
-    if not r:
-        return None
-    d = dict(r)
-    d["roller"], d["yazilimlar"] = json.loads(d["roller"]), json.loads(d["yazilimlar"])
-    return d
+    """Çağrıyı açan kişinin hesabı: etkin hesaplar arasında birebir adlısı ya da teki; hangisi olduğu belli değilse None
+    (iş insana gider). Etkin hesap yoksa kapanmış olan."""
+    adaylar = hesaplari_bul(con, ad)
+    adaylar = [h for h in adaylar if h["durum"] == "aktif"] or adaylar[:1]
+    return adaylar[0] if len(adaylar) == 1 else next((h for h in adaylar if h["ad"] == ad), None)
 
 
 def _hesap_yaz(con, h: dict) -> None:
@@ -751,15 +759,16 @@ def _bos_no(con, sutun: str, onek: str, taban: int) -> str:
 
 
 def ise_giris(con: sqlite3.Connection, ad: str, birim: str, gorev: str) -> dict:
-    ad = " ".join(ad.split())
+    ad = " ".join(eslesme_anahtari(ad).split())
     if len(gorunen(ad)) < 5 or " " not in gorunen(ad):
         raise ValueError(__('Ad ve soyad girin'))
     if birim not in K.ACAN_KISILER:
         raise ValueError(__('Birim geçersiz'))
     if gorev not in K.GOREV_PAKETLERI:
         raise ValueError(__('Görev geçersiz'))
-    eski = _hesap(con, ad)
-    if eski and eski["durum"] == "aktif":
+    eskiler = hesaplari_bul(con, ad)
+    eski = next(iter(eskiler), None)
+    if any(h["durum"] == "aktif" for h in eskiler):
         raise ValueError(__('Bu adla aktif bir hesap zaten var'))
     paket = K.GOREV_PAKETLERI[gorev]
     o = dict(cagri_id=None, recete_kod="ISE_GIRIS", kisi=ad, durum="basladi", bilgiler=dict(birim=birim, gorev=gorev),
@@ -791,7 +800,7 @@ def ise_giris(con: sqlite3.Connection, ad: str, birim: str, gorev: str) -> dict:
     if eksik:
         _yaz(o, __('Otomasyon'), "karar", __('Lisansı olmayan yazılımlar için BT\'ye iş açılmalı: {0}', [", ".join(eksik)]), "hata")
     if eski:
-        con.execute("DELETE FROM hesap WHERE ad=?", (ad,))
+        con.execute("DELETE FROM hesap WHERE ad=?", (eski["ad"],))
     con.execute("INSERT INTO hesap(ad,birim,gorev,sicil,cihaz,roller,yazilimlar) VALUES(?,?,?,?,?,?,?)",
                 (ad, birim, gorev, sicil, cihaz, _js(roller), _js(kurulan)))
     yon = K.BIRIM_YONETICI[birim]
@@ -804,10 +813,20 @@ def ise_giris(con: sqlite3.Connection, ad: str, birim: str, gorev: str) -> dict:
     return oto_detay(con, o["id"])
 
 
-def isten_cikis(con: sqlite3.Connection, ad: str) -> dict:
-    h = _hesap(con, ad)
-    if not h or h["durum"] != "aktif":
+def isten_cikis(con: sqlite3.Connection, ad: str, sicil: str | None = None) -> dict:
+    """Ayrılan kişinin hesabını kapatır. Aynı görünen iki etkin hesap varsa tahmin edilmez: hiçbiri kapanmaz, sicil istenir."""
+    etkin = [h for h in hesaplari_bul(con, ad) if h["durum"] == "aktif"]
+    if not etkin:
         raise ValueError(__('Aktif hesap bulunamadı'))
+    sicil = gorunen(sicil)
+    secilen = [h for h in etkin if h["sicil"] == sicil] if sicil else etkin
+    liste = lambda hs: ", ".join(f"{h['sicil']} ({h['birim']}, {h['gorev']})" for h in hs)
+    if not secilen:
+        raise ValueError(__('Bu adda {0} sicilli etkin hesap yok. Hiçbir hesap kapatılmadı. Bu addaki hesaplar: {1}', [sicil, liste(etkin)]))
+    if len(secilen) > 1:
+        raise ValueError(__('Bu adla aynı görünen {0} etkin hesap var; hiçbiri kapatılmadı. Ayrılan kişinin sicilini yaz: {1}', [len(secilen), liste(secilen)]))
+    h = secilen[0]
+    ad, kalan = h["ad"], [x for x in etkin if x is not h]
     o = dict(cagri_id=None, recete_kod="ISTEN_CIKIS", kisi=ad, durum="basladi", bilgiler=dict(birim=h["birim"]),
              gunluk=[], bitis=None)
     o["id"] = con.execute("INSERT INTO oto(recete_kod,kisi,durum,bilgiler,gunluk,baslangic) VALUES(?,?,?,?,?,?)",
@@ -821,11 +840,13 @@ def isten_cikis(con: sqlite3.Connection, ad: str) -> dict:
     _yaz(o, __('Otomasyon'), "adim", __('Lisanslar havuza döndü: {0}', [", ".join(geri) or __('lisanslı yazılım yok')]), "ok")
     if h["cihaz"]:
         _yaz(o, __('Otomasyon'), "karar", __('{0} cihazının teslim alınması insana kaldı (fiziksel iş)', [h['cihaz']]), "bekliyor")
+    if kalan:
+        _yaz(o, __('Otomasyon'), "karar", __('Aynı görünen adla {0} etkin hesap açık kaldı: {1}. Aynı kişininse onu da kapat.', [len(kalan), liste(kalan)]), "bekliyor")
     h["durum"], h["roller"], h["yazilimlar"] = "kapali", [], []
     _hesap_yaz(con, h)
     _mesaj(con, o, None, K.BIRIM_YONETICI.get(h["birim"], "Birim yöneticisi"), "yonetici", "bilgi",
            __('{0} için hesaplar kapatıldı, lisanslar geri alındı.{1}', [ad, (' ' + __('{0} cihazının teslim alınması gerekiyor.', [h['cihaz']]) if h["cihaz"] else "")]))
-    o["durum"], o["bitis"] = ("kismi" if h["cihaz"] else "basarili"), _simdi()   # cihaz teslimi insanda: tamamı bitmedi
+    o["durum"], o["bitis"] = ("kismi" if h["cihaz"] or kalan else "basarili"), _simdi()   # cihaz teslimi ya da ikinci hesap insanda: tamamı bitmedi
     con.execute("UPDATE recete SET deneme=deneme+1, basari=basari+1 WHERE kod='ISTEN_CIKIS'")
     _kaydet(con, o)
     con.commit()

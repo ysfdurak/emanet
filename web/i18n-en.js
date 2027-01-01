@@ -1,4 +1,9 @@
 window.I18N_EN = {
+ "Bu adda {0} sicilli etkin hesap yok. Hiçbir hesap kapatılmadı. Bu addaki hesaplar: {1}": "No active account with this name has employee no. {0}. No account was closed. Accounts with this name: {1}",
+ "Bu adla aynı görünen {0} etkin hesap var; hiçbiri kapatılmadı. Ayrılan kişinin sicilini yaz: {1}": "{0} active accounts look the same under this name; none was closed. Enter the leaver’s employee no.: {1}",
+ "Aynı görünen adla {0} etkin hesap açık kaldı: {1}. Aynı kişininse onu da kapat.": "{0} active account(s) that look the same are still open: {1}. If they belong to the same person, close them too.",
+ "Ayrılan kişinin sicili": "Leaver’s employee no.",
+ "Aynı adla açık kalan giriş hesabı var: {0}. Ayrılan kişininse Kullanıcılar ekranından kapat.": "A sign-in account with the same name is still open: {0}. If it belongs to the leaver, close it on the Users screen.",
  "çağrı zaten kapanmıştı; aşaması düzeltildi": "the call was already closed; its stage was corrected",
  "Son çalışma günü henüz gelmedi; ayrıldı olarak kaydedilmedi. İleri tarihli ayrılık için “Devri başlat”ı kullan: kişi o güne kadar çalışır görünür.": "The last working day has not come yet, so the departure was not recorded. For a future departure use \"Start the handover\": the person stays active until that day.",
  "Sunucudan beklenmeyen bir yanıt geldi. Ağ girişi gerekiyor olabilir; bağlantını kontrol edip sayfayı yenile.": "The server sent an unexpected response. Your network may need you to sign in; check your connection and reload the page.",
