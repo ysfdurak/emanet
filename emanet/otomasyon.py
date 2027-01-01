@@ -829,7 +829,7 @@ def _giris_hesabini_kapat(con, o, h: dict) -> None:
         if not k["aktif"] or k["kullanici_adi"] != _sicil_ka(h) or yetki.son_yonetici_mi(con, k["kullanici_adi"]):
             continue
         con.execute("UPDATE kullanici SET aktif=0, oturum_surumu=oturum_surumu+1 WHERE kullanici_adi=?", (k["kullanici_adi"],))
-        yetki.kayit(con, (yetki.kim() or {}).get("kullanici_adi") or "sistem", k["kullanici_adi"], "ayrildi", "işten çıkış: kullanıcı adı ve ad sicille eşleşti; hesap kapandı")
+        yetki.kayit(con, (yetki.kim() or {}).get("kullanici_adi") or "sistem", k["kullanici_adi"], "ayrildi", __('işten çıkış: kullanıcı adı ve ad sicille eşleşti; hesap kapandı'))
         _yaz(o, __('Otomasyon'), "adim", __('Emanet giriş hesabı kapatıldı, açık oturumları düştü: {0}', [k["kullanici_adi"]]), "ok")
 
 

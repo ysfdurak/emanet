@@ -1,5 +1,6 @@
 window.I18N_EN = {
  "{0} ({1}, {2}, hesap no {3})": "{0} ({1}, {2}, account no. {3})",
+ "işten çıkış: kullanıcı adı ve ad sicille eşleşti; hesap kapandı": "leaver processing: user name and name matched the employee no.; account closed",
  "Otomasyon hesabı açık kaldı: {0}. Adı aynı görünüyor; aynı kişininse onu da kapat.": "Automation account still open: {0}. The name looks the same; if it belongs to the same person, close it too.",
  "Otomasyon hesabı açık kaldı: {0}, {1}. Sicili ayrılanla aynı ama adı farklı; kime ait olduğunu denetle.": "Automation account still open: {0}, {1}. It has the leaver’s employee no. but a different name; check whose it is.",
  "Kurumun son yöneticisi olduğu için kapatılmadı; önce başka bir yönetici ekle, sonra Kullanıcılar ekranından kapat.": "It was not closed because it is the last administrator; add another administrator first, then close it on the Users screen.",
