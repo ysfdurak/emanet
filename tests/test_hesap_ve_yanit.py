@@ -82,6 +82,21 @@ def test_ekranda_oteki_sekmede_hesap_degisince_eski_sekme_durur(sekmeler, adres)
     B.wait_for_function("() => !document.querySelector('#hesap-uyari')")
 
 
+def test_ekranda_geciken_eski_yanit_yanlis_uyari_cikarmaz(sekmeler, adres):  # noqa: F811
+    s = sekmeler[0]
+    gir = "async r => { KIM = (await (await fetch('/api/oturum', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({islem: 'demo', rol: r})})).json()).kim; }"
+    s.evaluate(gir, "yonetici")
+    bekleyen = []
+    s.route("**/api/model", lambda r: bekleyen.append((r, r.fetch())))
+    s.evaluate("() => { window.eski = api('model').catch(() => 0); }")
+    while not bekleyen:
+        s.wait_for_timeout(50)
+    s.evaluate(gir, "lider")
+    bekleyen[0][0].fulfill(response=bekleyen[0][1])   # yöneticinin yanıtı, lider girdikten sonra gelir
+    s.evaluate("async () => { await window.eski; }")
+    assert s.locator("#hesap-uyari").count() == 0
+
+
 # ---- 2. JSON olmayan 2xx yanıt
 @pytest.mark.parametrize("dil,ileti", [("tr", "doğrulanamadı"), ("en", "could not confirm")])
 def test_ekranda_html_yanit_kaydedildi_sayilmaz(sayfa, adres, dil, ileti):  # noqa: F811

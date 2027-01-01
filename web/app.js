@@ -146,7 +146,7 @@ function hesapUyarisi(goster) {
 /* okuma: POST ile soru sorulan ama bir şey kaydetmeyen uçlar (öneri, öncelik): bağlantı iletisi "kaydedilmedi" demez. */
 async function api(yol, govde, {okuma = false} = {}) {
   const no = gezinti;
-  const kayit = govde && !okuma;
+  const kayit = govde && !okuma, gonderen = KIM?.id;
   let y;
   try {
     y = govde ? await fetch("/api/" + yol, {method: "POST", headers: {"content-type": "application/json", ...(KIM ? {"x-hesap": String(KIM.id)} : {})}, body: JSON.stringify(govde)}) : await erkenAl(yol);
@@ -156,7 +156,8 @@ async function api(yol, govde, {okuma = false} = {}) {
     bildir(m); throw new Bildirildi(m);
   }
   const oturumdaki = y.headers.get("x-hesap");
-  if (KIM && oturumdaki) hesapUyarisi(oturumdaki !== String(KIM.id));
+  // Yanıt yoldayken bu sekmede hesap değiştiyse yanıt öncekinindir: karşılaştırılmaz
+  if (KIM && KIM.id === gonderen && oturumdaki) hesapUyarisi(oturumdaki !== String(KIM.id));
   let bozuk = false;
   const v = await y.json().catch(() => { bozuk = true; return {}; });
   if (y.ok && bozuk) {
