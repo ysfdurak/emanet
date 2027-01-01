@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 from . import katalog as K
 from . import ogrenme as O
 from . import otomasyon
-from .dil import kisalt, yuzde
+from .dil import kisalt, tam, yuvarla, yuzde
 from .ogrenme import kucult, vardiya_bul
 
 TEKNIK_ESIK = 0.60      # konu olasılığı bunun altındaysa ve metinde teknik bir anahtar kelime geçiyorsa kapsam dışı
@@ -85,14 +85,14 @@ def kategori_oner(con: sqlite3.Connection, metin: str, n: int = 3, alan: str | N
     yerel = con.execute("SELECT deger FROM meta WHERE anahtar='mod'").fetchone()
     teknik = _teknik_konu(metin) if ilk[1] < TEKNIK_ESIK and not (yerel and yerel[0] == "yerel") else None
     oneriler = [dict(kategori_id=k, kod=kat[k]["kod"], ad=kat[k]["ad"], birim=kat[k]["birim"],
-                     aciklama=kat[k]["aciklama"], puan=round(p, 3)) for k, p in olas[:n]]
+                     aciklama=kat[k]["aciklama"], puan=yuvarla(p, 3)) for k, p in olas[:n]]
     sozcukler = m.belirleyici_sozcukler(metin, ilk[0]) if not soru and ilk[0] in m.konu.classes_ else []
     neden = (__('\'{0}\' yeni bir konu; model henüz örnek görmedi, anahtar kelime tuttu. Doğru mu?', [kat[ilk[0]]['ad']])
              if yeni else
-             __('Model bu metni %{0} olasılıkla \'{1}\' konusuna koydu{2}', [int(round(ilk[1], 3) * 100 + 0.5), kat[ilk[0]]['ad'], (__('; belirleyici sözcükler: {0}.', [', '.join(sozcukler)]) if sozcukler else ".")]))
+             __('Model bu metni %{0} olasılıkla \'{1}\' konusuna koydu{2}', [min(int(round(ilk[1], 3) * 100 + 0.5), 99 if tam(ilk[1]) < 100 else 100), kat[ilk[0]]['ad'], (__('; belirleyici sözcükler: {0}.', [', '.join(sozcukler)]) if sozcukler else ".")]))
     if alan and len(kat) == 1 and not yeni:
         neden = __('Seçtiğin “{0}” alanında tek konu var: {1}.', [K.ALANLAR.get(alan, (alan,))[0], kat[ilk[0]]['ad']])
-    return dict(oneriler=oneriler, guven=round(ilk[1], 3), soru_gerekli=soru or bool(teknik),
+    return dict(oneriler=oneriler, guven=yuvarla(ilk[1], 3), soru_gerekli=soru or bool(teknik),
                 soru=(__('Sorun aşağıdakilerden hangisine daha yakın?') if soru else None),
                 neden=neden, belirleyici=sozcukler, kapsam_disi=teknik,
                 isabet=konu_isabet_egilimi(con, ilk[0]) if not yeni else None)
@@ -127,7 +127,7 @@ def konu_isabet_egilimi(con: sqlite3.Connection, kategori_id: int, n: int = ISAB
 
     def olc(liste):
         dogru = sum(1 for r in liste if r["kategori_id"] == kategori_id)
-        return dict(n=len(liste), dogru=dogru, oran=round(dogru / len(liste), 3) if len(liste) >= ISABET_EN_AZ else None)
+        return dict(n=len(liste), dogru=dogru, oran=yuvarla(dogru / len(liste), 3) if len(liste) >= ISABET_EN_AZ else None)
 
     def karisan(liste):
         c = Counter(r["ad"] for r in liste if r["kategori_id"] != kategori_id)
@@ -282,7 +282,7 @@ def yonlendir(con: sqlite3.Connection, kategori_id: int, simdi: datetime | None 
                     neden=(__('Yanında öğrenme: {0} {1}; bilen sayılmasına {2} çözüm kaldı. Takılırsa {3} destek verecek. Benzer çözümler aşağıda.', [c['ad'], cirak['neden'], cirak['kalan'], u['ad']])),
                     uzman_notu=None, uzman=None,
                     cirak=dict(usta_id=u["id"], usta=u["ad"], cozum=cirak["cozum"], kalan=cirak["kalan"]),
-                    siralama=[dict(kisi_id=x["id"], ad=x["ad"], olasilik=round(x["p"], 3), durum=x["durum"])
+                    siralama=[dict(kisi_id=x["id"], ad=x["ad"], olasilik=yuvarla(x["p"], 3), durum=x["durum"])
                               for x in uyeler[:5]])
 
     # Paylaştırma: model yetkinliği söyler, kime verileceğine iş yükü ve bilginin dağılması da karar verir
@@ -333,14 +333,14 @@ def yonlendir(con: sqlite3.Connection, kategori_id: int, simdi: datetime | None 
     if uzman["id"] != secilen["id"] and uzman["p"] >= 0.35 and not (pay_karar and pay_karar["baskin"] == uzman["ad"]):
         if uzman["durum"] == "vardiyada" and lokasyon_id and uzman.get("lokasyon_id") != lokasyon_id:
             yer = (con.execute("SELECT ad FROM lokasyon WHERE id=?", (uzman.get("lokasyon_id"),)).fetchone() or [__('başka tesis')])[0]
-            uzman_notu = (__('Bu tür çağrıları en çok {0} çözüyor (model olasılığı %{1}) ama {2} tesisinde; yerinde {3} bakıyor, gerekirse {4} uzaktan destek olur.', [uzman['ad'], round(uzman['p'] * 100), yer, secilen['ad'], uzman['ad']]))
+            uzman_notu = (__('Bu tür çağrıları en çok {0} çözüyor (model olasılığı %{1}) ama {2} tesisinde; yerinde {3} bakıyor, gerekirse {4} uzaktan destek olur.', [uzman['ad'], tam(uzman['p']), yer, secilen['ad'], uzman['ad']]))
         else:
-            uzman_notu = (__('Bu tür çağrıları en çok {0} çözüyor (model olasılığı %{1}) ama şu an {2}.', [uzman['ad'], round(uzman['p'] * 100), uzman['durum']]))
+            uzman_notu = (__('Bu tür çağrıları en çok {0} çözüyor (model olasılığı %{1}) ama şu an {2}.', [uzman['ad'], tam(uzman['p']), uzman['durum']]))
     return dict(kisi_id=secilen["id"], ad=secilen["ad"], birim=birim_ad, vardiya=vardiya, kisi_vardiya=secilen["vardiya"],
-                olasilik=round(secilen["p"] / toplam, 3), neden=neden, uzman_notu=uzman_notu, paylastirma=pay_karar,
+                olasilik=yuvarla(secilen["p"] / toplam, 3), neden=neden, uzman_notu=uzman_notu, paylastirma=pay_karar,
                 yerinde=yerinde_notu is None if lokasyon_id and yerinde_alan in K.YERINDE_ALANLAR else None, alan=alan,
                 uzman=dict(ad=uzman["ad"], durum=uzman["durum"]) if uzman_notu else None,
-                siralama=[dict(kisi_id=u["id"], ad=u["ad"], olasilik=round(u["p"], 3), durum=u["durum"])
+                siralama=[dict(kisi_id=u["id"], ad=u["ad"], olasilik=yuvarla(u["p"], 3), durum=u["durum"])
                           for u in uyeler[:5]])
 
 

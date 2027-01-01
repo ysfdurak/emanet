@@ -32,7 +32,7 @@ import math
 import sqlite3
 from datetime import date, datetime, timedelta
 
-from .dil import yuzde
+from .dil import yuvarla, yuzde
 
 PENCERE_GUN = 90
 ESKI_PENCERE_GUN = 365          # pratiği kalmamış yedekleri bulmak için geriye bakılan süre
@@ -207,7 +207,7 @@ def yeni_konu_durumu(v: dict, k: dict) -> dict | None:
     beyanli = sorted((v["beyan"][k["id"]] | set(g.get("anahtar", []))) & set(v["kisiler"]))
     return dict(yas_gun=yas, cagri=toplam, erken_uyari=erken, beyanli=beyanli,
                 beyanli_ad=[v["kisiler"][p]["ad"] for p in beyanli],
-                en_cok=(dict(ad=v["kisiler"][en[0]]["ad"], pay=round(en[1] / toplam, 2)) if en else None))
+                en_cok=(dict(ad=v["kisiler"][en[0]]["ad"], pay=yuvarla(en[1] / toplam, 2)) if en else None))
 
 
 def etkin_sayim(v: dict, k: dict) -> tuple[dict[int, int], dict | None]:
@@ -398,7 +398,7 @@ def matris(con: sqlite3.Connection, simdi: datetime | None = None) -> list[dict]
         b["satirlar"].append(dict(
             kategori_id=k["id"], ad=k["ad"], puan=r["puan"], seviye=r["seviye"], nedenler=r["nedenler"],
             beyan_sayisi=r["beyan_sayisi"], gercek_sayisi=r["gercek_sayisi"],
-            hucreler=[dict(n=s.get(p["id"], 0), pay=round(s.get(p["id"], 0) / toplam, 2),
+            hucreler=[dict(n=s.get(p["id"], 0), pay=yuvarla(s.get(p["id"], 0) / toplam, 2),
                            beyan=p["id"] in v["beyan"][k["id"]],
                            eski=any(e["kisi_id"] == p["id"] for e in r["pratigi_kalmayan"])) for p in b["kisiler"]]))
     for b in birimler.values():
@@ -438,7 +438,7 @@ def ya_giderse(con: sqlite3.Connection, kisi_id: int, gun: int = 21, dakika_mali
         carpan = 1.1 if y["yetkin_sayisi"] >= 1 else (1.5 if k["kart_var"] else 2.5)
         ek_dk = beklenen * k["temel_sure_dk"] * (carpan - 1)
         etkilenen.append(dict(
-            kategori_id=k["id"], ad=k["ad"], kritiklik=k["kritiklik"], pay=round(benim / toplam, 2),
+            kategori_id=k["id"], ad=k["ad"], kritiklik=k["kritiklik"], pay=yuvarla(benim / toplam, 2),
             puan_once=o["puan"], puan_sonra=y["puan"], seviye_once=o["seviye"], seviye_sonra=y["seviye"],
             kalan_yetkin=y["yetkin_sayisi"], kalan_yetkinler=y["yetkinler"], kart_var=bool(k["kart_var"]),
             beklenen_cagri=round(beklenen, 1), sure_carpani=carpan, ek_dakika=round(ek_dk),

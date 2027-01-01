@@ -67,7 +67,22 @@ def sayi(n: int, tur: str) -> str:
     return str(n) if etkin_dil() == "en" else f"{n}'{ek(n, tur)}"
 
 
+_TAM = 1 - 1e-9   # toplamı 1 olan olasılıklarda kayan nokta farkı tam sayılır
+
+
+def tam(oran: float) -> int:
+    """0,67 → 67. Yüzde 100 yalnız gerçekten tamsa yazılır: 0,997 "%100 emin" görünüyordu, 99 yazılır."""
+    n = round(oran * 100)
+    return 99 if n == 100 and oran < _TAM else n
+
+
+def yuvarla(oran: float, hane: int) -> float:
+    """Ekrana giden oran: 1'in altındaki değer yuvarlanınca 1 olmaz (1,0 ekranda %100'dür)."""
+    n = round(oran, hane)
+    return 1 - 10 ** -hane if n == 1 and oran < _TAM else n
+
+
 def yuzde(oran: float, tur: str) -> str:
     """0,67 → "%67'sini". İngilizce istekte "67%"."""
-    n = round(oran * 100)
+    n = tam(oran)
     return f"{n}%" if etkin_dil() == "en" else f"%{n}'{ek(n, tur)}"

@@ -17,6 +17,7 @@ Görüşme soruları sistemin tek başına çıkaramayacağı bilgiyi (dış ile
 dönemsel işler) yakalar. Çıktı, ayrılan, devralanlar ve yöneticinin onaylayacağı devir tutanağıdır.
 """
 from __future__ import annotations
+from .dil import yuvarla
 from .i18n import __, desen_cevir, veri
 
 import json
@@ -125,7 +126,7 @@ def _konu_durumu(con, d: dict, k: dict, v: dict) -> dict:
     eski = {e["kisi_id"] for e in risk.pratigi_kalmayanlar(v, kid)} if kat else set()
     tam = 0 if zaten else (math.ceil(ogr / 3 * 2) / 2 if dv in eski else ogr)
     kalan_saat = round(tam * (3 - asama) / 3 * 2) / 2
-    ayrilan_pay = round(sayim.get(d["kisi_id"], 0) / toplam, 2) if toplam else 0.0
+    ayrilan_pay = yuvarla(sayim.get(d["kisi_id"], 0) / toplam, 2) if toplam else 0.0
     if d["kisi_id"] not in v["kisiler"]:
         # Devir kapanınca kişi pasif olur ve sayımdan çıkar; payı çıkış günündeki pencereden okunur ki ona bağlı
         # kontrol maddeleri (yazılmamış kart) listeden sessizce düşmesin.
@@ -133,7 +134,7 @@ def _konu_durumu(con, d: dict, k: dict, v: dict) -> dict:
         ilk = (datetime.fromisoformat(son) - timedelta(days=risk.PENCERE_GUN)).isoformat(timespec="minutes")
         n, hepsi = con.execute("SELECT COALESCE(SUM(cozen_kisi_id=?),0), COUNT(*) FROM cagri WHERE kategori_id=? AND durum='kapali' AND bagli=0 "
                                "AND cozen_kisi_id IS NOT NULL AND kapanis BETWEEN ? AND ?", (d["kisi_id"], kid, ilk, son)).fetchone()
-        ayrilan_pay = round(n / hepsi, 2) if hepsi else 0.0
+        ayrilan_pay = yuvarla(n / hepsi, 2) if hepsi else 0.0
     return dict(kategori_id=kid, ad=k["ad"], kritiklik=k["kritiklik"], devralan_id=dv, devralan=k["devralan"], ayrilan_pay=ayrilan_pay,
                 devralan_vardiya=k["devralan_vardiya"], izledi=bool(k["izledi"]), asama=asama, aciklama=adim,
                 devirden_once=once, devirden_sonra=sonra, zaten_biliyor=zaten,

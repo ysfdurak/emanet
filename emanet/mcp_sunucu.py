@@ -7,6 +7,7 @@ Tek başına çalıştırmak için (stdio):  python -m emanet.mcp_sunucu
 Web sunucusuyla birlikte:             /mcp adresinde (bkz. api.py)
 """
 from __future__ import annotations
+from .dil import tam
 from .i18n import __
 
 import functools
@@ -336,7 +337,7 @@ def cagri_ac(metin: str, acan_birim: str = "Depolama", aciliyet: int = 2, vardiy
             if o["kapsam_disi"]:
                 raise ValueError(__('Bu bir teknik arıza gibi görünüyor ({0}). Usta yalnızca sistemsel çağrılara bakar; bakım sistemine bildirilmeli.', [o['kapsam_disi']['ad']]))
             if o["soru_gerekli"]:
-                raise ValueError(__('Konu belirsiz. Adaylar: {0}. \'konu\' parametresiyle yeniden çağır.', [", ".join(f"{x['ad']} (%{round(x['puan'] * 100)})"
+                raise ValueError(__('Konu belirsiz. Adaylar: {0}. \'konu\' parametresiyle yeniden çağır.', [", ".join(f"{x['ad']} (%{tam(x['puan'])})"
                                  for x in o["oneriler"])]))
         kid_son = kid or usta.kategori_oner(con, metin)["oneriler"][0]["kategori_id"]
         k = con.execute("SELECT kod, kritiklik FROM kategori WHERE id=?", (kid_son,)).fetchone()

@@ -14,6 +14,7 @@ göre davranır:
   kisi_ayrildi     Gerçek ayrılış: kişi pasif olur, açık çağrıları yeniden yönlendirilir.
 """
 from __future__ import annotations
+from .dil import yuvarla
 from .i18n import __
 
 import json
@@ -147,7 +148,7 @@ def gecisler(con: sqlite3.Connection, simdi: datetime | None = None) -> list[dic
             eski_kategori_id=g["eski_kategori_id"], eski_ad=g["eski_ad"],
             yeni_kategori_id=g["yeni_kategori_id"], yeni_ad=g["yeni_ad"], kritiklik=g["kritiklik"],
             anahtar=anahtar, cagri=toplam, acik_cagri=acik,
-            cozenler=[dict(ad=r["ad"], adet=r["n"], pay=round(r["n"] / toplam, 2)) for r in cozen[:5]],
+            cozenler=[dict(ad=r["ad"], adet=r["n"], pay=yuvarla(r["n"] / toplam, 2)) for r in cozen[:5]],
             puan=h["puan"] if h else None, seviye=h["seviye"] if h else None, gecici=h["gecici"] if h else None,
             yeni_konu=h["yeni_konu"] if h else None, nedenler=h["nedenler"] if h else [],
             yetkinler=h["yetkinler"] if h else [], gecis_adaylari=adaylar,

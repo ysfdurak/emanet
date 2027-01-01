@@ -20,7 +20,7 @@ from datetime import date, datetime, timedelta
 
 from . import katalog as K
 from . import otomasyon, risk
-from .dil import yuzde
+from .dil import yuvarla, yuzde
 from .ogrenme import ortanca_dk
 
 VARDIYA_ADI = {"gunduz": "gündüz", "aksam": "akşam", "gece": "gece"}
@@ -193,7 +193,7 @@ def plan_takibi(con: sqlite3.Connection, simdi: datetime | None = None) -> dict:
                                                   simdi=s["puan_simdi"]))
     for k in konular.values():
         k["hedefe_ulasti"] = k["simdi"] is not None and k["hedef"] is not None and k["simdi"] <= k["hedef"] + 3
-    return dict(var=True, plan_tarihi=plan_tarihi, satirlar=satirlar, tutma_orani=round(tamam / len(satirlar), 2),
+    return dict(var=True, plan_tarihi=plan_tarihi, satirlar=satirlar, tutma_orani=yuvarla(tamam / len(satirlar), 2),
                 tamamlanan=tamam, toplam=len(satirlar), konular=list(konular.values()),
                 simule=con.execute("SELECT deger FROM meta WHERE anahtar='plan_simule'").fetchone() is not None)
 
@@ -314,10 +314,10 @@ def devir_dosyasi(con: sqlite3.Connection, kisi_id: int, simdi: datetime | None 
             adimlar.append(__('Çözüm yollarını karta yazsın ({0} saat){1}', [risk.KART_YAZMA_SAATI, (__('; elinde {0} farklı çözüm notu var', [len(notlar)]) if notlar else __('; hiç çözüm notu yok'))]))
         if e["yedeksiz"] or n / toplam >= 0.6:
             adimlar.append(__('{0} ile birlikte çalışarak devretsin (yaklaşık {1} saat)', [devralan or __('Bir yedek'), k['ogrenme_saati']]))
-        konular.append(dict(kategori_id=k["id"], ad=k["ad"], kritiklik=k["kritiklik"], pay=round(n / toplam, 2),
+        konular.append(dict(kategori_id=k["id"], ad=k["ad"], kritiklik=k["kritiklik"], pay=yuvarla(n / toplam, 2),
                             son_90_gun=n, toplam_cozdugu=cozdugu, kalan_yetkinler=e["kalan_yetkinler"],
                             yedeksiz=e["yedeksiz"], kart_var=bool(k["kart_var"]),
-                            not_orani=round(sum(notlar.values()) / max(1, cozdugu), 2),
+                            not_orani=yuvarla(sum(notlar.values()) / max(1, cozdugu), 2),
                             cozum_yollari=[dict(adimlar=nt.split("\n"), kez=c) for nt, c in notlar.most_common(3)],
                             devralan=devralan, devralan_neden=dneden, kritik=kritik, adimlar=adimlar))
     konular.sort(key=lambda x: (not x["kritik"], -x["kritiklik"], -x["pay"]))

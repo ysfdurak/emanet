@@ -17,6 +17,7 @@ Süre dört parçaya ayrılır (depo 6 gün, 3 vardiya; pazar kapalı):
 Hizmet süresi (açanın gözünden, hedeflerin ölçtüğü) = çalışma + vardiya beklemesi.
 """
 from __future__ import annotations
+from .dil import yuvarla
 from .i18n import __
 
 import json
@@ -220,10 +221,10 @@ def cagri_olculeri(con: sqlite3.Connection, gun: int = 30, simdi: datetime | Non
                 tepki_ortanca_dk=round(median(tepki)) if tepki else None, tepki_olculen=len(tepki),
                 toplam_saat=toplam,
                 otomatik=sum(1 for c in kapanan if c["otomatik"]),
-                otomatik_pay=round(sum(c["otomatik"] for c in kapanan) / len(kapanan), 2) if kapanan else 0,
+                otomatik_pay=yuvarla(sum(c["otomatik"] for c in kapanan) / len(kapanan), 2) if kapanan else 0,
                 yeniden_acilan=len(yeniden),
-                ilk_seferde=round(1 - len(yeniden) / len(kapanan), 2) if kapanan else None,
-                onaylanan_pay=round(sum(1 for c in sorulan if c["teyit"] == 1) / len(sorulan), 2) if sorulan else None,
+                ilk_seferde=yuvarla(1 - len(yeniden) / len(kapanan), 2) if kapanan else None,
+                onaylanan_pay=yuvarla(sum(1 for c in sorulan if c["teyit"] == 1) / len(sorulan), 2) if sorulan else None,
                 en_eski_acik_saat=max((yas_saat(a["acilis"]) for a in acik), default=None),
                 hedefler={str(k): v for k, v in hd.items()}, hedef_asimi=asim,
                 yonlendirme_kaybi_saat=round(sum(c["kayip"] for c in kapanan) / 60, 1))
