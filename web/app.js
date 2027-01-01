@@ -203,6 +203,14 @@ const TUM_ALANLAR = [
    sunucu yetkisiz veriyi vermez. Çağrı açan (BT dışındaki herkes, bölüm şefi dahil) yalnız kendi çağrılarını görür;
    destek uzmanı ekibinin kuyruğunu, ekip lideri kendi ekibini, yönetici her şeyi. */
 let KIM = null, ALANLAR = TUM_ALANLAR;
+/* Bu sekmede en son girmiş hesap. Başkası girince sayfa yeniden yüklenir: yarım çözüm notu, kuyruk süzgeci, plan ayarı ve
+   otomasyon sonucu bellekte durur, sonraki kişiye kalmasın. Aynı kişi yeniden girerse yazdıkları yerindedir. */
+let sekmeKimi = null;
+function oturumuAc(kim) {
+  if (sekmeKimi !== null && sekmeKimi !== kim.id) { location.reload(); return; }
+  sekmeKimi = kim.id; KIM = kim;
+  return KIM.sifre_degistir ? sifreEkrani() : basla();
+}
 const ROL_ALANLARI = {
   talep: [["cagrilar", __('Çağrılarım'), ["kuyruk", "cagri"]]],
   uzman: [["cagrilar", __('Çağrılar'), ["kuyruk", "cagri", "kartlar"]], ["egitim", __('Eğitim'), ["ilerleme"]], ["fazla", __('Daha fazla'), ["nasil"]]],
@@ -398,8 +406,11 @@ const ORNEKLER = [__('Sipariş dalgası açılmıyor, toplama görevleri düşme
 /* Kişinin tesisi tarayıcıda hatırlanır (yalnız kolaylık; depolama yoksa ilk tesis) */
 function tesisAl() { try { return +localStorage.getItem("emanet_tesis") || (T.lokasyonlar[0] || {}).id; } catch { return (T.lokasyonlar[0] || {}).id; } }
 function tesisYaz(id) { try { localStorage.setItem("emanet_tesis", String(id)); } catch { /* yok */ } }
-function taslakAl() { try { return JSON.parse(sessionStorage.getItem("emanet_cagri_taslak") || "null"); } catch { return null; } }
-function taslakYaz(v) { try { v ? sessionStorage.setItem("emanet_cagri_taslak", JSON.stringify(v)) : sessionStorage.removeItem("emanet_cagri_taslak"); } catch { /* depolama kapalı */ } }
+// Taslak hesaba bağlıdır: ortak bilgisayarda çıkıştan sonra giren kişi öncekinin yazdığını görmez, yazan yeniden girince bulur.
+const taslakAnahtari = () => "emanet_cagri_taslak_" + KIM.id;
+function taslakAl() { try { return JSON.parse(sessionStorage.getItem(taslakAnahtari()) || "null"); } catch { return null; } }
+function taslakYaz(v) { try { v ? sessionStorage.setItem(taslakAnahtari(), JSON.stringify(v)) : sessionStorage.removeItem(taslakAnahtari()); } catch { /* depolama kapalı */ } }
+try { sessionStorage.removeItem("emanet_cagri_taslak"); } catch { /* yok */ }   // kişisiz eski taslak: kimin yazdığı bilinmez
 const tesisSec = (id, secili, bos) => `<select id="${id}">${bos ? `<option value="">${kac(bos)}</option>` : ""}${(T.lokasyonlar || []).map(l => `<option value="${kacHam(l.id)}" ${l.id === secili ? "selected" : ""}>${kac(l.ad)}</option>`).join("")}</select>`;
 CIZ.cagri = async (veri) => {
   $("#ana").innerHTML = ('\n  <h2>' + __('Çağrı aç') + '</h2>\n  <p class="alt">' + (KIM && KIM.rol === "talep" ? __('Sorunu kendi cümlenle yaz; sonra birkaç kısa soru gelir.') : __('İki adım: önce sorunu kendi cümlenle yaz, Usta konuyu tahmin eder; sonra o konuya özel birkaç soru gelir. Öncelik seçtirilmez, cevaplarından hesaplanır. {0}', [T.mod === "yerel" ? __('Konular ve kişiler içe aktardığın çağrılardan öğrenildi: {0}.', [T.usta_birimleri.map(kac).join(", ")]) : __('Yalnızca sistemsel çağrılar (BT ve depo sistemleri) içindir.')])) + '</p>\n  <div class="iki genis">\n    <div>\n      <div class="kart">\n        <h3>' + __('1. Sorunu yaz') + '</h3>\n        ' + ((T.lokasyonlar || []).length > 1 ? ('<div class="sira"><div><label for="lok">' + __('Tesis') + '</label>' + tesisSec("lok", tesisAl()) + '</div></div>') : "") + '\n        <label for="metin">' + __('Sorun') + '</label>\n        <textarea id="metin" maxlength="600" placeholder="' + __a('Örn. Yazıcı çevrimdışı görünüyor, etiket basmıyor') + '"></textarea>\n        ' + ((T.alanlar || []).length && T.kategoriler.some(k => k.alan) ? ('<div class="grup-sec"><span class="kucuk">' + __('Çağrı alanı') + ' <span class="soluk">' + __('(biliyorsan)') + '</span></span>\n        ' + T.alanlar.map(g => `<button type="button" class="cip" data-calan="${kacHam(g.kod)}" aria-pressed="false" title="${kac(g.aciklama)}">${kac(g.ad)}</button>`).join("") + '</div>') : "") + '\n        <div id="ornekler"><span class="kucuk">' + __('Örnek:') + '</span> ' + (T.mod === "yerel" && T.ornek_metinler.length ? T.ornek_metinler : ORNEKLER).map(o => `<button class="cip" data-ornek="${kacHam(o)}">${kac(o)}</button>`).join("") + '</div>\n        <div class="sira">\n          <div><label for="acan">' + __('Açan birim') + '</label><select id="acan">' + T.acan_birimler.map(b => `<option value="${kacHam(b)}">${kac(b)}</option>`).join("") + '</select></div>\n          <div><label for="vard">' + __('Vardiya') + '</label><select id="vard">' + Object.entries(T.vardiyalar).map(([k, a]) => `<option value="${k}" ${k === T.simdiki_vardiya ? "selected" : ""}>${kac(a)}</option>`).join("") + '</select></div>\n        </div>\n        <div id="oneri" style="margin-top:.8rem"></div>\n      </div>\n      <div class="kart" id="asama2"><h3>' + __('2. Birkaç soru') + '</h3><p class="kucuk">' + __('Sorunu yazınca konusuna göre sorular burada açılır.') + '</p></div>\n      <div id="atama"></div>\n    </div>\n    <div id="yan"><div class="kart kucuk">' + __('Metni yazınca kime gideceği ve geçmişte nasıl çözüldüğü burada görünür.') + '</div></div>\n  </div>');
@@ -1617,7 +1628,7 @@ async function girisEkrani(ileti) {
   KIM = null; kimGoster();
   let o;
   try { o = await (await erkenAl("oturum")).json(); } catch { $("#nav").innerHTML = ""; $("#altnav").hidden = true; $("#ana").innerHTML = '<div class="kart">' + BAGLANTI_OKU + '</div>'; return; }
-  if (o.kim) { KIM = o.kim; return KIM.sifre_degistir ? sifreEkrani() : basla(); }
+  if (o.kim) return oturumuAc(o.kim);
   // Menü oturum yoksa boşaltılır: oturum açıkken hazır menü (index.html) silinip yeniden çizilince sayfa iki kez kayıyordu
   // (telefonda CLS 0,04 + 0,04; 20 Aralık 2026 ekran testi kayma)
   $("#nav").innerHTML = ""; $("#altnav").hidden = true;
@@ -1631,7 +1642,7 @@ async function girisEkrani(ileti) {
       '<p><button class="dugme" type="submit">' + __('Giriş yap') + '</button></p></form></div>') +
     (o.kip === "demo" ? '<p class="kucuk" style="margin-top:1rem"><a id="kurulum-kiti" href="' + KURULUM_KITI + '" target="_blank" rel="noopener">' + __('Kurumumda kurmak istiyorum') + '</a> · ' + __('kurulum kiti: kendi sunucunda Docker, veri kurum ağında kalır') + '</p>' : "");
   const gir = async govde => {
-    try { const r = await api("oturum", govde); KIM = r.kim; if (KIM.sifre_degistir) sifreEkrani(); else basla(); } catch (e) { if (!(e instanceof Eskidi)) bildir(e.message); }
+    try { const r = await api("oturum", govde); oturumuAc(r.kim); } catch (e) { if (!(e instanceof Eskidi)) bildir(e.message); }
   };
   ana.onclick = e => { const b = e.target.closest("[data-rol]"); if (b) gir({islem: "demo", rol: b.dataset.rol}); };
   const f = $("#girisform"); if (f) { f.onsubmit = e => { e.preventDefault(); gir({islem: "giris", kullanici_adi: $("#gk").value.trim().toLowerCase(), sifre: $("#gs").value}); }; $("#gk").focus(); }
