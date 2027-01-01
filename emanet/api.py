@@ -588,8 +588,8 @@ def _demo_hazirla(basliklar: dict, yol: str, zid: str | None, yazma: bool, yuk: 
         return False, sonuc, zid, baglanti, yeni, kim
 
 
-async def _yanit(send, durum: int, ileti: str, ek=()):
-    govde = json.dumps({"detail": ileti}, ensure_ascii=False).encode()
+async def _yanit(send, durum: int, ileti: str, ek=(), **alan):
+    govde = json.dumps({"detail": ileti, **alan}, ensure_ascii=False).encode()
     await send({"type": "http.response.start", "status": durum,
                 "headers": [(b"content-type", b"application/json; charset=utf-8"), (b"cache-control", b"no-store"),
                             *BASLIKLAR, *ek]})
@@ -738,26 +738,28 @@ async def _app(scope, receive, send):
     if oturum_gerekli:
         # Demoda oturum, kopya seçimiyle aynı geçişte çözüldü (_demo_hazirla); kurumda burada tek geçişte çözülür
         k = hazir_kim if kimlik_hazir else await run_in_threadpool(_istek_kimligi, basliklar, not ZIYARETCI_ACIK)
+
+        async def reddet(durum: int, ileti: str, **alan):
+            if token is not None:
+                _etkin.reset(token)
+            if kullanilan is not None:
+                await run_in_threadpool(_birak, kullanilan)
+            return await _yanit(send, durum, ileti, ek_baslik, **alan)
+
         if k is None:
-            if token is not None:
-                _etkin.reset(token)
-            if kullanilan is not None:
-                await run_in_threadpool(_birak, kullanilan)
-            return await _yanit(send, 401, __('Oturumun kapandı. Yeniden giriş yap.'), ek_baslik)
+            return await reddet(401, __('Oturumun kapandı. Yeniden giriş yap.'))
+        # Yazma isteği sayfanın açıldığı hesabı X-Hesap ile taşır (1 Ocak 2027): öteki sekmede çıkılıp başka hesapla girilince
+        # bu sekme eski adı gösterirken işlemi yeni kişinin adına yazıyordu. Başlıksız istek (eski ekran, betik) eskisi gibi.
+        # Her yanıt da oturumdaki hesabı söyler: ekran yalnız gezinirken de uyarır (web/app.js hesapUyarisi).
+        ek_baslik.append((b"x-hesap", str(k["id"]).encode()))
+        if yontem == "POST" and basliklar.get("x-hesap", str(k["id"])) != str(k["id"]):
+            return await reddet(409, __('Bu tarayıcıda başka bir hesaba geçildi; işlem yapılmadı. Sayfayı yenile.'), kod="hesap_degisti")
         if not yetki.izinli(yontem, yol, k["rol"]):
-            if token is not None:
-                _etkin.reset(token)
-            if kullanilan is not None:
-                await run_in_threadpool(_birak, kullanilan)
-            return await _yanit(send, 403, __('Bu ekran ya da işlem senin rolüne açık değil.'), ek_baslik)
+            return await reddet(403, __('Bu ekran ya da işlem senin rolüne açık değil.'))
         # Şifreyi yönetici verdiyse hesap önce kendi şifresini koyar (EM-03): yoksa yönetici herkesin şifresini bilir ve
         # "bunu kim yaptı" kaydı tartışmalı olur. Ekran da sorar ama kural burada uygulanır.
         if k.get("sifre_degistir") and yol != "/api/sifrem":
-            if token is not None:
-                _etkin.reset(token)
-            if kullanilan is not None:
-                await run_in_threadpool(_birak, kullanilan)
-            return await _yanit(send, 403, __('Önce yeni şifreni belirle: şu anki şifreyi yönetici verdi.'), ek_baslik)
+            return await reddet(403, __('Önce yeni şifreni belirle: şu anki şifreyi yönetici verdi.'))
         kim_jetonu = yetki.ayarla(k)
 
     async def basliklarla(mesaj):

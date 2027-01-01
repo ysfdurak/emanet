@@ -120,6 +120,9 @@ let gonderim = null;   // son gönderilen çağrının içeriği ve kimliği
 window.addEventListener("unhandledrejection", e => { if (e.reason instanceof Eskidi || e.reason instanceof Bildirildi || e.reason instanceof GirdiHatasi) e.preventDefault(); });
 /* fetch ağ hatasında tarayıcının ham iletisiyle düşer ("Failed to fetch", "Load failed"): kullanıcıya Türkçesi gösterilir. */
 const BAGLANTI_OKU = __('Sunucuya ulaşılamıyor. İnternet bağlantını kontrol edip sayfayı yenile.');
+/* 200 durumuyla JSON yerine sayfa döndüyse (ağın giriş sayfası, araya giren vekil) kayıt yapılmış sayılmaz (1 Ocak 2027). */
+const YANIT_OKU = __('Sunucudan beklenmeyen bir yanıt geldi. Ağ girişi gerekiyor olabilir; bağlantını kontrol edip sayfayı yenile.');
+const YANIT_YAZ = __('Beklenmeyen bir yanıt geldi, kaydedildiği doğrulanamadı. Ağ girişi gerekiyor olabilir; bağlantını kontrol edip tekrar dene. Yazdıkların silinmedi.');
 const BAGLANTI_YAZ = __('Bağlantı yok, işlem kaydedilmedi. Bağlantı gelince tekrar dene; yazdıkların silinmedi.');
 
 /* i18n-yukle.js'in kod inerken başlattığı yanıt; her biri bir kez kullanılır. Düştüyse normal istek yapılır (hata iletisi oradan). */
@@ -129,26 +132,46 @@ async function erkenAl(yol) {
   delete window.ERKEN[yol];
   return p.catch(() => fetch("/api/" + yol));
 }
+/* Öteki sekmede hesap değiştiyse bu sekme eski kişiyi gösterir. Uyarı #ana dışındadır: yazılanlar silinmez, sayfa
+   yenilenene kadar kalkmaz. Yazma isteğini sunucu zaten yapmaz (409 hesap_degisti). */
+function hesapUyarisi(goster) {
+  const eski = $("#hesap-uyari");
+  if (!goster || eski) { if (!goster && eski) eski.remove(); return; }
+  const d = document.createElement("div");
+  d.id = "hesap-uyari"; d.setAttribute("role", "alert");
+  d.innerHTML = "<span>" + __('Bu tarayıcıda başka bir hesaba geçildi. Bu sekme {0} adına açılmıştı; buradan işlem yapılamaz. Yazdığın bir şey varsa kopyala, sonra sayfayı yenile.', ["<b>" + kac(KIM ? KIM.ad : "-") + "</b>"]) + '</span> <button type="button" class="dugme kucuk">' + __('Sayfayı yenile') + "</button>";
+  d.querySelector("button").onclick = () => location.reload();
+  $("#ana").before(d);
+}
 /* okuma: POST ile soru sorulan ama bir şey kaydetmeyen uçlar (öneri, öncelik): bağlantı iletisi "kaydedilmedi" demez. */
 async function api(yol, govde, {okuma = false} = {}) {
   const no = gezinti;
-  const kayit = govde && !okuma;
+  const kayit = govde && !okuma, gonderen = KIM?.id;
   let y;
   try {
-    y = govde ? await fetch("/api/" + yol, {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(govde)}) : await erkenAl(yol);
+    y = govde ? await fetch("/api/" + yol, {method: "POST", headers: {"content-type": "application/json", ...(KIM ? {"x-hesap": String(KIM.id)} : {})}, body: JSON.stringify(govde)}) : await erkenAl(yol);
   } catch {
     if (no !== gezinti && !kayit) throw new Eskidi();
     const m = kayit ? BAGLANTI_YAZ : BAGLANTI_OKU;
     bildir(m); throw new Bildirildi(m);
   }
-  const v = await y.json().catch(() => ({}));
+  const oturumdaki = y.headers.get("x-hesap");
+  // Yanıt yoldayken bu sekmede hesap değiştiyse yanıt öncekinindir: karşılaştırılmaz
+  if (KIM && KIM.id === gonderen && oturumdaki) hesapUyarisi(oturumdaki !== String(KIM.id));
+  let bozuk = false;
+  const v = await y.json().catch(() => { bozuk = true; return {}; });
+  if (y.ok && bozuk) {
+    if (no !== gezinti && !kayit) throw new Eskidi();
+    const m = kayit ? YANIT_YAZ : YANIT_OKU;
+    bildir(m); throw new Bildirildi(m);
+  }
   if (y.status === 401 && yol !== "oturum") { KIM = null; girisEkrani(__('Oturumun kapandı. Yeniden giriş yap.')); throw new Eskidi(); }
   if (!y.ok) {
     const m = typeof v.detail === "string" ? v.detail : Array.isArray(v.detail) ? v.detail.map(girdiHatasi).join(" · ") : __('İstek tamamlanamadı.');
     // Kayıt hatası ekran değişse de söylenir (kullanıcı kaydettiğini sanmasın); okuma hatası eski ekranınsa söylenmez.
     if (kayit || no === gezinti) bildir(m);
     if (no !== gezinti) throw new Eskidi(m);
-    throw Object.assign(new Bildirildi(m), {durum: y.status});
+    throw Object.assign(new Bildirildi(m), {durum: y.status, kod: v.kod});
   }
   if (kayit) olcIslem(yol);
   if (no !== gezinti) throw new Eskidi();
@@ -280,6 +303,7 @@ function mesajKart(m) {
   // Onay kartını yalnız çağrıyı açanın bölüm şefi cevaplar (18 Aralık 2026); başkasına kimin onayı beklendiği yazılır
   const sira = m.cevap == null && m.tur !== "bilgi";
   const bekliyor = sira && m.cevaplayabilir !== false;
+  if (m.gecersiz) return '<div class="teams"><div>' + kac(m.metin) + '</div><div class="kucuk" style="margin-top:.35rem">' + __('Çağrı kapandı; bu mesaj artık cevap beklemiyor.') + '</div></div>';
   // Sistem yöneticisi yalnız iki durumda onaylar: şefin kendi talebi (sef_kendi) ve şefi olmayan bölüm (sef_yok)
   const od = m.tur === "onay" && m.onaylayan ? m.onaylayan.durum : null;
   const kimde = sira && !bekliyor ? ('<div class="kucuk" style="margin-top:.35rem">' + (m.tur === "onay" && m.onaylayan
@@ -296,12 +320,13 @@ function mesajKart(m) {
 }
 function otoKart(o, baslik = true) {
   if (!o) return "";
-  const [r, d] = OTO_DURUM[o.durum] || ["gri", o.durum];
+  const kapandi = o.cagri && o.cagri.durum === "kapali" && ["bilgi_bekliyor", "onay_bekliyor"].includes(o.durum);
+  const [r, d] = kapandi ? ["gri", __('Çağrı kapandı')] : OTO_DURUM[o.durum] || ["gri", o.durum];
   const ik = {ok: ["ok", "✓"], hata: ["hata", "✕"], bekliyor: ["bekliyor", "…"]};
   return `<div class="kart">${baslik ? `<h3>Otomasyon: ${kac(o.recete)}</h3>` : ""}
     <p>${rozet(r, d)} ${rozet(SEVIYE_R[o.seviye][0], SEVIYE_R[o.seviye][1])} <span class="kucuk">${o.kisi ? kac(o.kisi) : ""}${o.cagri_id ? (' · <a href="#detay/' + kacHam(o.cagri_id) + '" data-cagri="' + kacHam(o.cagri_id) + '">' + __('çağrı #{0}', [o.cagri_id]) + '</a>') : ""}</span></p>
     <ul class="akis">${o.gunluk.map(g => { const [c, i] = ik[g.sonuc] || ["yok", "•"]; return `<li><span class="ik ${c}">${i}</span><div><span class="kucuk">${kac(g.kim)}</span><br>${kac(g.metin)}</div></li>`; }).join("")}</ul>
-    ${o.mesajlar.filter(m => m.cevap == null && m.tur !== "bilgi").map(mesajKart).join("")}</div>`;
+    ${o.mesajlar.filter(m => m.cevap == null && m.tur !== "bilgi" && !m.gecersiz).map(mesajKart).join("")}</div>`;
 }
 
 /* ---- ortak parçalar: atama ve yol gösterme */
@@ -826,7 +851,7 @@ function talepDetay(c) {
   const sira = ["atandi", "islemde", "cozuldu", "kapali"], i = c.asama === "bilgi_bekleniyor" ? 1 : Math.max(0, sira.indexOf(c.asama));
   const adim = `<ol class="asama">${[__('Atandı'), c.asama === "bilgi_bekleniyor" ? __('Senden bilgi bekleniyor') : __('İşlemde'), __('Çözüldü'), __('Kapalı')].map((a, j) =>
     `<li class="${j < i ? "gecti" : j === i ? "simdi" : ""}">${a}</li>`).join("")}</ol>`;
-  const bekleyen = (c.mesajlar || []).filter(m => m.cevap == null && m.tur !== "bilgi");
+  const bekleyen = (c.mesajlar || []).filter(m => m.cevap == null && m.tur !== "bilgi" && !m.gecersiz);
   $("#ana").innerHTML = '<p><button class="dugme kucuk ikincil" data-sayfa="kuyruk">' + __('← Çağrılarım') + '</button></p>' +
     '<h2>' + __('Çağrı #{0} {1}', [c.id, asamaRozet(c.asama)]) + '</h2>' +
     (bekleyen.length ? '<div class="kart"><h3>' + __('Senden cevap bekleniyor') + '</h3>' + bekleyen.map(mesajKart).join("") + '</div>' : "") +
@@ -1125,7 +1150,7 @@ CIZ.devir = async (id) => {
       for (const no of defter.degisen(d)) {
         const govde = defter.govde(no);
         try { defter.kaydedildi(await api(`devir-sureci/${d.id}/gorusme/${no}`, govde), no, govde); }
-        catch (err) { if (err.durum !== 409) throw err; defter.cakisti(no); catisan.push(no + 1); }
+        catch (err) { if (err.durum !== 409 || err.kod) throw err; defter.cakisti(no); catisan.push(no + 1); }
       }
       return yenile("devir-sureci/" + d.id, undefined, catisan.length
         ? __('{0}. soruyu başka biri de değiştirmiş: senin yazdığın kaydedilmedi, kutuda duruyor. Kayıtlı olan sorunun altında.', [catisan.join(", ")])
@@ -1649,7 +1674,7 @@ document.addEventListener("click", async e => {
 });
 async function basla() {
   ALANLAR = ROL_ALANLARI[KIM.rol] || TUM_ALANLAR;
-  kimGoster();
+  hesapUyarisi(false); kimGoster();
   try { T = await api("tanimlar"); } catch (e) {   // hazır "Yükleniyor…" sonsuza dek kalmasın
     if (e instanceof Eskidi) return;
     $("#ana").innerHTML = ('<div class="kart">' + __('Bu bölüm yüklenemedi: {0}', [kac(e.message)]) + '</div>'); return;
