@@ -296,13 +296,15 @@ function mesajKart(m) {
 }
 function otoKart(o, baslik = true) {
   if (!o) return "";
-  const [r, d] = OTO_DURUM[o.durum] || ["gri", o.durum];
+  const kapandi = o.cagri && o.cagri.durum === "kapali" && ["bilgi_bekliyor", "onay_bekliyor"].includes(o.durum);
+  const [r, d] = kapandi ? ["gri", __('Çağrı kapandı')] : OTO_DURUM[o.durum] || ["gri", o.durum];
   const ik = {ok: ["ok", "✓"], hata: ["hata", "✕"], bekliyor: ["bekliyor", "…"]};
   return `<div class="kart">${baslik ? `<h3>Otomasyon: ${kac(o.recete)}</h3>` : ""}
     <p>${rozet(r, d)} ${rozet(SEVIYE_R[o.seviye][0], SEVIYE_R[o.seviye][1])} <span class="kucuk">${o.kisi ? kac(o.kisi) : ""}${o.cagri_id ? (' · <a href="#detay/' + kacHam(o.cagri_id) + '" data-cagri="' + kacHam(o.cagri_id) + '">' + __('çağrı #{0}', [o.cagri_id]) + '</a>') : ""}</span></p>
     <ul class="akis">${o.gunluk.map(g => { const [c, i] = ik[g.sonuc] || ["yok", "•"]; return `<li><span class="ik ${c}">${i}</span><div><span class="kucuk">${kac(g.kim)}</span><br>${kac(g.metin)}</div></li>`; }).join("")}</ul>
-    ${o.mesajlar.filter(m => m.cevap == null && m.tur !== "bilgi").map(mesajKart).join("")}</div>`;
+    ${o.mesajlar.filter(m => m.cevap == null && m.tur !== "bilgi" && !m.gecersiz).map(mesajKart).join("")}</div>`;
 }
+  if (m.gecersiz) return '<div class="teams"><div>' + kac(m.metin) + '</div><div class="kucuk" style="margin-top:.35rem">' + __('Çağrı kapandı; bu mesaj artık cevap beklemiyor.') + '</div></div>';
 
 /* ---- ortak parçalar: atama ve yol gösterme */
 function atamaKart(a, baslik = __('Kime gidecek?')) {
@@ -826,7 +828,7 @@ function talepDetay(c) {
   const sira = ["atandi", "islemde", "cozuldu", "kapali"], i = c.asama === "bilgi_bekleniyor" ? 1 : Math.max(0, sira.indexOf(c.asama));
   const adim = `<ol class="asama">${[__('Atandı'), c.asama === "bilgi_bekleniyor" ? __('Senden bilgi bekleniyor') : __('İşlemde'), __('Çözüldü'), __('Kapalı')].map((a, j) =>
     `<li class="${j < i ? "gecti" : j === i ? "simdi" : ""}">${a}</li>`).join("")}</ol>`;
-  const bekleyen = (c.mesajlar || []).filter(m => m.cevap == null && m.tur !== "bilgi");
+  const bekleyen = (c.mesajlar || []).filter(m => m.cevap == null && m.tur !== "bilgi" && !m.gecersiz);
   $("#ana").innerHTML = '<p><button class="dugme kucuk ikincil" data-sayfa="kuyruk">' + __('← Çağrılarım') + '</button></p>' +
     '<h2>' + __('Çağrı #{0} {1}', [c.id, asamaRozet(c.asama)]) + '</h2>' +
     (bekleyen.length ? '<div class="kart"><h3>' + __('Senden cevap bekleniyor') + '</h3>' + bekleyen.map(mesajKart).join("") + '</div>' : "") +

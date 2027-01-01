@@ -1,4 +1,11 @@
 window.I18N_EN = {
+ "Sunucudan beklenmeyen bir yanıt geldi. Ağ girişi gerekiyor olabilir; bağlantını kontrol edip sayfayı yenile.": "The server sent an unexpected response. Your network may need you to sign in; check your connection and reload the page.",
+ "Beklenmeyen bir yanıt geldi, kaydedildiği doğrulanamadı. Ağ girişi gerekiyor olabilir; bağlantını kontrol edip tekrar dene. Yazdıkların silinmedi.": "An unexpected response came back, so we could not confirm that it was saved. Your network may need you to sign in; check your connection and try again. What you typed is still here.",
+ "Bu tarayıcıda başka bir hesapla giriş yapıldı. Bu sekme {0} adına açılmıştı; buradan işlem yapılamaz. Yazdığın bir şey varsa kopyala, sonra sayfayı yenile.": "Someone signed in with another account in this browser. This tab was opened for {0}; you cannot do anything from here. Copy anything you typed, then reload the page.",
+ "Sayfayı yenile": "Reload the page",
+ "Çağrı kapandı; bu mesaj artık cevap beklemiyor.": "The call was closed; this message no longer needs an answer.",
+ "Çağrı kapandı": "Call closed",
+ "Bu tarayıcıda başka bir hesapla giriş yapıldı; işlem yapılmadı. Sayfayı yenile.": "Someone signed in with another account in this browser; nothing was done. Reload the page.",
  "Sayılar az önce hesaplandı; en çok dakikada bir yenilenir.": "Figures were just calculated; they refresh at most once a minute.",
  "Sayılar {0} sn önce hesaplandı; en çok dakikada bir yenilenir.": "Figures were calculated {0} s ago; they refresh at most once a minute.",
  "Sonradan değiştirdiğin alanlar eklenmedi; ayrıntıdan kontrol et.": "Fields you changed afterwards were not added; check the details.",

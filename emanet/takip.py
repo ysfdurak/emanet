@@ -524,7 +524,7 @@ def dikkat(con: sqlite3.Connection, simdi: datetime | None = None, ekip: int | N
     for t in risk.veri_tazeligi(con, simdi):
         if t["eski"]:
             liste.append(dict(seviye="sari", metin=__('{0} {1} gündür güncellenmedi; bu kaynağın konuları eksik veriyle hesaplanıyor, risk yapay olarak yüksek görünebilir.', [t['kaynak'], t['gun']]), sayfa="risk"))
-    bekleyen = con.execute("SELECT COUNT(*) FROM mesaj WHERE cevap IS NULL AND tur='onay'").fetchone()[0]
+    bekleyen = con.execute("SELECT COUNT(*) FROM mesaj WHERE tur='onay' AND " + otomasyon.BEKLEYEN_MESAJ).fetchone()[0]
     if bekleyen:
         liste.append(dict(seviye="mavi", metin=__('{0} otomasyon yönetici onayı bekliyor.', [bekleyen]), sayfa="otomasyon"))
     plan = plan_takibi(con, simdi)

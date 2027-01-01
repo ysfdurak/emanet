@@ -368,11 +368,11 @@ def onay_bekleyenler(con: sqlite3.Connection, k: dict | None, limit: int = 50) -
         return []
     if k["rol"] == T and k.get("bolum_sefi"):
         satir = con.execute("SELECT m.* FROM mesaj m JOIN cagri c ON c.id=m.cagri_id WHERE m.tur='onay' AND m.cevap IS NULL "
-                            "AND c.acan_birim=? ORDER BY m.id DESC LIMIT 200", (k.get("acan_birim") or "",))
+                            "AND c.durum='acik' AND c.acan_birim=? ORDER BY m.id DESC LIMIT 200", (k.get("acan_birim") or "",))
         istenen = {"sef"}
     elif k["rol"] == Y:
-        satir = con.execute("SELECT m.* FROM mesaj m WHERE m.tur='onay' AND m.cevap IS NULL AND m.cagri_id IS NOT NULL "
-                            "ORDER BY m.id DESC LIMIT 500")
+        satir = con.execute("SELECT m.* FROM mesaj m JOIN cagri c ON c.id=m.cagri_id WHERE m.tur='onay' AND m.cevap IS NULL "
+                            "AND c.durum='acik' ORDER BY m.id DESC LIMIT 500")
         istenen = set(YONETICI_ONAYI)
     else:
         return []
@@ -429,8 +429,12 @@ def mesaj_cevaplayabilir(con: sqlite3.Connection, k: dict | None, mesaj_id: int)
 
 def mesajlari_isaretle(con: sqlite3.Connection, k: dict | None, mesajlar: list[dict]) -> list[dict]:
     """Ekran cevap düğmesini yalnız cevap verebilecek kişiye gösterir; onay kartına onayı kimin vereceği yazılır."""
+    from .otomasyon import mesaj_gecersiz
     for m in mesajlar:
         if m.get("cevap") is None and m.get("tur") != "bilgi":
+            if mesaj_gecersiz(con, m):   # çağrı kapandı: kart cevap beklemez
+                m.update(cevaplayabilir=False, gecersiz=True)
+                continue
             m["cevaplayabilir"] = mesaj_cevaplayabilir(con, k, m["id"])
             if m.get("tur") == "onay" and m.get("cagri_id"):
                 c = con.execute("SELECT acan_birim FROM cagri WHERE id=?", (m["cagri_id"],)).fetchone()

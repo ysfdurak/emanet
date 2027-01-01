@@ -476,6 +476,17 @@ def _onarim(con, o, rc, c) -> None:
 
 # ---------------------------------------------------------------- mesaj cevabı
 
+# Kapanan çağrının soru ve onay kartı geçersizdir (1 Ocak 2027: vazgeçilen yetki, şefin listesinde kalan karttan veriliyordu).
+# Silinmez, çağrının durumundan okunur: açan "devam ediyor" deyip çağrıyı yeniden açarsa kart da yeniden geçerli olur.
+BEKLEYEN_MESAJ = ("cevap IS NULL AND (tur='teyit' OR (tur IN ('soru','onay') AND NOT EXISTS "
+                  "(SELECT 1 FROM cagri kc WHERE kc.id=mesaj.cagri_id AND kc.durum='kapali')))")
+
+
+def mesaj_gecersiz(con: sqlite3.Connection, m) -> bool:
+    return m["tur"] in ("soru", "onay") and bool(
+        con.execute("SELECT 1 FROM cagri WHERE id=? AND durum='kapali'", (m["cagri_id"],)).fetchone())
+
+
 def cevapla(con: sqlite3.Connection, mesaj_id: int, cevap: str, onay_notu: str | None = None) -> dict:
     """Teams mesajına cevap (ziyaretçi talep edeni ya da yöneticiyi oynar). onay_notu: sistem yöneticisi iki
     istisnadan birinde onayladıysa hangisi olduğu (yetki.onay_notu); onay kartına, çağrının geçmişine ve otomasyon
@@ -487,6 +498,8 @@ def cevapla(con: sqlite3.Connection, mesaj_id: int, cevap: str, onay_notu: str |
         raise ValueError(__('Bu mesaj zaten cevaplandı'))
     if m["tur"] == "bilgi":
         raise ValueError(__('Bilgi mesajı cevap beklemiyor'))
+    if mesaj_gecersiz(con, m):
+        raise ValueError(__('Çağrı kapandı; bu mesaj artık cevap beklemiyor.'))
     cevap = (cevap or "").strip()
     secenek = json.loads(m["secenekler"])
     if cevap not in secenek and not (m["serbest"] and len(cevap) >= 3):
@@ -827,7 +840,7 @@ def mesajlar(con: sqlite3.Connection, oto_id: int | None = None, cagri_id: int |
     if cagri_id:
         kosul.append("cagri_id=?"); arg.append(cagri_id)
     if bekleyen:
-        kosul.append("cevap IS NULL AND tur IN ('soru','onay','teyit')")
+        kosul.append(BEKLEYEN_MESAJ)
     arg.append(limit)
     sonuc = []
     for r in con.execute("SELECT * FROM mesaj WHERE " + " AND ".join(kosul) + " ORDER BY id DESC LIMIT ?", arg):
@@ -1005,10 +1018,12 @@ def potansiyel(con: sqlite3.Connection, gun: int = 180) -> dict:
 
 
 def ozet(con: sqlite3.Connection) -> dict:
-    d = dict(con.execute("SELECT durum, COUNT(*) FROM oto GROUP BY durum").fetchall())
+    d = dict(con.execute("SELECT CASE WHEN durum IN ('bilgi_bekliyor','onay_bekliyor') AND EXISTS (SELECT 1 FROM cagri c "
+                         "WHERE c.id=oto.cagri_id AND c.durum='kapali') THEN 'cagri_kapandi' ELSE durum END, COUNT(*) "
+                         "FROM oto GROUP BY 1").fetchall())
     return dict(calisma=sum(d.values()), basarili=d.get("basarili", 0), bekleyen=d.get("bilgi_bekliyor", 0) + d.get("onay_bekliyor", 0),
                 insana=d.get("insana_devredildi", 0), tutmadi=d.get("tutmadi", 0), reddedildi=d.get("reddedildi", 0),
-                bekleyen_mesaj=con.execute("SELECT COUNT(*) FROM mesaj WHERE cevap IS NULL AND tur IN ('soru','onay','teyit')").fetchone()[0],
+                bekleyen_mesaj=con.execute("SELECT COUNT(*) FROM mesaj WHERE " + BEKLEYEN_MESAJ).fetchone()[0],
                 toplu_olay=con.execute("SELECT COUNT(*) FROM toplu_olay WHERE durum='acik'").fetchone()[0])
 
 
