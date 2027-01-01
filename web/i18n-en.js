@@ -1,4 +1,9 @@
 window.I18N_EN = {
+ ", hesap no {0}": ", account no. {0}",
+ "Bu adla kapalı Emanet giriş hesabı var: {0}. Kendiliğinden açılmadı; aynı kişininse Kullanıcılar ekranından aç.": "There is a closed Emanet sign-in account with this name: {0}. It was not reopened automatically; if it belongs to the same person, reopen it on the Users screen.",
+ "Emanet giriş hesabı kapatıldı, açık oturumları düştü: {0}": "Emanet sign-in account closed and its open sessions ended: {0}",
+ "Bu adla Emanet giriş hesabı açık kaldı: {0}. Aynı adlı başka biri olabilir, kapatılmadı; ayrılan kişininse Kullanıcılar ekranından kapat.": "An Emanet sign-in account with this name is still open: {0}. It may belong to someone else with the same name, so it was not closed; if it belongs to the leaver, close it on the Users screen.",
+ "Aynı görünen {0} etkin hesabın sicili de aynı; hiçbiri kapatılmadı. Kapatılacak olanı hesap numarasıyla seç: {1}": "{0} active accounts look the same and share the same employee no.; none was closed. Pick the one to close by its account no.: {1}",
  "Bu adda {0} sicilli etkin hesap yok. Hiçbir hesap kapatılmadı. Bu addaki hesaplar: {1}": "No active account with this name has employee no. {0}. No account was closed. Accounts with this name: {1}",
  "Bu adla aynı görünen {0} etkin hesap var; hiçbiri kapatılmadı. Ayrılan kişinin sicilini yaz: {1}": "{0} active accounts look the same under this name; none was closed. Enter the leaver’s employee no.: {1}",
  "Aynı görünen adla {0} etkin hesap açık kaldı: {1}. Aynı kişininse onu da kapat.": "{0} active account(s) that look the same are still open: {1}. If they belong to the same person, close them too.",

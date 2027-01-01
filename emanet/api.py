@@ -871,6 +871,7 @@ class GirisIstek(BaseModel):
 class CikisIstek(BaseModel):
     ad: str = Field(min_length=3, max_length=60)
     sicil: str | None = Field(None, max_length=20)   # aynı görünen iki etkin hesap varsa hangisi
+    hesap_no: int | None = Field(None, ge=1, le=2 ** 62)   # ikisinin sicili de aynıysa hangisi (tanimlar: no)
 
 
 class DokumIstek(BaseModel):
@@ -1359,9 +1360,10 @@ def tanimlar():
 def _hesap_listesi() -> list[dict]:
     """ikiz: aynı görünen adla birden çok etkin hesap var (çıkışta sicil sorulur). Sicil bu yanıta girmez: herkes okur,
     parola sıfırlamada kimlik sicille doğrulanır."""
-    h = [dict(r) for r in con.execute("SELECT ad, birim, gorev, durum FROM hesap ORDER BY birim, ad")]
+    h = [dict(r) for r in con.execute("SELECT rowid AS no, ad, birim, gorev, durum FROM hesap ORDER BY birim, ad")]
     say = Counter(eslesme_anahtari(x["ad"]) for x in h if x["durum"] == "aktif")
-    return [dict(x, ikiz=True) if x["durum"] == "aktif" and say[eslesme_anahtari(x["ad"])] > 1 else x for x in h]
+    ikiz = lambda x: x["durum"] == "aktif" and say[eslesme_anahtari(x["ad"])] > 1
+    return [dict(x, ikiz=True) if ikiz(x) else {a: v for a, v in x.items() if a != "no"} for x in h]
 
 
 def _tanimlar():
@@ -1844,7 +1846,7 @@ def ise_giris(i: GirisIstek):
 @api.post("/api/otomasyon/isten-cikis")
 def isten_cikis(i: CikisIstek):
     with KILIT:
-        return otomasyon.isten_cikis(con, i.ad, i.sicil)
+        return otomasyon.isten_cikis(con, i.ad, i.sicil, i.hesap_no)
 
 
 # ------------------------------------------------------------------ Emanet
