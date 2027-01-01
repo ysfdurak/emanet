@@ -1,5 +1,7 @@
 """İşten çıkan kişinin aynı görünen ikinci hesabı açık kalmaz (1 Ocak 2027). Bir kez görünmez karakterli, bir kez temiz adla işe
 giren kişinin iki etkin hesabı oluyordu; çıkışta biri kapanıyor, öteki haber verilmeden etkin kalıyordu."""
+import random
+
 import pytest
 
 from emanet import api, degisim
@@ -68,7 +70,11 @@ def test_ayni_gorunen_iki_hesapta_tahmin_edilmez(kopya):
     o = A.isten_cikis(con, "Zeki Deneme", b)
     assert _durum(con) == {a: "aktif", b: "kapali"} and o["durum"] == "kismi"
     assert any("açık kaldı" in str(g) and a in str(g) for g in o["gunluk"])
-    A.isten_cikis(con, "Zeki Deneme")   # tek etkin hesap kaldı: sicil gerekmez
+    with pytest.raises(ValueError, match="hiçbiri kapatılmadı"):   # kapanmış ikiz de sayılır: yinelenen istek olabilir
+        A.isten_cikis(con, "Zeki Deneme")
+    with pytest.raises(ValueError, match="Hiçbir hesap kapatılmadı"):
+        A.isten_cikis(con, "Zeki Deneme", b)
+    A.isten_cikis(con, "Zeki Deneme", a)
     assert _durum(con) == {a: "kapali", b: "kapali"}
 
 
@@ -96,7 +102,7 @@ def test_ekranda_ikiz_hesap_sicille_secilir(sayfa):  # noqa: F811
     git(sayfa, "otomasyon")
     bekle(sayfa, "#cikis")
     assert sayfa.locator("#csicildiv").is_hidden()
-    ad = sayfa.evaluate("() => { const o = document.querySelector('#cad').options[1]; o.setAttribute('data-ikiz', '7'); return o.value; }")
+    ad = sayfa.evaluate("() => { const o = document.querySelector('#cad').options[1]; o.setAttribute('data-ikiz', ''); o.setAttribute('data-no', '7'); return o.value; }")
     sayfa.select_option("#cad", ad)
     sayfa.fill("#csicil", "12")
     sayfa.click("#cikis")
@@ -115,7 +121,7 @@ def test_tanimlarda_ikiz_isareti_var_sicil_yok(kopya):
             h = api._hesap_listesi()
         finally:
             api._etkin.reset(t)
-    assert sum(bool(x.get("ikiz")) for x in h) == sum("no" in x for x in h) == 2 and not any("sicil" in x for x in h)
+    assert sum(bool(x.get("ikiz")) for x in h) == 2 and all(x["no"] for x in h) and not any("sicil" in x for x in h)
 
 
 def test_etkin_hesap_kapanmisin_onune_gecer(kopya):
@@ -125,7 +131,7 @@ def test_etkin_hesap_kapanmisin_onune_gecer(kopya):
     assert A._hesap(con, "Zeki Deneme")["sicil"] == "99002"
     with pytest.raises(ValueError, match="aktif bir hesap zaten var"):
         _gir(con, "Zeki Deneme")
-    A.isten_cikis(con, "Zeki Deneme")
+    A.isten_cikis(con, "Zeki Deneme", "99002")
     assert _durum(con) == {"99001": "kapali", "99002": "kapali"}
 
 
@@ -156,7 +162,11 @@ def test_ayni_sicilli_ikizler_hesap_numarasiyla_kapanir(kopya):
     o = A.isten_cikis(con, "Zeki Deneme", "20007", b)
     assert etkin() == {a} and o["durum"] == "kismi" and f"hesap no {a}" in str(o["gunluk"])
     assert _giris_durum(con, "20007") == (1, 1), "aynı sicilde etkin hesap dururken giriş hesabının kimin olduğu kesin değildir"
-    A.isten_cikis(con, "Zeki Deneme")
+    for secim in ({"sicil": "20007", "hesap_no": b}, {"hesap_no": b}, {"sicil": "20007"}, {}):   # yineleme ve eski sekme
+        with pytest.raises(ValueError, match="(?i)hiçbir"):
+            A.isten_cikis(con, "Zeki Deneme", **secim)
+    assert etkin() == {a}
+    A.isten_cikis(con, "Zeki Deneme", hesap_no=a)
     assert etkin() == set() and _giris_durum(con, "20007") == (0, 2)
 
 
@@ -181,7 +191,8 @@ def test_giris_hesabi_sicille_kapanir_yalniz_ad_tutuyorsa_soylenir(kopya):
     o = A.isten_cikis(con, "Nur Deneme")
     assert _giris_durum(con, "nur.deneme") == (1, 1) and o["durum"] == "kismi" and "açık kaldı: nur.deneme" in str(o["gunluk"])
     o = A.isten_cikis(con, "Ece Deneme")
-    assert _giris_durum(con, "99012") == (1, 1) and o["durum"] == "basarili", "kullanıcı adı sicile denk gelse de ad başkasının"
+    assert _giris_durum(con, "99012") == (1, 1) and o["durum"] == "kismi", "ad farklı: kapatılmaz ama söylenir"
+    assert "açık kaldı: 99012" in str(o["gunluk"]) and "Başka Biri" in str(o["gunluk"])
 
 
 def test_son_yonetici_kapanmaz_soylenir(kopya):
@@ -189,7 +200,8 @@ def test_son_yonetici_kapanmaz_soylenir(kopya):
     con.execute("UPDATE kullanici SET aktif=0 WHERE rol='yonetici' AND demo=0")
     _ekle(con, "Zeki Deneme", "99010"); _giris(con, "99010", "Zeki Deneme", "yonetici")
     o = A.isten_cikis(con, "Zeki Deneme")
-    assert _giris_durum(con, "99010") == (1, 1) and o["durum"] == "kismi" and "açık kaldı: 99010" in str(o["gunluk"])
+    assert _giris_durum(con, "99010") == (1, 1) and o["durum"] == "kismi"
+    assert "açık kaldı: 99010. Kurumun son yöneticisi" in str(o["gunluk"]) and "başka biri olabilir" not in str(o["gunluk"])
 
 
 def test_yeniden_giriste_kapali_giris_hesabi_acilmaz_soylenir(kopya):
@@ -218,3 +230,67 @@ def test_api_oturum_duser_yalniz_yonetici_calistirir(roller, monkeypatch):  # no
     r = y.post("/api/otomasyon/isten-cikis", json={"ad": kim}, headers={"accept-language": "en"})
     assert r.status_code == 200 and "99010" in r.text
     assert [roller["talep"].get(x).status_code for x in ("/api/cagri", "/api/tanimlar")] == [401, 401]
+
+
+def test_eski_sekmedeki_istek_yeniden_girenin_hesabini_kapatmaz(kopya):
+    con = kopya
+    _gir(con, "Zeki Deneme")
+    no = lambda: con.execute("SELECT rowid FROM hesap WHERE ad='Zeki Deneme' AND durum='aktif'").fetchone()[0]
+    eski = no()
+    A.isten_cikis(con, "Zeki Deneme", hesap_no=eski)
+    _gir(con, "Zeki Deneme")
+    assert no() != eski
+    with pytest.raises(ValueError, match="Hiçbir hesap kapatılmadı"):
+        A.isten_cikis(con, "Zeki Deneme", hesap_no=eski)
+    assert _durum(con).popitem()[1] == "aktif"
+
+
+def test_rastgele_hesap_bilesimlerinde_acik_hesap_sessiz_kalmaz(kopya):
+    """Son denetimin ilkesi: etkin kalan her ilişkili hesap iletide geçer, ilişkisiz hesap kapanmaz, yinelenen istek bir şey
+    değiştirmez. İlişkiyi test kendi bilir (kaydı hangi kişi için ürettiği), koddaki karşılaştırmayı kullanmaz."""
+    con, r = kopya, random.Random(20270101)
+    kisiler = {0: ["Zeki Işık", "Zeki\u200b Işık", "ZEKİ IŞIK", "Zeki  Işık"], 1: ["Nur Ak", "Nur Ak\u2060", "nur ak"], 2: ["Ece Su", "Ece \u200bSu"]}
+    con.execute("UPDATE kullanici SET aktif=0")
+    oldu = kaldi = ikizli = 0
+    for tur in range(600):
+        con.execute("DELETE FROM hesap"); con.execute("DELETE FROM kullanici WHERE demo=0")
+        hesap, giris = {}, {}
+        for ad, kisi in r.sample([(a, k) for k, v in kisiler.items() for a in v], r.randint(1, 6)):
+            sicil = r.choice(["101", "102", "103"])
+            no = _ekle(con, ad, sicil, durum=r.choice(["aktif", "aktif", "kapali"]))
+            hesap[no] = (kisi, ad, sicil)
+        for ka in r.sample(["101", "102", "103", "zeki.i", "nur.a", "yonetim"], r.randint(0, 5)):
+            kisi = r.choice([0, 1, 2])
+            _giris(con, ka, r.choice(kisiler[kisi]), r.choice(["talep", "talep", "yonetici"]))
+            giris[ka] = kisi
+        h_etkin = lambda: {x[0] for x in con.execute("SELECT rowid FROM hesap WHERE durum='aktif'")}
+        g_etkin = lambda: {x[0] for x in con.execute("SELECT kullanici_adi FROM kullanici WHERE aktif=1")}
+        hedef = r.choice(list(hesap))
+        kisi, ad, sicil = hesap[hedef]
+        istek = dict(ad=ad, sicil=r.choice([None, sicil, sicil, "102"]), hesap_no=r.choice([None, hedef, hedef, r.choice(list(hesap))]))
+        once = h_etkin(), g_etkin()
+        try:
+            o = A.isten_cikis(con, **istek)
+        except ValueError:
+            assert (h_etkin(), g_etkin()) == once, istek
+            continue
+        oldu += 1
+        h, g = h_etkin(), g_etkin()
+        kapanan = once[0] - h
+        assert len(kapanan) == 1 and not h - once[0], istek
+        kapanan = kapanan.pop()
+        k_kisi, _, k_sicil = hesap[kapanan]
+        assert k_kisi == kisi and istek["hesap_no"] in (None, kapanan) and istek["sicil"] in (None, k_sicil), istek
+        assert all(giris[x] == k_kisi and x == k_sicil for x in once[1] - g), "ilişkisiz giriş hesabı kapandı"
+        ileti = " | ".join(str(x) for x in o["gunluk"])
+        kalan_h = {n for n in h if hesap[n][0] == k_kisi or hesap[n][2] == k_sicil}
+        kalan_g = {x for x in g if giris[x] == k_kisi or x == k_sicil}
+        assert all(f"hesap no {n})" in ileti for n in kalan_h), (istek, ileti)
+        assert all(f"giriş hesabı açık kaldı: {x}." in ileti for x in kalan_g), (istek, ileti)
+        assert ileti.count("açık kaldı:") == len(kalan_h) + len(kalan_g), "ilişkisiz hesap söylenmez"
+        assert o["durum"] == ("kismi" if kalan_h or kalan_g else "basarili")
+        kaldi += bool(kalan_g); ikizli += bool(kalan_h)
+        with pytest.raises(ValueError):
+            A.isten_cikis(con, **istek)
+        assert (h_etkin(), g_etkin()) == (h, g), "yinelenen istek sonucu değiştirdi"
+    assert min(oldu, kaldi, ikizli) > 50, (oldu, kaldi, ikizli)
