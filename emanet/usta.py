@@ -559,10 +559,12 @@ def onaysizlari_kapat(con: sqlite3.Connection, simdi: datetime | None = None) ->
     """Çözüldü deyip açanın cevabını 3 gün bekleyen çağrılar kapanır (sessizlik kabul sayılır)."""
     simdi = simdi or datetime.now()
     esik = (simdi - timedelta(hours=ONAY_BEKLEME_SAAT)).isoformat(timespec="minutes")
-    # islemde: kapanmış çağrının sorusu cevaplanınca "İşlemde"de kalan eski kayıtlar da kapanır (1 Ocak 2027 öncesi hata)
-    satir = con.execute("SELECT id FROM cagri WHERE asama IN ('cozuldu','islemde') AND durum='kapali' AND kapanis<?", (esik,)).fetchall()
+    # islemde: kapanmış çağrının sorusu cevaplanınca "İşlemde"de kalan eski kayıtlar da kapanır (1 Ocak 2027 öncesi hata);
+    # açan cevap vermiş ya da onaylamış olabilir, geçmişe "cevap vermedi" yazılmaz
+    satir = con.execute("SELECT id, asama FROM cagri WHERE asama IN ('cozuldu','islemde') AND durum='kapali' AND kapanis<?", (esik,)).fetchall()
     for r in satir:
-        _asama(con, r["id"], "kapali", None, __('açan kişi 3 gün içinde cevap vermedi'), simdi)
+        _asama(con, r["id"], "kapali", None, __('açan kişi 3 gün içinde cevap vermedi') if r["asama"] == "cozuldu"
+               else __('çağrı zaten kapanmıştı; aşaması düzeltildi'), simdi)
     if satir:
         con.commit()
     return len(satir)

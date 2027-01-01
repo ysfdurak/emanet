@@ -71,8 +71,12 @@ def test_ileri_tarihli_ayrilis_kaydedilmez(con):  # noqa: F811
 
 
 def test_kapali_ama_islemde_kalmis_eski_cagri_kapanir(con):  # noqa: F811
-    i, acik = _cagri(con), _cagri(con)
-    usta.cagri_kapat(con, i, cozum_notu="Kablo")
+    i, acik, sessiz = _cagri(con), _cagri(con), _cagri(con)
+    for c in (i, sessiz):
+        usta.cagri_kapat(con, c, cozum_notu="Kablo")
     con.execute("UPDATE cagri SET asama='islemde' WHERE id IN (?,?)", (i, acik))
     usta.onaysizlari_kapat(con, datetime.now() + timedelta(hours=usta.ONAY_BEKLEME_SAAT + 1))
     assert _oku(con, i)["asama"] == "kapali" and _oku(con, acik)["asama"] == "islemde"
+    son = lambda c: con.execute("SELECT aciklama FROM cagri_olay WHERE cagri_id=? ORDER BY id DESC", (c,)).fetchone()[0]
+    assert "aşaması düzeltildi" in son(i) and "cevap vermedi" not in son(i)
+    assert "3 gün içinde cevap vermedi" in son(sessiz)
