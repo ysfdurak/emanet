@@ -871,7 +871,7 @@ class GirisIstek(BaseModel):
 class CikisIstek(BaseModel):
     ad: str = Field(min_length=3, max_length=60)
     sicil: str | None = Field(None, max_length=20)   # aynı görünen iki etkin hesap varsa hangisi
-    hesap_no: int | None = Field(None, ge=1, le=2 ** 62)   # ikisinin sicili de aynıysa hangisi (tanimlar: no)
+    hesap_no: int | None = Field(None, ge=1, le=2 ** 62)   # ekranda seçilen hesap (tanimlar: no); verildiyse yalnız o kapanır
 
 
 class DokumIstek(BaseModel):
@@ -1363,7 +1363,7 @@ def _hesap_listesi() -> list[dict]:
     h = [dict(r) for r in con.execute("SELECT rowid AS no, ad, birim, gorev, durum FROM hesap ORDER BY birim, ad")]
     say = Counter(eslesme_anahtari(x["ad"]) for x in h if x["durum"] == "aktif")
     ikiz = lambda x: x["durum"] == "aktif" and say[eslesme_anahtari(x["ad"])] > 1
-    return [dict(x, ikiz=True) if ikiz(x) else {a: v for a, v in x.items() if a != "no"} for x in h]
+    return [dict(x, ikiz=True) if ikiz(x) else x for x in h]
 
 
 def _tanimlar():
