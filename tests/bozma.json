@@ -80,8 +80,8 @@
   {"id": "GK2", "dosya": "emanet/api.py", "eski": "(not simdiki or i.ad != simdiki[\"ad\"]) and ", "yeni": "", "kural": "Adı eskiden görünmez yazılmış hesap kilitlenmez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_gorunmez_karakter.py"},
   {"id": "GK3", "dosya": "emanet/ice_aktar.py", "eski": "x[alan] = anahtar[x[alan]]", "yeni": "pass", "kural": "Dökümde aynı görünen ad tek kişidir", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_eslesme_anahtari.py"},
   {"id": "GK4", "dosya": "emanet/dil.py", "eski": "if not (_ANLAMLI.match(h) and out and _birlesen_yazi(out[-1])):", "yeni": "if True:", "kural": "Farsça ZWNJ iki ayrı adı birleştirmez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_eslesme_anahtari.py"},
-  {"id": "GK5", "dosya": "emanet/otomasyon.py", "eski": "if eslesme_anahtari(r[\"ad\"]) == k]", "yeni": "if r[\"ad\"] == ad]", "kural": "İşten çıkan kişinin görünmez karakterli hesabı açık kalmaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_eslesme_anahtari.py"},
-  {"id": "GK6", "dosya": "emanet/otomasyon.py", "eski": "    if len(secilen) > 1:\n", "yeni": "    if False:\n", "kural": "Aynı görünen iki etkin hesapta hangisi olduğu tahmin edilmez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_eslesme_anahtari.py"},
+  {"id": "GK5", "dosya": "emanet/otomasyon.py", "eski": "if eslesme_anahtari(r[\"ad\"]) == k]", "yeni": "if r[\"ad\"] == ad]", "kural": "İşten çıkan kişinin görünmez karakterli hesabı açık kalmaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_isten_cikis.py"},
+  {"id": "GK6", "dosya": "emanet/otomasyon.py", "eski": "    if len(secilen) > 1:\n", "yeni": "    if False:\n", "kural": "Aynı görünen iki etkin hesapta hangisi olduğu tahmin edilmez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_isten_cikis.py"},
   {"id": "GK7", "dosya": "emanet/dil.py", "eski": "(bool(etkin(x[2])), sum(", "yeni": "(True, sum(", "kural": "Aynı görünen adda yeni satır ayrılana değil çalışana yazılır", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_eslesme_anahtari.py"}
  ]
 }
