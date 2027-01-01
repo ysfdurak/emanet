@@ -827,9 +827,9 @@ def _giris_hesaplari(con, ad: str) -> list[dict]:
 
 def _giris_hesabini_kapat(con, o, h: dict) -> None:
     """Ayrılan kişinin Emanet giriş hesabını kapatır, açık oturumlarını düşürür. Yalnız kimlik kesinse: kullanıcı adı sicilin
-    kendisi, ad aynı ve o sicilde aynı görünen başka etkin hesap yok. Kalanı _acik_kalanlar söyler."""
+    kendisi, ad aynı ve o sicilde (adı ne olursa olsun) başka etkin hesap yok. Kalanı _acik_kalanlar söyler."""
     from . import yetki
-    if any(x["durum"] == "aktif" and x["sicil"] == h["sicil"] for x in hesaplari_bul(con, h["ad"])):
+    if any(_sicil_ka(x) == _sicil_ka(h) for x in con.execute("SELECT sicil FROM hesap WHERE durum='aktif'")):
         return
     for k in _giris_hesaplari(con, h["ad"]):
         if not k["aktif"] or k["kullanici_adi"] != _sicil_ka(h) or yetki.son_yonetici_mi(con, k["kullanici_adi"]):
@@ -859,7 +859,7 @@ def _acik_kalanlar(con, h: dict) -> list[str]:
     for x in con.execute("SELECT rowid AS no, ad, birim, gorev, sicil FROM hesap WHERE durum='aktif' ORDER BY rowid"):
         if benzer(x["ad"]):
             out.append(__('Otomasyon hesabı açık kaldı: {0}. Adı aynı görünüyor; aynı kişininse onu da kapat.', [_hesap_yazisi(x)]))
-        elif x["sicil"] == h["sicil"]:
+        elif _sicil_ka(x) == _sicil_ka(h):
             out.append(__('Otomasyon hesabı açık kaldı: {0}, {1}. Sicili ayrılanla aynı ama adı farklı; kime ait olduğunu denetle.', [x["ad"], _hesap_yazisi(x)]))
     for x in con.execute("SELECT kullanici_adi AS ka, ad FROM kullanici WHERE aktif=1 ORDER BY kullanici_adi"):
         sicili, adi = x["ka"] == _sicil_ka(h), benzer(x["ad"])

@@ -1,5 +1,6 @@
 """Adının içinde görünmez karakter olan kişi, birim, konu ve cihaz ikiye bölünmez (denetim bulgusu, 1 Ocak 2027): dökümde
 "Can\\u200b Ak" ile "Can Ak" iki kişi sayılıyor, risk haritasında kişinin payı bölünüyordu."""
+import unicodedata
 from datetime import datetime, timedelta
 
 import pytest
@@ -32,7 +33,8 @@ def bos():
 @pytest.mark.parametrize("a,b", [
     ("Can\u200b Ak", "Can Ak"), ("Can \ufeff Ak", "Can Ak"), ("Ali\u200cRıza", "AliRıza"), ("Can\u00ad Ak\u200e", "Can Ak"),
     ("علی\u200cرضا", "علی\u200cرضا"), ("علی\u200c", "علی"), ("\u200fعلی\u200cرضا", "علی\u200cرضا"),   # ZWNJ adın parçasıdır
-    ("葛\U000e0100", "葛\U000e0100"), ("Can  Ak", "Can  Ak"), ("\u200b", "\u200b")])
+    ("葛\U000e0100", "葛\U000e0100"), ("Can  Ak", "Can  Ak"), ("\u200b", "\u200b"),
+    ("Go\u0308khan Is\u0327ık", "Gökhan Işık"), ("Go\u200b\u0308khan", "Gökhan"), ("Alan m²", "Alan m²")])
 def test_anahtar(a, b):
     assert eslesme_anahtari(a) == b and eslesme_anahtari(b) == b
 
@@ -124,3 +126,10 @@ def test_kapanmis_konu_yerine_acik_olan_eslesir(bos):
                       "VALUES(1,'D001','Ağ\u200b',1,2,'','',5,20,NULL),(2,'D002','Ağ',1,2,'','',5,20,'2026-01-01');")
     assert ice_aktar.yukle(bos, _dokum(("BT", "Ağ", "Ece Su")))["yeni_konu"] == 0
     assert bos.execute("SELECT kategori_id FROM cagri").fetchone()[0] == 1
+
+
+def test_mac_dokumundeki_ayrisik_ad_ayni_kisi_ayni_konudur(bos):
+    nfd = lambda s: unicodedata.normalize("NFD", s)
+    r = ice_aktar.yukle(bos, _dokum(("BT", "Yazıcı ölçüsü", "Gökhan Işık"), ("BT", nfd("Yazıcı ölçüsü"), nfd("Gökhan Işık"))))
+    assert (r["yeni_kisi"], r["yeni_konu"]) == (1, 1)
+    assert bos.execute("SELECT ad FROM kisi").fetchone()[0] == "Gökhan Işık"

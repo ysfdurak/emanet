@@ -5,6 +5,7 @@ Ek, sayının okunuşunun son sözcüğüne göre seçilir (67 → "altmış yed
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from .i18n import etkin_dil
 
@@ -63,7 +64,7 @@ _GORUNMEZ = re.compile("[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f
 def gorunen(metin: str | None) -> str:
     """Metnin görünen hâli. strip() yapıştırılan sıfır genişlikli boşluğu (U+200B) silmez: zorunlu alan dolu sayılıyor, kayıtta
     boş görünüyordu. Yalnız denetimde kullanılır; saklanan metin (ör. emoji birleştiricisi) değişmez."""
-    return _GORUNMEZ.sub("", metin or "").strip()
+    return unicodedata.normalize("NFC", _GORUNMEZ.sub("", metin or "")).strip()   # ayrışık "ö" iki karakter sayılmaz
 
 
 # Bazı yazılarda görünmez karakter adı değiştirir: Farsça ZWNJ, Hint yazılarında birleştirici, Moğolca ve Çince biçim seçici
@@ -77,7 +78,11 @@ def _birlesen_yazi(h: str) -> bool:
 
 def eslesme_anahtari(metin: str) -> str:
     """Adların eşleştiği hâl: aynı görünen "Can\\u200b Ak" ile "Can Ak" tek kişidir. Anlamlı kullanım (Farsça ZWNJ) korunur,
-    iki ayrı adı birleştirmez. Görünmez karakteri olmayan ad olduğu gibi döner."""
+    iki ayrı adı birleştirmez. Mac kaynaklı metindeki ayrışık harf (ö = o + iki nokta) bitişik yazılır (NFC); NFKC değil: anahtar
+    yeni kayda ad olarak da yazılır, "m²" "m2" olurdu. Değişecek bir şeyi olmayan ad olduğu gibi döner."""
+    if metin.isascii():
+        return metin
+    metin = unicodedata.normalize("NFC", metin)
     if not _GORUNMEZ.search(metin):
         return metin
     out: list[str] = []
@@ -88,7 +93,7 @@ def eslesme_anahtari(metin: str) -> str:
             if h in "\u200c\u200d" and not _birlesen_yazi(next((x for x in metin[i + 1:] if not _GORUNMEZ.match(x)), " ")):
                 continue   # sözcüğün sonundaki birleştirici bir şey birleştirmez
         out.append(h)
-    return re.sub(" {2,}", " ", "".join(out)).strip() or metin
+    return unicodedata.normalize("NFC", re.sub(" {2,}", " ", "".join(out))).strip() or metin   # harf ile işaretin arasındaki de gitti
 
 
 def adla(satirlar, *alanlar: str, etkin=lambda r: True) -> dict[tuple, object]:
