@@ -4,6 +4,8 @@ Ek, sayının okunuşunun son sözcüğüne göre seçilir (67 → "altmış yed
 """
 from __future__ import annotations
 
+import re
+
 from .i18n import etkin_dil
 
 _BIRLER = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"]
@@ -51,6 +53,17 @@ def ek(n: int, tur: str) -> str:
     if tur == "e":
         return ("y" if unluyle else "") + iki
     raise ValueError(tur)
+
+
+# Unicode "varsayılan olarak çizilmeyen" karakterler (Default_Ignorable_Code_Point); Zimmet ve Destek'teki \p{DI} ile aynı küme
+_GORUNMEZ = re.compile("[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164"
+                       "\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]")
+
+
+def gorunen(metin: str | None) -> str:
+    """Metnin görünen hâli. strip() yapıştırılan sıfır genişlikli boşluğu (U+200B) silmez: zorunlu alan dolu sayılıyor, kayıtta
+    boş görünüyordu. Yalnız denetimde kullanılır; saklanan metin (ör. emoji birleştiricisi) değişmez."""
+    return _GORUNMEZ.sub("", metin or "").strip()
 
 
 def kisalt(metin: str, n: int) -> str:

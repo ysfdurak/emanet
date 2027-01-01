@@ -17,7 +17,7 @@ Görüşme soruları sistemin tek başına çıkaramayacağı bilgiyi (dış ile
 dönemsel işler) yakalar. Çıktı, ayrılan, devralanlar ve yöneticinin onaylayacağı devir tutanağıdır.
 """
 from __future__ import annotations
-from .dil import yuvarla
+from .dil import gorunen, yuvarla
 from .i18n import __, desen_cevir, veri
 
 import json
@@ -53,10 +53,10 @@ AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağu
 
 
 def _cevap(deger) -> dict:
-    """Görüşme cevabı: eski kayıtta düz metin, yenide {cevap, kosul, dogrulayan}."""
-    if isinstance(deger, dict):
-        return dict(cevap=deger.get("cevap", ""), kosul=deger.get("kosul", ""), dogrulayan=deger.get("dogrulayan", ""))
-    return dict(cevap=deger or "", kosul="", dogrulayan="")
+    """Görüşme cevabı: eski kayıtta düz metin, yenide {cevap, kosul, dogrulayan}. Yalnız görünmez karakterden oluşan değer
+    cevaplanmamış sayılır (sayaç, tutanak ve ekran aynı görür)."""
+    d = deger if isinstance(deger, dict) else dict(cevap=deger)
+    return {a: d[a] if gorunen(d.get(a)) else "" for a in ("cevap", "kosul", "dogrulayan")}
 
 
 def tarih_tr(iso: str) -> str:

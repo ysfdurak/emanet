@@ -12,6 +12,7 @@ notlar uzmanın uzmana yazdığı adımlardır ("entegrasyon günlüğünde belg
 kişinin yapabileceği şeyler değildir. Kendin dene yalnız kullanıcının güvenle yapabileceği adımları içerir.
 """
 from __future__ import annotations
+from .dil import gorunen
 from .i18n import __
 
 import json
@@ -204,7 +205,7 @@ def aciliyet_hesapla(etki: str | None = None, kapsam: str | None = None, sevkiya
 
 def cihaz_no(metin: str | None) -> str | None:
     """Etiket numarasını tek biçime getirir: "yz 7", "YZ07", "yz-007" → "YZ-07". Bilinmeyen biçim büyük harfle kalır."""
-    if not metin or not metin.strip():
+    if not gorunen(metin):
         return None
     s = metin.strip().upper().replace("İ", "I")
     m = re.match(r"^([A-Z]{1,4})[\s\-_./]*0*(\d{1,5})$", s)
@@ -234,8 +235,8 @@ def cevaplari_dogrula(kod: str | None, cevaplar: dict | None, zorunlu_denetle: b
         if kayit and any(s["kod"] == "model" for s in sorular(kod)):
             cevaplar["model"] = kayit["model"]
     for s in sorular(kod):
-        v = str(cevaplar.get(s["kod"], "")).strip()[:200]
-        if not v:
+        v = str(cevaplar.get(s["kod"]) or "").strip()[:200]
+        if not gorunen(v):
             if s.get("zorunlu") and zorunlu_denetle:
                 raise ValueError(__('\'{0}\' gerekli', [s['soru']]))
             continue
@@ -445,7 +446,7 @@ def envanter_ice_aktar(con: sqlite3.Connection, metin: str, tam: bool = False, d
     hurdaya ayrılır (kapanacaklar). Onaysız istekte ekleme ve güncelleme yapılır, hiçbir cihaz kapanmaz."""
     # Okuma ortak paketle (ice_aktarma.tablo_oku): ayraç bütün tablodan, RFC 4180, başlık satırı. Satır sınırı aşılınca
     # kesilmez, hata verir: kesik listeyle tam=True, listenin sonundaki cihazları hurdaya ayırırdı.
-    if not (metin or "").strip():
+    if not gorunen(metin):
         raise ValueError(__('Envanter boş'))
     try:
         t = tablo_oku(metin, en_cok_satir=ENVANTER_SATIR)

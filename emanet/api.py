@@ -34,6 +34,7 @@ from pydantic import BaseModel, Field
 from . import __version__, degisim, egitim, ice_aktar, katalog, ogrenme, otomasyon, risk, takip, takvim, usta, veri_uret
 from . import hizli_json, mcp_sunucu
 from .db import DB_YOLU, baglan, meta_al
+from .dil import gorunen
 from .gercek_ip import gercek_ip, sinir_anahtari
 from .ice_aktarma import IceAktarmaHatasi, tablo_oku, yazma_engeli
 from .otomasyon import kucult
@@ -1075,6 +1076,9 @@ def kullanici_kaydet(i: KullaniciIstek):
             raise HTTPException(409, __('Bu kullanıcı adıyla bir hesap zaten var. Listede Düzenle ile değiştirin.'))
         if simdiki and i.onceki:
             i = _yalniz_degisen(i, dict(simdiki))
+        # Adı eskiden görünmez karakterle kaydedilmiş hesap, adına dokunulmadıkça düzenlenir ve kapatılır
+        if (not simdiki or i.ad != simdiki["ad"]) and len(gorunen(i.ad)) < 2:
+            raise HTTPException(400, __('Ad gerekli'))
         if i.rol in ("uzman", "lider") and not (i.kisi_id or i.birim_id):
             raise HTTPException(400, __('Destek uzmanı ve ekip lideri için kişi kaydı ya da ekip seçin.'))
         if i.rol == "talep" and not i.acan_birim:
@@ -1169,7 +1173,7 @@ def kullanici_toplu(i: TopluIstek):
     """Çağrı açan hesaplarını listeden açar (EM-03): Kullanıcı adı, Ad soyad, Bölüm. Her hesaba rastgele geçici şifre verilir ve
     yalnız bu yanıtta bir kez döner; kişi ilk girişte kendi şifresini koyar. Hatalı satır varsa hiçbiri açılmaz. Var olan hesaba
     dokunulmaz. Destek uzmanı, lider ve yönetici tek tek açılır: rolü listeyle dağıtmak yanlış yetkiyi topluca verirdi."""
-    if not i.metin.strip():
+    if not gorunen(i.metin):
         raise HTTPException(400, __('Liste boş.'))
     try:
         t = tablo_oku(i.metin, en_cok_satir=TOPLU_EN_COK + 1)
@@ -1197,7 +1201,7 @@ def kullanici_toplu(i: TopluIstek):
             hatalar.append(__("{0}. satır: kullanıcı adı '{1}' geçersiz (küçük harf, rakam, nokta, - ve _; Türkçe harf olmadan)", [s["satir"], h["kullanici_adi"][:40]]))
         elif ka in gorulen:
             hatalar.append(__("{0}. satır: '{1}' listede iki kez var", [s["satir"], ka]))
-        elif not 2 <= len(h["ad"]) <= 80:
+        elif len(gorunen(h["ad"])) < 2 or len(h["ad"]) > 80:
             hatalar.append(__('{0}. satır: ad soyad 2-80 karakter olmalı', [s["satir"]]))
         elif kucult(h["bolum"]) not in bolumler:
             hatalar.append(__("{0}. satır: '{1}' bölümü yok. Bölümler: {2}", [s["satir"], h["bolum"][:40], ", ".join(katalog.ACAN_BIRIMLER)]))

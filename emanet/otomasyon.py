@@ -41,7 +41,7 @@ import sqlite3
 from datetime import datetime, timedelta
 
 from . import katalog as K
-from .dil import sayi, tam, yuvarla
+from .dil import gorunen, sayi, tam, yuvarla
 from .ogrenme import kucult as _kucult, ortanca_dk
 
 
@@ -503,7 +503,7 @@ def cevapla(con: sqlite3.Connection, mesaj_id: int, cevap: str, onay_notu: str |
         raise ValueError(__('Çağrı kapandı; bu mesaj artık cevap beklemiyor.'))
     cevap = (cevap or "").strip()
     secenek = json.loads(m["secenekler"])
-    if cevap not in secenek and not (m["serbest"] and len(cevap) >= 3):
+    if cevap not in secenek and not (m["serbest"] and len(gorunen(cevap)) >= 3):
         raise ValueError(__('Geçerli bir seçenek seçin{0}', [((' ' + __('ya da en az 3 harf yazın')) if m["serbest"] else "")]))
     con.execute("UPDATE mesaj SET cevap=?, cevap_zamani=? WHERE id=?", (cevap[:200], _simdi(), mesaj_id))
     if m["tur"] == "onay":
@@ -752,7 +752,7 @@ def _bos_no(con, sutun: str, onek: str, taban: int) -> str:
 
 def ise_giris(con: sqlite3.Connection, ad: str, birim: str, gorev: str) -> dict:
     ad = " ".join(ad.split())
-    if len(ad) < 5 or " " not in ad:
+    if len(gorunen(ad)) < 5 or " " not in gorunen(ad):
         raise ValueError(__('Ad ve soyad girin'))
     if birim not in K.ACAN_KISILER:
         raise ValueError(__('Birim geçersiz'))

@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 from . import katalog as K
 from . import ogrenme as O
 from . import otomasyon
-from .dil import kisalt, tam, yuvarla, yuzde
+from .dil import gorunen, kisalt, tam, yuvarla, yuzde
 from .ogrenme import kucult, vardiya_bul
 
 TEKNIK_ESIK = 0.60      # konu olasılığı bunun altındaysa ve metinde teknik bir anahtar kelime geçiyorsa kapsam dışı
@@ -371,7 +371,7 @@ def cagri_ac(con: sqlite3.Connection, metin: str, acan_birim: str = "Depolama", 
              cihaz: str | None = None, lokasyon_id: int | None = None, alan: str | None = None,
              alan_notu: str | None = None) -> dict:
     metin = metin.strip()
-    if len(metin) < 5:
+    if len(gorunen(metin)) < 5:
         raise ValueError(__('Çağrı metni çok kısa'))
     if aciliyet not in (1, 2, 3):
         raise ValueError(__('Aciliyet 1, 2 veya 3 olmalı'))
@@ -414,7 +414,7 @@ def izin_gerekcesi(con: sqlite3.Connection, kisi_id: int, gerekce: str | None) -
     ad = (con.execute("SELECT ad FROM kisi WHERE id=?", (kisi_id,)).fetchone() or ["-"])[0]
     durum = {"izin": __('izinli'), "rapor": __('raporlu')}.get(tur, tur)
     g = (gerekce or "").strip()
-    if len(g) < 3:
+    if len(gorunen(g)) < 3:
         raise ValueError(__('{0} bugün {1}. Yine de vermek için gerekçe yaz (çağrının geçmişine girer).', [ad, durum]))
     return __('{0} bugün {1}; gerekçe: {2}', [ad, durum, g[:200]])
 
@@ -465,11 +465,11 @@ def cagri_kapat(con: sqlite3.Connection, cagri_id: int, cozen_kisi_id: int | Non
     cozen = cozen_kisi_id or c["atanan_kisi_id"]
     if sure_dk is None:
         sure_dk = max(1, round((simdi - datetime.fromisoformat(c["acilis"])).total_seconds() / 60))
-    notu = "\n".join(s.strip() for s in (cozum_notu or "").splitlines() if s.strip()) or None
+    notu = "\n".join(s.strip() for s in (cozum_notu or "").splitlines() if gorunen(s)) or None
     if karta_donustur:
         if not notu:
             raise ValueError(__('Karta dönüştürmek için çözüm adımlarını yazın'))
-        kart_id = cozum_karti_ekle(con, c["kategori_id"], baslik or _kart_basligi(con, c["kategori_id"], notu), notu, kok_neden, cozen,
+        kart_id = cozum_karti_ekle(con, c["kategori_id"], baslik if gorunen(baslik) else _kart_basligi(con, c["kategori_id"], notu), notu, kok_neden, cozen,
                                    kaydet=False)["id"]
     con.execute("UPDATE cagri SET durum='kapali', cozen_kisi_id=?, kapanis=?, sure_dk=?, kart_id=?, cozum_notu=?, "
                 "teyit=NULL, bagli=0 WHERE id=?", (cozen, simdi.isoformat(timespec="minutes"), sure_dk, kart_id, notu, cagri_id))
@@ -487,7 +487,7 @@ def _kart_basligi(con: sqlite3.Connection, kategori_id: int, notu: str) -> str:
 
 def cozum_karti_ekle(con: sqlite3.Connection, kategori_id: int, baslik: str, adimlar: str,
                      kok_neden: str | None = None, yazan_kisi_id: int | None = None, kaydet: bool = True) -> dict:
-    if not adimlar.strip():
+    if not gorunen(adimlar):
         raise ValueError(__('Çözüm adımları boş olamaz'))
     cur = con.execute(
         "INSERT INTO cozum_karti(kategori_id,baslik,adimlar,kok_neden,yazan_kisi_id,olusturma) VALUES(?,?,?,?,?,?)",
@@ -546,7 +546,7 @@ def soru_sor(con: sqlite3.Connection, cagri_id: int, soru: str, kisi_id: int | N
     if not c["acan_kisi"]:
         raise ValueError(__('Çağrıyı açan kişi bilinmiyor; soru gönderilemez'))
     soru = (soru or "").strip()
-    if len(soru) < 5:
+    if len(gorunen(soru)) < 5:
         raise ValueError(__('Soru çok kısa'))
     otomasyon._mesaj(con, None, cagri_id, c["acan_kisi"], "talep_eden", "soru",
                      __('#{0} numaralı çağrınız için: {1}', [cagri_id, soru[:300]]), serbest=True)

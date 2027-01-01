@@ -14,7 +14,7 @@ göre davranır:
   kisi_ayrildi     Gerçek ayrılış: kişi pasif olur, açık çağrıları yeniden yönlendirilir.
 """
 from __future__ import annotations
-from .dil import yuvarla
+from .dil import gorunen, yuvarla
 from .i18n import __
 
 import json
@@ -56,7 +56,7 @@ def gecis_kaydet(con: sqlite3.Connection, yeni_ad: str, tarih=None, eski_kategor
     """Sistem geçişini kaydeder. eski_kategori_id verilirse o konu geçiş günü kapanır; yeni konu onun
     birimini, kritikliğini ve sürelerini devralır (değiştirilebilir). Öncülsüz yeni bir sistemde birim_id gerekir."""
     yeni_ad = (yeni_ad or "").strip()
-    if len(yeni_ad) < 3:
+    if len(gorunen(yeni_ad)) < 3:
         raise ValueError(__('Yeni konunun adı gerekli'))
     tarih = _tarih(tarih or _bugun())
     anahtar = [int(x) for x in (anahtar_kisiler or [])]
@@ -197,7 +197,7 @@ def gecis_simule_et(con: sqlite3.Connection, gun: int = 40, tohum: int = 11) -> 
 def kisi_ekle(con: sqlite3.Connection, ad: str, birim_id: int, vardiya: str, rol: str = "Destek Uzmanı",
               ise_giris=None, beyan_kategoriler: list[int] | None = None) -> dict:
     ad = (ad or "").strip()
-    if len(ad) < 3:
+    if len(gorunen(ad)) < 3:
         raise ValueError(__('Ad gerekli'))
     if vardiya not in ("gunduz", "aksam", "gece"):
         raise ValueError(__('Vardiya gunduz, aksam ya da gece olmalı'))
