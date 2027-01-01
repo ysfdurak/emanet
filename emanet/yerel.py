@@ -36,7 +36,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import sutunlar
-from .dil import tam
+from .dil import eslesme_anahtari, tam
 from .ice_aktar import _tarih, _vardiya
 from .ice_aktarma import IceAktarmaHatasi, metin_coz, uyari_metni
 from .ogrenme import kucult
@@ -73,6 +73,8 @@ def oku(metin: str | bytes) -> tuple[list[dict], list[str]]:
             s = {k: sutunlar.deger(x["hucreler"][es[k]] if k in es else None) for k in ESANLAMLI}
             if not all(s[z] for z in ZORUNLU if z != "tarih"):
                 raise ValueError("metin, konu, birim ve çözen boş olamaz")
+            for alan in ("konu", "birim", "cozen", "atanan"):   # aynı görünen ad aynı kişi, konu ve birimdir
+                s[alan] = eslesme_anahtari(s[alan])
             s["tarih"] = _tarih(s["tarih"])
             # Süre ice_aktar ile aynı kuralla: "1.500" gibi belirsiz, inf/1e400 gibi sayı olmayan ya da bir yıldan uzun
             # süre satır olarak atlanır (önceden OverflowError bütün içe aktarmayı düşürüyordu)
@@ -127,7 +129,7 @@ def usta_yukle(con: sqlite3.Connection, metin: str, takma_ad: bool = False, kayd
         for s in satirlar:
             for alan in ("metin", "cozum_notu"):
                 if s[alan]:
-                    s[alan] = desen.sub(lambda m: takma[m.group(0)], s[alan])
+                    s[alan] = desen.sub(lambda m: takma[m.group(0)], eslesme_anahtari(s[alan]))
             s["cozen"] = takma[s["cozen"]]
             if s["atanan"]:
                 s["atanan"] = takma.get(s["atanan"], "Kişi ?")

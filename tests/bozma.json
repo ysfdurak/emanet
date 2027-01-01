@@ -77,6 +77,8 @@
   {"id": "M01", "dosya": "emanet/mcp_sunucu.py", "eski": "if etki or kapsam or sevkiyat or talep:", "yeni": "if True:", "kural": "MCP'de verilen aciliyet, metinde cihaz geçince değişmez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_mcp_turu.py"},
   {"id": "YZ1", "dosya": "emanet/dil.py", "eski": "return 99 if n == 100 and oran < _TAM else n", "yeni": "return n", "kural": "Yüzde 100 yalnız gerçekten tamsa yazılır", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_degisim.py"},
   {"id": "GK1", "dosya": "emanet/dil.py", "eski": "_GORUNMEZ.sub(\"\", metin or \"\").strip()", "yeni": "(metin or \"\").strip()", "kural": "Görünmez karakter zorunlu alanı doldurmaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_gorunmez_karakter.py"},
-  {"id": "GK2", "dosya": "emanet/api.py", "eski": "(not simdiki or i.ad != simdiki[\"ad\"]) and ", "yeni": "", "kural": "Adı eskiden görünmez yazılmış hesap kilitlenmez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_gorunmez_karakter.py"}
+  {"id": "GK2", "dosya": "emanet/api.py", "eski": "(not simdiki or i.ad != simdiki[\"ad\"]) and ", "yeni": "", "kural": "Adı eskiden görünmez yazılmış hesap kilitlenmez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_gorunmez_karakter.py"},
+  {"id": "GK3", "dosya": "emanet/ice_aktar.py", "eski": "x[alan] = anahtar[x[alan]]", "yeni": "pass", "kural": "Dökümde aynı görünen ad tek kişidir", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_eslesme_anahtari.py"},
+  {"id": "GK4", "dosya": "emanet/dil.py", "eski": "if not (_ANLAMLI.match(h) and out and _birlesen_yazi(out[-1])):", "yeni": "if True:", "kural": "Farsça ZWNJ iki ayrı adı birleştirmez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_eslesme_anahtari.py"}
  ]
 }

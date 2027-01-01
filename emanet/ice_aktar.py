@@ -25,6 +25,7 @@ import statistics
 from collections import Counter
 from datetime import datetime, timedelta
 
+from .dil import adla, eslesme_anahtari
 from .sutunlar import atlama_nedeni, bulunan_ozeti, deger, okuma_uyarilari, sayi_degeri, sayilar, sure_dk, tablo, tarih_oku, tarih_sirasi
 
 ZORUNLU = ["tarih", "birim", "konu", "cozen"]
@@ -54,6 +55,10 @@ def ariza_defteri(t: dict) -> tuple[dict, list[str]] | None:
     if t["satirlar"] and not any(r["hucreler"][cozen] for r in t["satirlar"]):
         raise ValueError(__('Bu Arıza Defteri dökümünde çözen kişi yok: dosya anahtarsız indirilmiş. Okuma ya da yönetici anahtarıyla yeniden indir; kişi olmadan bağımlılık hesaplanmaz.'))
     # Aynı adlı iki kişi tek kişi sayılmasın: adı birden çok kodda geçen kişi koduyla yazılır
+    # Kod ve ad aynı görünüyorsa aynıdır: araya giren görünmez karakter kişiyi ikiye bölmesin
+    for r in t["satirlar"]:
+        for i in {cozen, cozen_adi} - {None}:
+            r["hucreler"][i] = eslesme_anahtari(r["hucreler"][i])
     kodlar: dict[str, set] = {}
     if cozen_adi is not None:
         for r in t["satirlar"]:
@@ -140,6 +145,10 @@ def oku(metin: str | bytes) -> tuple[list[dict], list[str], dict]:
     # Birimi boş satır: çözenin dökümde en sık geçtiği birim kullanılır (ServiceNow'da grupsuz çözülen olay; UCI 498'de
     # 2.077 satır). Çözen hiçbir satırda birimle geçmiyorsa satır atlanır.
     kisi_birim: dict[str, Counter] = {}
+    anahtar = {a: eslesme_anahtari(a) for a in {x[alan] for x in satirlar for alan in ("birim", "konu", "cozen")}}
+    for x in satirlar:
+        for alan in ("birim", "konu", "cozen"):
+            x[alan] = anahtar[x[alan]]
     for x in satirlar:
         if x["birim"]:
             kisi_birim.setdefault(x["cozen"], Counter())[x["birim"]] += 1
@@ -160,12 +169,16 @@ def oku(metin: str | bytes) -> tuple[list[dict], list[str], dict]:
 
 
 def yukle(con: sqlite3.Connection, metin: str, kaynak: str = "Döküm") -> dict:
-    """Dökümü veritabanına yazar. Var olan birim, kişi ve konuları adıyla eşleştirir."""
+    """Dökümü veritabanına yazar. Var olan birim, kişi ve konuları adıyla eşleştirir
+    (dil.eslesme_anahtari: aynı görünen ad aynıdır)."""
     satirlar, hatalar, bilgi = oku(metin)
     cur = con.cursor()
-    birim = {r["ad"]: r["id"] for r in con.execute("SELECT id, ad FROM birim")}
-    kisi = {r["ad"]: r["id"] for r in con.execute("SELECT id, ad FROM kisi")}
-    kategori = {(r["ad"], r["birim_id"]): r["id"] for r in con.execute("SELECT id, ad, birim_id FROM kategori")}
+    birim = {a: r["id"] for (a,), r in adla(con.execute("SELECT id, ad FROM birim ORDER BY id"), "ad").items()}
+    kisi = {a: r["id"] for (a,), r in adla(con.execute("SELECT id, ad FROM kisi ORDER BY id"), "ad").items()}
+    # Konu, birimin adıyla aranır: birimi eskiden ikiye bölünmüşse konusu iki satırdan hangisine bağlıysa orada bulunur
+    konular = con.execute("SELECT k.id, k.ad, b.ad AS birim FROM kategori k JOIN birim b ON b.id=k.birim_id ORDER BY k.id").fetchall()
+    kategori = {a: r["id"] for a, r in adla(konular, "ad", "birim").items()}
+    konu_sayisi = len(konular)
     yeni = Counter()
 
     for s in satirlar:
@@ -191,27 +204,28 @@ def yukle(con: sqlite3.Connection, metin: str, kaynak: str = "Döküm") -> dict:
     # Konu: kritiklik ve öğrenme saati sütunda yoksa varsayılan; temel süre kayıtların ortancası
     gruplar: dict[tuple, list[dict]] = {}
     for s in satirlar:
-        gruplar.setdefault((s["konu"], birim[s["birim"]]), []).append(s)
-    for (ad, bid), ss in gruplar.items():
+        gruplar.setdefault((s["konu"], s["birim"]), []).append(s)
+    for (ad, b), ss in gruplar.items():
         krit = Counter(x["kritiklik"] for x in ss if x["kritiklik"]).most_common(1)
         krit = krit[0][0] if krit else 2
         ogr = next((x["ogrenme_saati"] for x in ss if x["ogrenme_saati"]), OGRENME_VARSAYILAN[krit])
         talimat = int(any(x["talimat_var"] for x in ss))
         temel = max(1, round(statistics.median(x["sure_dk"] for x in ss)))
-        if (ad, bid) in kategori:
-            con.execute("UPDATE kategori SET talimat_var=MAX(talimat_var,?) WHERE id=?", (talimat, kategori[(ad, bid)]))
+        if (ad, b) in kategori:
+            con.execute("UPDATE kategori SET talimat_var=MAX(talimat_var,?) WHERE id=?", (talimat, kategori[(ad, b)]))
             continue
-        kod = f"D{len(kategori) + 1:03d}"
+        konu_sayisi += 1
+        kod = f"D{konu_sayisi:03d}"
         cur.execute("INSERT INTO kategori(kod,ad,birim_id,kritiklik,anahtar_kelimeler,aciklama,ogrenme_saati,"
                     "temel_sure_dk,kaynak,talimat_var) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                    (kod, ad, bid, krit, "", __('{0} kaynağından içe aktarıldı', [kaynak]), ogr, temel, kaynak, talimat))
-        kategori[(ad, bid)] = cur.lastrowid
+                    (kod, ad, birim[b], krit, "", __('{0} kaynağından içe aktarıldı', [kaynak]), ogr, temel, kaynak, talimat))
+        kategori[(ad, b)] = cur.lastrowid
         yeni["konu"] += 1
 
     veri = []
     for s in satirlar:
         bas = s["tarih"]
-        veri.append((s["konu"], __('Döküm'), 2, kategori[(s["konu"], birim[s["birim"]])], kisi[s["cozen"]],
+        veri.append((s["konu"], __('Döküm'), 2, kategori[(s["konu"], s["birim"])], kisi[s["cozen"]],
                      kisi[s["cozen"]], bas.isoformat(timespec="minutes"),
                      (bas + timedelta(minutes=s["sure_dk"])).isoformat(timespec="minutes"), s["sure_dk"],
                      s["vardiya"] or _vardiya(bas), kaynak))

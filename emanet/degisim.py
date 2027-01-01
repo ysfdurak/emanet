@@ -14,7 +14,7 @@ göre davranır:
   kisi_ayrildi     Gerçek ayrılış: kişi pasif olur, açık çağrıları yeniden yönlendirilir.
 """
 from __future__ import annotations
-from .dil import gorunen, yuvarla
+from .dil import eslesme_anahtari, gorunen, yuvarla
 from .i18n import __
 
 import json
@@ -203,7 +203,7 @@ def kisi_ekle(con: sqlite3.Connection, ad: str, birim_id: int, vardiya: str, rol
         raise ValueError(__('Vardiya gunduz, aksam ya da gece olmalı'))
     if not con.execute("SELECT 1 FROM birim WHERE id=?", (birim_id,)).fetchone():
         raise ValueError(__('Birim bulunamadı'))
-    if con.execute("SELECT 1 FROM kisi WHERE ad=? AND aktif=1", (ad,)).fetchone():
+    if any(eslesme_anahtari(a) == eslesme_anahtari(ad) for (a,) in con.execute("SELECT ad FROM kisi WHERE aktif=1")):
         raise ValueError(__('Bu adla çalışan biri zaten var'))
     cur = con.execute("INSERT INTO kisi(ad,birim_id,rol,vardiya,ise_giris) VALUES(?,?,?,?,?)",
                       (ad, birim_id, rol or "Destek Uzmanı", vardiya, _tarih(ise_giris or _bugun())))

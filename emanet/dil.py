@@ -66,6 +66,38 @@ def gorunen(metin: str | None) -> str:
     return _GORUNMEZ.sub("", metin or "").strip()
 
 
+# Bazı yazılarda görünmez karakter adı değiştirir: Farsça ZWNJ, Hint yazılarında birleştirici, Moğolca ve Çince biçim seçici
+_ANLAMLI = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200c\u200d\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]")
+
+
+def _birlesen_yazi(h: str) -> bool:
+    """Harfi görünmez karakterle biçim değiştirebilen yazı (Arap, Hint, Moğol, Doğu Asya…) ya da emoji. Latin, Kiril, rakam değil."""
+    return "\u0590" <= h < "\u1d00" or h >= "\u2e80"
+
+
+def eslesme_anahtari(metin: str) -> str:
+    """Adların eşleştiği hâl: aynı görünen "Can\\u200b Ak" ile "Can Ak" tek kişidir. Anlamlı kullanım (Farsça ZWNJ) korunur,
+    iki ayrı adı birleştirmez. Görünmez karakteri olmayan ad olduğu gibi döner."""
+    if not _GORUNMEZ.search(metin):
+        return metin
+    out: list[str] = []
+    for i, h in enumerate(metin):
+        if _GORUNMEZ.match(h):
+            if not (_ANLAMLI.match(h) and out and _birlesen_yazi(out[-1])):
+                continue
+            if h in "\u200c\u200d" and not _birlesen_yazi(next((x for x in metin[i + 1:] if not _GORUNMEZ.match(x)), " ")):
+                continue   # sözcüğün sonundaki birleştirici bir şey birleştirmez
+        out.append(h)
+    return re.sub(" {2,}", " ", "".join(out)).strip() or metin
+
+
+def adla(satirlar, *alanlar: str) -> dict[tuple, object]:
+    """Kayıtların eşleşme anahtarı → kayıt. Eskiden ikiye bölünmüş adda görünmez karaktersiz olan kazanır; kayıtlar değişmez."""
+    ikili = [(tuple(r[a] for a in alanlar), r) for r in satirlar]
+    ikili = [(tuple(map(eslesme_anahtari, ham)), ham, r) for ham, r in ikili]
+    return {k: r for k, ham, r in sorted(ikili, key=lambda x: sum(map(str.__eq__, x[0], x[1])))}
+
+
 def kisalt(metin: str, n: int) -> str:
     """En çok n karakter; sözcük ortasından kesmez, kesildiyse "…" ekler."""
     metin = (metin or "").strip()
