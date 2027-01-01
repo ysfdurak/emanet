@@ -14,6 +14,7 @@ göre davranır:
   kisi_ayrildi     Gerçek ayrılış: kişi pasif olur, açık çağrıları yeniden yönlendirilir.
 """
 from __future__ import annotations
+from .dil import eslesme_anahtari
 from .i18n import __
 
 import json
@@ -319,6 +320,11 @@ def kisi_ayrildi(con: sqlite3.Connection, kisi_id: int, tarih=None) -> dict:
         except ValueError:
             yeniden.append(dict(id=c["id"], atanan=None))
     sonra = risk.ozet(risk.risk_haritasi(con))
-    return dict(kisi=dict(id=kisi_id, ad=p["ad"], cikis=tarih), yeniden_atanan=yeniden, sahipsiz_receteler=sahipsiz,
+    # Giriş hesabı kişi kaydına bağlıdır. Kayıt eskiden ikiye bölünmüşse hesap ötekine bağlı kalmış olabilir: aynı adda iki ayrı
+    # kişi de olabileceği için kapatılmaz, söylenir.
+    acik_kalan = [r["kullanici_adi"] for r in con.execute("SELECT kullanici_adi, ad FROM kullanici WHERE aktif=1 AND kisi_id IS NOT ? "
+                                                          "ORDER BY kullanici_adi", (kisi_id,))
+                  if eslesme_anahtari(r["ad"]) == eslesme_anahtari(p["ad"])]
+    return dict(acik_kalan_hesaplar=acik_kalan, kisi=dict(id=kisi_id, ad=p["ad"], cikis=tarih), yeniden_atanan=yeniden, sahipsiz_receteler=sahipsiz,
                 ozet_once=once, ozet_sonra=sonra, devir_kapandi=devir_kapandi,
                 hesap_kapandi=hesap_kapandi)
