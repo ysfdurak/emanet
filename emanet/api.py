@@ -2122,7 +2122,7 @@ def devir_kapat(devir_id: int):
         d = con.execute("SELECT kisi_id, cikis_tarihi FROM devir WHERE id=? AND durum='acik'", (devir_id,)).fetchone()
         if not d:
             raise HTTPException(404, __('Açık devir bulunamadı'))
-        return degisim.kisi_ayrildi(con, d["kisi_id"], d["cikis_tarihi"])
+        return degisim.kisi_ayrildi(con, d["kisi_id"], d["cikis_tarihi"], devir_tamam=True)
 
 
 @api.post("/api/devir-sureci/{devir_id}/ilerlet")

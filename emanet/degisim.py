@@ -289,14 +289,17 @@ def yeni_personel_simule_et(con: sqlite3.Connection, gun: int = 35, tohum: int =
     return dict(ise_alisma(con, kid), cagri=tasinan)
 
 
-def kisi_ayrildi(con: sqlite3.Connection, kisi_id: int, tarih=None) -> dict:
+def kisi_ayrildi(con: sqlite3.Connection, kisi_id: int, tarih=None, devir_tamam: bool = False) -> dict:
     """Gerçek ayrılış: kişi pasif olur, risk haritası onsuz hesaplanır, açık çağrıları yeniden yönlendirilir.
-    'Ya giderse' bir tahmindir; bu ise kayıttır. Önce devir dosyasını hazırlamak iyi olur."""
+    'Ya giderse' bir tahmindir; bu ise kayıttır. Önce devir dosyasını hazırlamak iyi olur. İleri tarihli ayrılık burada
+    kaydedilmez (kişi hemen pasif olurdu): devir başlatılır. devir_tamam: "Devri tamamla" son günden önce de kapatabilir."""
     from . import usta
     p = con.execute("SELECT * FROM kisi WHERE id=? AND aktif=1", (kisi_id,)).fetchone()
     if not p:
         raise ValueError(__('Aktif çalışan bulunamadı'))
     tarih = _tarih(tarih or _bugun())
+    if tarih > _bugun() and not devir_tamam:
+        raise ValueError(__('Son çalışma günü henüz gelmedi; ayrıldı olarak kaydedilmedi. İleri tarihli ayrılık için “Devri başlat”ı kullan: kişi o güne kadar çalışır görünür.'))
     once = risk.ozet(risk.risk_haritasi(con))
     con.execute("UPDATE kisi SET aktif=0, cikis=? WHERE id=?", (tarih, kisi_id))
     from .yetki import ayrilan_hesaplari_kapat

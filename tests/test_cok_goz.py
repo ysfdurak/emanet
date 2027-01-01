@@ -159,7 +159,7 @@ def test_m18_devir_kapaninca_kontrol_maddeleri_kaybolmaz(con):
     d = devir.baslat(con, e, gun(21))
     once = {m["kod"] for m in d["maddeler"]}
     assert any(k.startswith("kart:") for k in once) and any(k.startswith("sahip:") for k in once)
-    degisim.kisi_ayrildi(con, e, gun(21))
+    degisim.kisi_ayrildi(con, e, gun(21), devir_tamam=True)   # "Devri tamamla" yolu
     sonra = {m["kod"]: m["yapildi"] for m in devir.durum(con, d["id"])["maddeler"]}
     assert set(sonra) == once
     assert not any(v for k, v in sonra.items() if k.startswith(("kart:", "sahip:")))

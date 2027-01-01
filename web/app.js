@@ -1530,7 +1530,7 @@ CIZ.degisim = async () => {
     if (b.id === "akay") {
       if (b.dataset.onay !== "1") { b.dataset.onay = "1"; b.textContent = __('Emin misiniz? Yeniden tıklayın'); return; }
       b.disabled = true;
-      const r = await api(`personel/${$("#aki").value}/ayrildi`, {tarih: $("#atar").value});
+      const r = await api(`personel/${$("#aki").value}/ayrildi`, {tarih: $("#atar").value}).catch(err => { b.disabled = false; throw err; });
       T = await api("tanimlar");
       $("#asonuc").innerHTML = ('<div class="not">' + __('{0} ayrıldı olarak kaydedildi. Yüksek riskli konu {1} →', [kac(r.kisi.ad), r.ozet_once.kirmizi]) + ' <b>' + r.ozet_sonra.kirmizi + '</b>' + __(', ortalama puan {0} →', [sy(r.ozet_once.ortalama)]) + ' <b>' + sy(r.ozet_sonra.ortalama) + '</b>.' + (r.yeniden_atanan.length ? (' ' + __('{0} açık çağrısı yeniden yönlendirildi.', [r.yeniden_atanan.length])) : "") + '</div>');
       b.textContent = __('Kaydedildi'); return;

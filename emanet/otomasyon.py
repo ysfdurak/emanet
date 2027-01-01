@@ -33,6 +33,7 @@ yalnızca kendi işine yetecek kadar yetkili bir servis hesabıyla çalışır.
 from __future__ import annotations
 from .i18n import __
 
+import contextlib
 import json
 import random
 import re
@@ -602,6 +603,11 @@ def teyit(con: sqlite3.Connection, cagri_id: int, cozuldu: bool) -> None:
                 (cagri_id, _simdi()[:16], "yeniden_acildi", c["atanan_kisi_id"],
                  __('Açan kişi çözülmedi dedi. Önceki çözüm: {0}', [(c["cozum_notu"] or "-").replace("\n", " / ")])))
     _cagri_asama(con, cagri_id, "islemde", __('yeniden açıldı'))
+    ayrilan = con.execute("SELECT ad FROM kisi WHERE id=? AND aktif=0", (c["atanan_kisi_id"],)).fetchone()
+    if ayrilan:   # teyit beklerken işten ayrılan kişiye çağrı açılmaz; ayrılırken açık çağrılarda yapılan (degisim.kisi_ayrildi)
+        from .usta import yeniden_ata
+        with contextlib.suppress(ValueError):   # konu kapandıysa yönlendirilemez: lider ve yönetici kuyrukta görür
+            yeniden_ata(con, cagri_id, aciklama=__('{0} ayrıldı; yeniden yönlendirildi', [ayrilan["ad"]]))
     o = con.execute("SELECT * FROM oto WHERE cagri_id=? AND durum='basarili' ORDER BY id DESC", (cagri_id,)).fetchone()
     if o:
         con.execute("UPDATE recete SET teyit_hayir=teyit_hayir+1 WHERE kod=?", (o["recete_kod"],))
@@ -736,6 +742,14 @@ def recete_olustur(con: sqlite3.Connection, kategori_id: int, not_metni: str, ad
 
 # ---------------------------------------------------------------- işe giriş / çıkış
 
+def _bos_no(con, sutun: str, onek: str, taban: int) -> str:
+    """Hiçbir hesapta olmayan sıradaki numara. Satır sayısından üretilirse, çıkıp yeniden giren kişinin satırı değiştiği
+    için (sayı artmaz) sonraki çalışana aynı sicil ve cihaz veriliyordu (1 Ocak 2027)."""
+    var = [int(v[len(onek):]) for (v,) in con.execute(f"SELECT {sutun} FROM hesap WHERE {sutun} LIKE ?", (onek + "%",))
+           if re.fullmatch(r"[0-9]{1,12}", v[len(onek):])]
+    return f"{onek}{max([taban + con.execute('SELECT COUNT(*) FROM hesap').fetchone()[0], *(n + 1 for n in var)])}"
+
+
 def ise_giris(con: sqlite3.Connection, ad: str, birim: str, gorev: str) -> dict:
     ad = " ".join(ad.split())
     if len(ad) < 5 or " " not in ad:
@@ -753,8 +767,8 @@ def ise_giris(con: sqlite3.Connection, ad: str, birim: str, gorev: str) -> dict:
     o["id"] = con.execute("INSERT INTO oto(recete_kod,kisi,durum,bilgiler,gunluk,baslangic) VALUES(?,?,?,?,?,?)",
                           ("ISE_GIRIS", ad, "basladi", _js(o["bilgiler"]), "[]", _simdi())).lastrowid
     _yaz(o, __('İK sistemi'), "bilgi", __('İşe giriş kaydı: {0}, {1}, {2}. Kayıt yetki belgesi sayılır.', [ad, birim, gorev]))
-    sicil = f"{20000 + con.execute('SELECT COUNT(*) FROM hesap').fetchone()[0]}"
-    cihaz = f"PC-{1500 + con.execute('SELECT COUNT(*) FROM hesap').fetchone()[0]}" if paket["eposta"] else None
+    sicil = _bos_no(con, "sicil", "", 20000)
+    cihaz = _bos_no(con, "cihaz", "PC-", 1500) if paket["eposta"] else None
     _yaz(o, __('Otomasyon'), "adim", __('Kullanıcı hesabı açıldı (sicil {0})', [sicil]), "ok")
     roller = list(dict.fromkeys([__('{0} kullanıcısı', [birim])] + paket["roller"]))
     _yaz(o, __('Otomasyon'), "adim", __('Roller atandı: {0}', [", ".join(roller)]), "ok")
