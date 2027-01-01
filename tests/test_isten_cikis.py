@@ -9,6 +9,7 @@ from emanet.dil import eslesme_anahtari
 
 from test_emanet import con  # noqa: F401
 from test_cok_goz_ekran import adres, bekle, git, sayfa  # noqa: F401
+from test_hesap_ve_yanit import roller  # noqa: F401
 
 
 def test_anahtar_gorunmezi_atar_farsca_zwnj_ve_ayri_adi_korur():
@@ -95,12 +96,13 @@ def test_ekranda_ikiz_hesap_sicille_secilir(sayfa):  # noqa: F811
     git(sayfa, "otomasyon")
     bekle(sayfa, "#cikis")
     assert sayfa.locator("#csicildiv").is_hidden()
-    ad = sayfa.evaluate("() => { const o = document.querySelector('#cad').options[1]; o.setAttribute('data-ikiz', ''); return o.value; }")
+    ad = sayfa.evaluate("() => { const o = document.querySelector('#cad').options[1]; o.setAttribute('data-ikiz', '7'); return o.value; }")
     sayfa.select_option("#cad", ad)
     sayfa.fill("#csicil", "12")
     sayfa.click("#cikis")
     with sayfa.expect_response(lambda r: r.url.endswith("isten-cikis")) as y:
         sayfa.click("#cikis")
+    assert y.value.request.post_data_json == {"ad": ad, "sicil": "12", "hesap_no": 7}
     assert y.value.status == 400 and "Hiçbir hesap kapatılmadı" in y.value.json()["detail"]
 
 
@@ -113,7 +115,7 @@ def test_tanimlarda_ikiz_isareti_var_sicil_yok(kopya):
             h = api._hesap_listesi()
         finally:
             api._etkin.reset(t)
-    assert sum(bool(x.get("ikiz")) for x in h) == 2 and not any("sicil" in x for x in h)
+    assert sum(bool(x.get("ikiz")) for x in h) == sum("no" in x for x in h) == 2 and not any("sicil" in x for x in h)
 
 
 def test_etkin_hesap_kapanmisin_onune_gecer(kopya):
@@ -125,3 +127,94 @@ def test_etkin_hesap_kapanmisin_onune_gecer(kopya):
         _gir(con, "Zeki Deneme")
     A.isten_cikis(con, "Zeki Deneme")
     assert _durum(con) == {"99001": "kapali", "99002": "kapali"}
+
+
+# ---- Aynı sicilli ikizler ve Emanet giriş hesabı (denetim, 1 Ocak 2027)
+
+def _ekle(con, ad, sicil, birim="Depolama", durum="aktif"):
+    return con.execute("INSERT INTO hesap(ad,birim,gorev,sicil,roller,yazilimlar,durum) VALUES(?,?,'x',?,'[]','[]',?)", (ad, birim, sicil, durum)).lastrowid
+
+
+def _giris(con, ka, ad, rol="talep"):
+    con.execute("INSERT INTO kullanici(kullanici_adi,ad,rol,acan_birim,aktif,demo) VALUES(?,?,?,'Depolama',1,0)", (ka, ad, rol))
+
+
+def _giris_durum(con, ka):
+    return tuple(con.execute("SELECT aktif, oturum_surumu FROM kullanici WHERE kullanici_adi=?", (ka,)).fetchone())
+
+
+def test_ayni_sicilli_ikizler_hesap_numarasiyla_kapanir(kopya):
+    con = kopya
+    a, b = _ekle(con, "Zeki Deneme", "20007"), _ekle(con, "Zeki\u200b Deneme", "20007", "Sevkiyat")
+    _giris(con, "20007", "Zeki Deneme")
+    etkin = lambda: {r[0] for r in con.execute("SELECT rowid FROM hesap WHERE ad LIKE 'Zeki%Deneme' AND durum='aktif'")}
+    for secim in ({}, {"hesap_no": a}, {"sicil": "20007"}, {"sicil": "20007", "hesap_no": 999999}, {"sicil": "1", "hesap_no": a}):
+        with pytest.raises(ValueError, match="(?i)hiçbir") as e:
+            A.isten_cikis(con, "Zeki Deneme", **secim)
+        assert f"hesap no {a}" in str(e.value) and f"hesap no {b}" in str(e.value) and "Sevkiyat" in str(e.value)
+    assert etkin() == {a, b}
+    o = A.isten_cikis(con, "Zeki Deneme", "20007", b)
+    assert etkin() == {a} and o["durum"] == "kismi" and f"hesap no {a}" in str(o["gunluk"])
+    assert _giris_durum(con, "20007") == (1, 1), "aynı sicilde etkin hesap dururken giriş hesabının kimin olduğu kesin değildir"
+    A.isten_cikis(con, "Zeki Deneme")
+    assert etkin() == set() and _giris_durum(con, "20007") == (0, 2)
+
+
+def test_yeni_giriste_sicil_ve_cihaz_ikinci_kez_verilmez(kopya):
+    con = kopya
+    for ad in ("Ali Deneme", "Ali Deneme", "Veli Deneme", "Can Deneme"):
+        A.ise_giris(con, ad, "Depolama", "Vardiya sorumlusu")
+        if ad == "Ali Deneme":
+            A.isten_cikis(con, ad)
+    for s in ("sicil", "cihaz"):
+        no = [r[0] for r in con.execute(f"SELECT {s} FROM hesap WHERE {s} IS NOT NULL")]
+        assert len(no) == len(set(no)), s
+
+
+def test_giris_hesabi_sicille_kapanir_yalniz_ad_tutuyorsa_soylenir(kopya):
+    con = kopya
+    _ekle(con, "Zeki Deneme", "99010"); _ekle(con, "Nur Deneme", "99011"); _ekle(con, "Ece Deneme", "99012")
+    _giris(con, "99010", "Zeki\u200b Deneme"); _giris(con, "nur.deneme", "Nur Deneme"); _giris(con, "99012", "Başka Biri")
+    o = A.isten_cikis(con, "Zeki Deneme")
+    assert _giris_durum(con, "99010") == (0, 2) and o["durum"] == "basarili" and "giriş hesabı kapatıldı" in str(o["gunluk"])
+    assert con.execute("SELECT islem FROM yetki_kaydi WHERE hedef='99010'").fetchone()[0] == "ayrildi"
+    o = A.isten_cikis(con, "Nur Deneme")
+    assert _giris_durum(con, "nur.deneme") == (1, 1) and o["durum"] == "kismi" and "açık kaldı: nur.deneme" in str(o["gunluk"])
+    o = A.isten_cikis(con, "Ece Deneme")
+    assert _giris_durum(con, "99012") == (1, 1) and o["durum"] == "basarili", "kullanıcı adı sicile denk gelse de ad başkasının"
+
+
+def test_son_yonetici_kapanmaz_soylenir(kopya):
+    con = kopya
+    con.execute("UPDATE kullanici SET aktif=0 WHERE rol='yonetici' AND demo=0")
+    _ekle(con, "Zeki Deneme", "99010"); _giris(con, "99010", "Zeki Deneme", "yonetici")
+    o = A.isten_cikis(con, "Zeki Deneme")
+    assert _giris_durum(con, "99010") == (1, 1) and o["durum"] == "kismi" and "açık kaldı: 99010" in str(o["gunluk"])
+
+
+def test_yeniden_giriste_kapali_giris_hesabi_acilmaz_soylenir(kopya):
+    con = kopya
+    _ekle(con, "Zeki Deneme", "99010"); _giris(con, "99010", "Zeki Deneme")
+    A.isten_cikis(con, "Zeki Deneme")
+    o = A.ise_giris(con, "Zeki Deneme", "Depolama", "Vardiya sorumlusu")
+    assert _giris_durum(con, "99010") == (0, 2) and "kapalı Emanet giriş hesabı var: 99010" in str(o["gunluk"])
+    assert con.execute("SELECT sicil, durum FROM hesap WHERE ad='Zeki Deneme'").fetchone()["sicil"] != "99010"
+
+
+def test_api_oturum_duser_yalniz_yonetici_calistirir(roller, monkeypatch):  # noqa: F811
+    monkeypatch.delenv("EMANET_DEMO_VARSAYILAN_ROL", raising=False)
+    y, z = roller["yonetici"], roller["yonetici"].cookies.get("emanet_z")
+    db = api.ziyaretciler.baglanti(z)
+    try:
+        kim = db.execute("SELECT ad FROM kullanici WHERE demo=1 AND rol='talep' AND bolum_sefi=0").fetchone()[0]
+        db.execute("DELETE FROM hesap WHERE ad=?", (kim,))
+        _ekle(db, kim, "99010")
+        db.execute("UPDATE kullanici SET kullanici_adi='99010' WHERE demo=1 AND rol='talep' AND bolum_sefi=0"); db.commit()
+    finally:
+        api.ziyaretciler.birak(z)
+    assert roller["talep"].get("/api/cagri").status_code == 200
+    for r in ("talep", "sef", "lider"):
+        assert roller[r].post("/api/otomasyon/isten-cikis", json={"ad": kim}).status_code == 403
+    r = y.post("/api/otomasyon/isten-cikis", json={"ad": kim}, headers={"accept-language": "en"})
+    assert r.status_code == 200 and "99010" in r.text
+    assert [roller["talep"].get(x).status_code for x in ("/api/cagri", "/api/tanimlar")] == [401, 401]

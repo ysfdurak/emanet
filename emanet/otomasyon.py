@@ -172,7 +172,7 @@ def hesaplari_bul(con, ad: str) -> list[dict]:
     karakterli ikinci hesap görülmüyor, işten çıkan kişinin hesabı açık kalıyordu (1 Ocak 2027). Önce etkin, sonra görünmez karaktersiz olan gelir."""
     k = eslesme_anahtari(ad)
     out = [dict(r, roller=json.loads(r["roller"]), yazilimlar=json.loads(r["yazilimlar"]))
-           for r in con.execute("SELECT * FROM hesap ORDER BY rowid") if eslesme_anahtari(r["ad"]) == k]
+           for r in con.execute("SELECT rowid AS no, * FROM hesap ORDER BY rowid") if eslesme_anahtari(r["ad"]) == k]
     return sorted(out, key=lambda h: (h["durum"] != "aktif", h["ad"] != k))
 
 
@@ -744,6 +744,14 @@ def recete_olustur(con: sqlite3.Connection, kategori_id: int, not_metni: str, ad
 
 # ---------------------------------------------------------------- işe giriş / çıkış
 
+def _bos_no(con, sutun: str, onek: str, taban: int) -> str:
+    """Hiçbir hesapta olmayan sıradaki numara. Satır sayısından üretilirse, çıkıp yeniden giren kişinin satırı değiştiği
+    için (sayı artmaz) sonraki çalışana aynı sicil ve cihaz veriliyordu (1 Ocak 2027)."""
+    var = [int(v[len(onek):]) for (v,) in con.execute(f"SELECT {sutun} FROM hesap WHERE {sutun} LIKE ?", (onek + "%",))
+           if re.fullmatch(r"[0-9]{1,12}", v[len(onek):])]
+    return f"{onek}{max([taban + con.execute('SELECT COUNT(*) FROM hesap').fetchone()[0], *(n + 1 for n in var)])}"
+
+
 def ise_giris(con: sqlite3.Connection, ad: str, birim: str, gorev: str) -> dict:
     ad = " ".join(eslesme_anahtari(ad).split())
     if len(gorunen(ad)) < 5 or " " not in gorunen(ad):
@@ -762,8 +770,8 @@ def ise_giris(con: sqlite3.Connection, ad: str, birim: str, gorev: str) -> dict:
     o["id"] = con.execute("INSERT INTO oto(recete_kod,kisi,durum,bilgiler,gunluk,baslangic) VALUES(?,?,?,?,?,?)",
                           ("ISE_GIRIS", ad, "basladi", _js(o["bilgiler"]), "[]", _simdi())).lastrowid
     _yaz(o, __('İK sistemi'), "bilgi", __('İşe giriş kaydı: {0}, {1}, {2}. Kayıt yetki belgesi sayılır.', [ad, birim, gorev]))
-    sicil = f"{20000 + con.execute('SELECT COUNT(*) FROM hesap').fetchone()[0]}"
-    cihaz = f"PC-{1500 + con.execute('SELECT COUNT(*) FROM hesap').fetchone()[0]}" if paket["eposta"] else None
+    sicil = _bos_no(con, "sicil", "", 20000)
+    cihaz = _bos_no(con, "cihaz", "PC-", 1500) if paket["eposta"] else None
     _yaz(o, __('Otomasyon'), "adim", __('Kullanıcı hesabı açıldı (sicil {0})', [sicil]), "ok")
     roller = list(dict.fromkeys([__('{0} kullanıcısı', [birim])] + paket["roller"]))
     _yaz(o, __('Otomasyon'), "adim", __('Roller atandı: {0}', [", ".join(roller)]), "ok")
@@ -785,6 +793,9 @@ def ise_giris(con: sqlite3.Connection, ad: str, birim: str, gorev: str) -> dict:
         _yaz(o, __('Otomasyon'), "adim", __('{0} kuruldu', [y]), "ok")
     if eksik:
         _yaz(o, __('Otomasyon'), "karar", __('Lisansı olmayan yazılımlar için BT\'ye iş açılmalı: {0}', [", ".join(eksik)]), "hata")
+    kapali = [k["kullanici_adi"] for k in _giris_hesaplari(con, ad) if not k["aktif"]]
+    if kapali:   # aynı adlı başka birinin olabilir ve yeni sicil eskisini doğrulamaz: kendiliğinden açılmaz
+        _yaz(o, __('Otomasyon'), "karar", __('Bu adla kapalı Emanet giriş hesabı var: {0}. Kendiliğinden açılmadı; aynı kişininse Kullanıcılar ekranından aç.', [", ".join(kapali)]), "bekliyor")
     if eski:
         con.execute("DELETE FROM hesap WHERE ad=?", (eski["ad"],))
     con.execute("INSERT INTO hesap(ad,birim,gorev,sicil,cihaz,roller,yazilimlar) VALUES(?,?,?,?,?,?,?)",
@@ -799,16 +810,49 @@ def ise_giris(con: sqlite3.Connection, ad: str, birim: str, gorev: str) -> dict:
     return oto_detay(con, o["id"])
 
 
-def isten_cikis(con: sqlite3.Connection, ad: str, sicil: str | None = None) -> dict:
-    """Ayrılan kişinin hesabını kapatır. Aynı görünen iki etkin hesap varsa tahmin edilmez: hiçbiri kapanmaz, sicil istenir."""
+def _giris_hesaplari(con, ad: str) -> list[dict]:
+    """Emanet'e giriş hesapları (kullanici) arasında bu adla görünenler."""
+    k = eslesme_anahtari(ad)
+    return [dict(r) for r in con.execute("SELECT kullanici_adi, ad, aktif FROM kullanici ORDER BY kullanici_adi")
+            if eslesme_anahtari(r["ad"]) == k]
+
+
+def _giris_hesabini_kapat(con, o, h: dict, kalan: list[dict]) -> bool:
+    """Ayrılan kişinin Emanet giriş hesabını kapatır, açık oturumlarını düşürür. Kimlik yalnız kullanıcı adı sicilin kendisiyse
+    kesindir; aynı adlı başka biri olabileceği için yalnız adı tutan hesap kapatılmaz, söylenir. Dönüş: açık hesap kaldı mı."""
+    from . import yetki
+    acik = []
+    for k in _giris_hesaplari(con, h["ad"]):
+        if not k["aktif"]:
+            continue
+        kesin = k["kullanici_adi"] == h["sicil"].strip().lower() and not any(x["sicil"] == h["sicil"] for x in kalan)
+        if not kesin or yetki.son_yonetici_mi(con, k["kullanici_adi"]):
+            acik.append(k["kullanici_adi"])
+            continue
+        con.execute("UPDATE kullanici SET aktif=0, oturum_surumu=oturum_surumu+1 WHERE kullanici_adi=?", (k["kullanici_adi"],))
+        yetki.kayit(con, (yetki.kim() or {}).get("kullanici_adi") or "sistem", k["kullanici_adi"], "ayrildi", "işten çıkış: kullanıcı adı ve ad sicille eşleşti; hesap kapandı")
+        _yaz(o, __('Otomasyon'), "adim", __('Emanet giriş hesabı kapatıldı, açık oturumları düştü: {0}', [k["kullanici_adi"]]), "ok")
+    if acik:
+        _yaz(o, __('Otomasyon'), "karar", __('Bu adla Emanet giriş hesabı açık kaldı: {0}. Aynı adlı başka biri olabilir, kapatılmadı; ayrılan kişininse Kullanıcılar ekranından kapat.', [", ".join(acik)]), "bekliyor")
+    return bool(acik)
+
+
+def isten_cikis(con: sqlite3.Connection, ad: str, sicil: str | None = None, hesap_no: int | None = None) -> dict:
+    """Ayrılan kişinin hesabını kapatır. Aynı görünen iki etkin hesap varsa tahmin edilmez: hiçbiri kapanmaz, sicil istenir.
+    Eski sürüm ikisine aynı sicili vermiş olabilir; o zaman hangisi olduğunu hesap_no söyler."""
     etkin = [h for h in hesaplari_bul(con, ad) if h["durum"] == "aktif"]
     if not etkin:
         raise ValueError(__('Aktif hesap bulunamadı'))
     sicil = gorunen(sicil)
     secilen = [h for h in etkin if h["sicil"] == sicil] if sicil else etkin
-    liste = lambda hs: ", ".join(f"{h['sicil']} ({h['birim']}, {h['gorev']})" for h in hs)
+    ayni_sicil = len({h["sicil"] for h in etkin}) < len(etkin)
+    liste = lambda hs: ", ".join(f"{h['sicil']} ({h['birim']}, {h['gorev']}" + (__(', hesap no {0}', [h["no"]]) if ayni_sicil else "") + ")" for h in hs)
     if not secilen:
         raise ValueError(__('Bu adda {0} sicilli etkin hesap yok. Hiçbir hesap kapatılmadı. Bu addaki hesaplar: {1}', [sicil, liste(etkin)]))
+    if sicil and len(secilen) > 1:
+        aday, secilen = secilen, [h for h in secilen if h["no"] == hesap_no]
+        if not secilen:
+            raise ValueError(__('Aynı görünen {0} etkin hesabın sicili de aynı; hiçbiri kapatılmadı. Kapatılacak olanı hesap numarasıyla seç: {1}', [len(aday), liste(aday)]))
     if len(secilen) > 1:
         raise ValueError(__('Bu adla aynı görünen {0} etkin hesap var; hiçbiri kapatılmadı. Ayrılan kişinin sicilini yaz: {1}', [len(secilen), liste(secilen)]))
     h = secilen[0]
@@ -828,11 +872,12 @@ def isten_cikis(con: sqlite3.Connection, ad: str, sicil: str | None = None) -> d
         _yaz(o, __('Otomasyon'), "karar", __('{0} cihazının teslim alınması insana kaldı (fiziksel iş)', [h['cihaz']]), "bekliyor")
     if kalan:
         _yaz(o, __('Otomasyon'), "karar", __('Aynı görünen adla {0} etkin hesap açık kaldı: {1}. Aynı kişininse onu da kapat.', [len(kalan), liste(kalan)]), "bekliyor")
+    giris_acik = _giris_hesabini_kapat(con, o, h, kalan)
     h["durum"], h["roller"], h["yazilimlar"] = "kapali", [], []
     _hesap_yaz(con, h)
     _mesaj(con, o, None, K.BIRIM_YONETICI.get(h["birim"], "Birim yöneticisi"), "yonetici", "bilgi",
            __('{0} için hesaplar kapatıldı, lisanslar geri alındı.{1}', [ad, (' ' + __('{0} cihazının teslim alınması gerekiyor.', [h['cihaz']]) if h["cihaz"] else "")]))
-    o["durum"], o["bitis"] = ("kismi" if h["cihaz"] or kalan else "basarili"), _simdi()   # cihaz teslimi ya da ikinci hesap insanda: tamamı bitmedi
+    o["durum"], o["bitis"] = ("kismi" if h["cihaz"] or kalan or giris_acik else "basarili"), _simdi()   # cihaz teslimi ya da açık hesap insanda: tamamı bitmedi
     con.execute("UPDATE recete SET deneme=deneme+1, basari=basari+1 WHERE kod='ISTEN_CIKIS'")
     _kaydet(con, o)
     con.commit()
