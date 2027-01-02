@@ -189,6 +189,48 @@ def test_yarim_cozum_notu_araya_baskasi_girse_de_durur(s):
     gir(s, "uzman"); ac(); assert s.input_value("#ka") == "yarım çözüm notu"
 
 
+def _dus(s):
+    s.evaluate("""() => fetch('/api/oturum', {method: 'POST', headers: {'content-type': 'application/json'}, body: '{"islem":"cikis"}'})""")
+
+
+def test_oturum_dusup_giris_ekrani_gecikirken_yazilan_da_saklanir(s):
+    gir(s, "talep"); yaz(s); s.fill("#metin", YAZI)
+    bekleyen = []
+    s.route("**/api/oturum", lambda y: bekleyen.append(y) if y.request.method == "GET" else y.continue_())
+    _dus(s)
+    s.evaluate("() => { api('tanimlar').catch(() => {}); }")   # 401: giriş ekranı istenir, yanıtı gecikir
+    s.wait_for_function("() => !KIM")
+    s.locator("#metin").press_sequentially(" çok acil")
+    son = s.input_value("#metin")
+    assert son != YAZI and not s.hatalar
+    for _ in range(50):
+        if bekleyen:
+            break
+        s.wait_for_timeout(100)
+    for y in bekleyen:
+        y.continue_()
+    s.unroute("**/api/oturum"); s.wait_for_selector("[data-rol]")
+    gir(s, "yonetici"); assert yaz(s) == ""; cik(s)
+    gir(s, "talep"); assert yaz(s) == son
+
+
+def test_eski_oturumun_gec_401_yaniti_yeniden_gireni_cikarmaz(s):
+    gir(s, "talep")
+    bekleyen = []
+    s.route("**/api/tanimlar", lambda y: y.continue_() if bekleyen else bekleyen.append(y))
+    s.evaluate("() => { api('tanimlar').catch(() => {}); }")
+    for _ in range(50):
+        if bekleyen:
+            break
+        s.wait_for_timeout(100)
+    assert bekleyen, "istek tutulamadı"
+    cik(s); gir(s, "talep")
+    bekleyen[0].fulfill(status=401, content_type="application/json", body='{"detail": "Oturum yok"}')
+    s.wait_for_timeout(600)
+    assert s.evaluate("() => !!KIM") and not s.locator("[data-rol]").count()
+    assert yaz(s) == ""
+
+
 def rastgele(s, tohum, adim=14):
     """Gönder (yanıt hemen, geç, kayıp), çık, oturum düşsün, başkası girsin, dön, yenile, başka ekran: her sırada aynı yazı bir kez çağrı olur."""
     R, ag, kim, n, iz = random.Random(tohum), Ag(s), None, 0, []

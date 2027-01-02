@@ -410,11 +410,13 @@ const ORNEKLER = [__('Sipariş dalgası açılmıyor, toplama görevleri düşme
 function tesisAl() { try { return +localStorage.getItem("emanet_tesis") || (T.lokasyonlar[0] || {}).id; } catch { return (T.lokasyonlar[0] || {}).id; } }
 function tesisYaz(id) { try { localStorage.setItem("emanet_tesis", String(id)); } catch { /* yok */ } }
 // Taslak hesaba bağlıdır: ortak bilgisayarda çıkıştan sonra giren kişi öncekinin yazdığını görmez, yazan yeniden girince bulur.
-const taslakAnahtari = () => "emanet_cagri_taslak_" + KIM.id;
+// Oturum düşüp giriş ekranı gelene kadar KIM boştur, form durur: o arada yazılan da yazanın adına saklanır.
+const yazan = () => KIM?.id ?? sekmeKimi;
+const taslakAnahtari = () => "emanet_cagri_taslak_" + yazan();
 function taslakAl(anahtar = taslakAnahtari()) { try { return JSON.parse(sessionStorage.getItem(anahtar) || "null"); } catch { return null; } }
 function taslakYaz(v, anahtar = taslakAnahtari()) { try { v ? sessionStorage.setItem(anahtar, JSON.stringify(v)) : sessionStorage.removeItem(anahtar); } catch { /* depolama kapalı */ } }
 // Yarım çözüm notu da hesaba bağlı saklanır: {çağrı no: {ka, ks, kb, kn, kk}}
-const notAnahtari = () => "emanet_cozum_notu_" + KIM.id;
+const notAnahtari = () => "emanet_cozum_notu_" + yazan();
 function notlarAl(anahtar = notAnahtari()) { try { return JSON.parse(sessionStorage.getItem(anahtar) || "{}"); } catch { return {}; } }
 function notYaz(id, dt, anahtar = notAnahtari()) {
   const t = notlarAl(anahtar);
