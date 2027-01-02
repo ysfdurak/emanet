@@ -13,6 +13,7 @@ ysfdurak.com/sablonlar/ice-aktarma; kopya elle değişmez). Burada yalnız Emane
 alana gider, tarih biçimleri, boş işaretleri ve satırın iş kuralı.
 """
 from __future__ import annotations
+from .dil import gorunen
 from .i18n import __, etkin_dil
 
 import math
@@ -165,7 +166,7 @@ def sure_dk(sure: float | None, kapanis: str | None, tarih: datetime, sira: str 
 
 
 def bos_mu(deger: str | None) -> bool:
-    return (deger or "").strip().lower() in BOS_DEGERLER
+    return gorunen(deger).lower() in BOS_DEGERLER
 
 
 def deger(deger: str | None) -> str:

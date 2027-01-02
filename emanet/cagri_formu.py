@@ -12,6 +12,7 @@ notlar uzmanın uzmana yazdığı adımlardır ("entegrasyon günlüğünde belg
 kişinin yapabileceği şeyler değildir. Kendin dene yalnız kullanıcının güvenle yapabileceği adımları içerir.
 """
 from __future__ import annotations
+from .dil import eslesme_anahtari, gorunen
 from .i18n import __
 
 import json
@@ -204,9 +205,9 @@ def aciliyet_hesapla(etki: str | None = None, kapsam: str | None = None, sevkiya
 
 def cihaz_no(metin: str | None) -> str | None:
     """Etiket numarasını tek biçime getirir: "yz 7", "YZ07", "yz-007" → "YZ-07". Bilinmeyen biçim büyük harfle kalır."""
-    if not metin or not metin.strip():
+    if not gorunen(metin):
         return None
-    s = metin.strip().upper().replace("İ", "I")
+    s = eslesme_anahtari(metin).strip().upper().replace("İ", "I")
     m = re.match(r"^([A-Z]{1,4})[\s\-_./]*0*(\d{1,5})$", s)
     if not m:
         return re.sub(r"\s+", "-", s)[:30]
@@ -219,7 +220,14 @@ def cihaz_kaydi(con: sqlite3.Connection | None, no: str | None) -> dict | None:
         return None
     r = con.execute("SELECT d.*, l.ad AS lokasyon FROM cihaz d LEFT JOIN lokasyon l ON l.id=d.lokasyon_id WHERE d.no=?",
                     (no,)).fetchone()
-    return dict(r) if r else None
+    eski = None if r else eski_cihaz_nolari(con).get(no)
+    return dict(r) if r else cihaz_kaydi(con, eski) if eski and eski != no else None
+
+
+def eski_cihaz_nolari(con: sqlite3.Connection) -> dict[str, str]:
+    """Numarası eskiden görünmez karakterle yazılmış cihazlar: okunan numara → kayıttaki numara. Kayıt değişmez, bulunur."""
+    dis = [n for (n,) in con.execute("SELECT no FROM cihaz WHERE no GLOB '*[^ -~]*'")]
+    return {cihaz_no(n): n for n in dis if eslesme_anahtari(n) != n}
 
 
 def cevaplari_dogrula(kod: str | None, cevaplar: dict | None, zorunlu_denetle: bool = True,
@@ -231,11 +239,13 @@ def cevaplari_dogrula(kod: str | None, cevaplar: dict | None, zorunlu_denetle: b
     if cevaplar.get("cihaz"):
         cevaplar["cihaz"] = cihaz_no(cevaplar["cihaz"])
         kayit = cihaz_kaydi(con, cevaplar["cihaz"])
+        if kayit:
+            cevaplar["cihaz"] = kayit["no"]
         if kayit and any(s["kod"] == "model" for s in sorular(kod)):
             cevaplar["model"] = kayit["model"]
     for s in sorular(kod):
-        v = str(cevaplar.get(s["kod"], "")).strip()[:200]
-        if not v:
+        v = str(cevaplar.get(s["kod"]) or "").strip()[:200]
+        if not gorunen(v):
             if s.get("zorunlu") and zorunlu_denetle:
                 raise ValueError(__('\'{0}\' gerekli', [s['soru']]))
             continue
@@ -384,6 +394,8 @@ TEKRAR_GUN, TEKRAR_ESIK = 30, 3   # 30 günde 3 ve üzeri çağrı: tekrarlayan 
 def cihaz_gecmisi(con: sqlite3.Connection, no: str, gun: int = 90, simdi: datetime | None = None) -> dict:
     """Bir cihazın kaydı ve son çağrıları. Formda numara yazılınca ve çağrı detayında gösterilir."""
     no = cihaz_no(no)
+    kayit = cihaz_kaydi(con, no)
+    no = kayit["no"] if kayit else no
     simdi = simdi or datetime.now()
     esik = (simdi - timedelta(days=gun)).isoformat(timespec="minutes")
     cagrilar = [dict(r) for r in con.execute(
@@ -391,7 +403,7 @@ def cihaz_gecmisi(con: sqlite3.Connection, no: str, gun: int = 90, simdi: dateti
         "JOIN kategori k ON k.id=c.kategori_id LEFT JOIN kisi p ON p.id=c.cozen_kisi_id "
         "WHERE c.cihaz=? AND c.acilis>=? ORDER BY c.acilis DESC", (no, esik))]
     son30 = (simdi - timedelta(days=TEKRAR_GUN)).isoformat(timespec="minutes")
-    return dict(no=no, kayit=cihaz_kaydi(con, no), gun=gun, cagrilar=cagrilar[:10], toplam=len(cagrilar),
+    return dict(no=no, kayit=kayit, gun=gun, cagrilar=cagrilar[:10], toplam=len(cagrilar),
                 son_30_gun=sum(1 for c in cagrilar if c["acilis"] >= son30),
                 tekrarlayan=sum(1 for c in cagrilar if c["acilis"] >= son30) >= TEKRAR_ESIK)
 
@@ -445,7 +457,7 @@ def envanter_ice_aktar(con: sqlite3.Connection, metin: str, tam: bool = False, d
     hurdaya ayrılır (kapanacaklar). Onaysız istekte ekleme ve güncelleme yapılır, hiçbir cihaz kapanmaz."""
     # Okuma ortak paketle (ice_aktarma.tablo_oku): ayraç bütün tablodan, RFC 4180, başlık satırı. Satır sınırı aşılınca
     # kesilmez, hata verir: kesik listeyle tam=True, listenin sonundaki cihazları hurdaya ayırırdı.
-    if not (metin or "").strip():
+    if not gorunen(metin):
         raise ValueError(__('Envanter boş'))
     try:
         t = tablo_oku(metin, en_cok_satir=ENVANTER_SATIR)
@@ -471,8 +483,11 @@ def envanter_ice_aktar(con: sqlite3.Connection, metin: str, tam: bool = False, d
     hatalar, gorulen = [__('{0}. satır: {1}', [a["satir"], atlama_nedeni(a["neden"])]) for a in t["atlananlar"]
                        if a["neden"] != "bos-satir"], set()
     hatalar = okuma_uyarilari(t) + hatalar
+    var_olan = {n for (n,) in con.execute("SELECT no FROM cihaz")}
+    eski_no = {n: kayitli for n, kayitli in eski_cihaz_nolari(con).items() if n not in var_olan}
+    numara = lambda r: (lambda n: eski_no.get(n, n))(cihaz_no(r.get("no")))
     for i, r in okuyucu:
-        no = cihaz_no(r.get("no"))
+        no = numara(r)
         if not no:
             hatalar.append(__('{0}. satır: numara boş', [i]))
             continue
@@ -481,7 +496,7 @@ def envanter_ice_aktar(con: sqlite3.Connection, metin: str, tam: bool = False, d
         lok = None
         if (r.get("lokasyon") or "").strip():   # tesis adı yoksa eklenir (envanter tesisin kaynağıdır)
             ad = r["lokasyon"].strip()[:60]
-            row = next((x for x in con.execute("SELECT id, ad FROM lokasyon") if kucult(x["ad"]) == kucult(ad)), None)
+            row = next((x for x in con.execute("SELECT id, ad FROM lokasyon") if kucult(eslesme_anahtari(x["ad"])) == kucult(eslesme_anahtari(ad))), None)
             if not row:
                 hatalar.append(__('{0}. satır: “{1}” tesisi yoktu, yeni tesis olarak eklendi', [i, ad]))
             lok = row["id"] if row else con.execute("INSERT INTO lokasyon(ad) VALUES(?)", (ad,)).lastrowid
@@ -500,7 +515,7 @@ def envanter_ice_aktar(con: sqlite3.Connection, metin: str, tam: bool = False, d
     kapanacak, kapanacak_metin = [], ""
     if tam and gorulen:
         aktif = [n for (n,) in con.execute("SELECT no FROM cihaz WHERE durum='aktif'").fetchall()]
-        k = kapanacaklar(aktif, [cihaz_no(r.get("no")) for _, r in okuyucu], satirlar=[i for i, _ in okuyucu], onaylanan=onay)
+        k = kapanacaklar(aktif, [numara(r) for _, r in okuyucu], satirlar=[i for i, _ in okuyucu], onaylanan=onay)
         kapanacak, kapanacak_metin = k["kapanacak"], kapanacak_metni(k, uyari_dili())
         for n in k["kapat"]:
             con.execute("UPDATE cihaz SET durum='hurda', guncelleme=? WHERE no=?", (simdi, n))

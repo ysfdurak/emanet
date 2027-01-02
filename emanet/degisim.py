@@ -14,7 +14,7 @@ göre davranır:
   kisi_ayrildi     Gerçek ayrılış: kişi pasif olur, açık çağrıları yeniden yönlendirilir.
 """
 from __future__ import annotations
-from .dil import eslesme_anahtari
+from .dil import eslesme_anahtari, gorunen, yuvarla
 from .i18n import __
 
 import json
@@ -56,7 +56,7 @@ def gecis_kaydet(con: sqlite3.Connection, yeni_ad: str, tarih=None, eski_kategor
     """Sistem geçişini kaydeder. eski_kategori_id verilirse o konu geçiş günü kapanır; yeni konu onun
     birimini, kritikliğini ve sürelerini devralır (değiştirilebilir). Öncülsüz yeni bir sistemde birim_id gerekir."""
     yeni_ad = (yeni_ad or "").strip()
-    if len(yeni_ad) < 3:
+    if len(gorunen(yeni_ad)) < 3:
         raise ValueError(__('Yeni konunun adı gerekli'))
     tarih = _tarih(tarih or _bugun())
     anahtar = [int(x) for x in (anahtar_kisiler or [])]
@@ -148,7 +148,7 @@ def gecisler(con: sqlite3.Connection, simdi: datetime | None = None) -> list[dic
             eski_kategori_id=g["eski_kategori_id"], eski_ad=g["eski_ad"],
             yeni_kategori_id=g["yeni_kategori_id"], yeni_ad=g["yeni_ad"], kritiklik=g["kritiklik"],
             anahtar=anahtar, cagri=toplam, acik_cagri=acik,
-            cozenler=[dict(ad=r["ad"], adet=r["n"], pay=round(r["n"] / toplam, 2)) for r in cozen[:5]],
+            cozenler=[dict(ad=r["ad"], adet=r["n"], pay=yuvarla(r["n"] / toplam, 2)) for r in cozen[:5]],
             puan=h["puan"] if h else None, seviye=h["seviye"] if h else None, gecici=h["gecici"] if h else None,
             yeni_konu=h["yeni_konu"] if h else None, nedenler=h["nedenler"] if h else [],
             yetkinler=h["yetkinler"] if h else [], gecis_adaylari=adaylar,
@@ -197,13 +197,13 @@ def gecis_simule_et(con: sqlite3.Connection, gun: int = 40, tohum: int = 11) -> 
 def kisi_ekle(con: sqlite3.Connection, ad: str, birim_id: int, vardiya: str, rol: str = "Destek Uzmanı",
               ise_giris=None, beyan_kategoriler: list[int] | None = None) -> dict:
     ad = (ad or "").strip()
-    if len(ad) < 3:
+    if len(gorunen(ad)) < 3:
         raise ValueError(__('Ad gerekli'))
     if vardiya not in ("gunduz", "aksam", "gece"):
         raise ValueError(__('Vardiya gunduz, aksam ya da gece olmalı'))
     if not con.execute("SELECT 1 FROM birim WHERE id=?", (birim_id,)).fetchone():
         raise ValueError(__('Birim bulunamadı'))
-    if con.execute("SELECT 1 FROM kisi WHERE ad=? AND aktif=1", (ad,)).fetchone():
+    if any(eslesme_anahtari(a) == eslesme_anahtari(ad) for (a,) in con.execute("SELECT ad FROM kisi WHERE aktif=1")):
         raise ValueError(__('Bu adla çalışan biri zaten var'))
     cur = con.execute("INSERT INTO kisi(ad,birim_id,rol,vardiya,ise_giris) VALUES(?,?,?,?,?)",
                       (ad, birim_id, rol or "Destek Uzmanı", vardiya, _tarih(ise_giris or _bugun())))
@@ -290,14 +290,17 @@ def yeni_personel_simule_et(con: sqlite3.Connection, gun: int = 35, tohum: int =
     return dict(ise_alisma(con, kid), cagri=tasinan)
 
 
-def kisi_ayrildi(con: sqlite3.Connection, kisi_id: int, tarih=None) -> dict:
+def kisi_ayrildi(con: sqlite3.Connection, kisi_id: int, tarih=None, devir_tamam: bool = False) -> dict:
     """Gerçek ayrılış: kişi pasif olur, risk haritası onsuz hesaplanır, açık çağrıları yeniden yönlendirilir.
-    'Ya giderse' bir tahmindir; bu ise kayıttır. Önce devir dosyasını hazırlamak iyi olur."""
+    'Ya giderse' bir tahmindir; bu ise kayıttır. Önce devir dosyasını hazırlamak iyi olur. İleri tarihli ayrılık burada
+    kaydedilmez (kişi hemen pasif olurdu): devir başlatılır. devir_tamam: "Devri tamamla" son günden önce de kapatabilir."""
     from . import usta
     p = con.execute("SELECT * FROM kisi WHERE id=? AND aktif=1", (kisi_id,)).fetchone()
     if not p:
         raise ValueError(__('Aktif çalışan bulunamadı'))
     tarih = _tarih(tarih or _bugun())
+    if tarih > _bugun() and not devir_tamam:
+        raise ValueError(__('Son çalışma günü henüz gelmedi; ayrıldı olarak kaydedilmedi. İleri tarihli ayrılık için “Devri başlat”ı kullan: kişi o güne kadar çalışır görünür.'))
     once = risk.ozet(risk.risk_haritasi(con))
     con.execute("UPDATE kisi SET aktif=0, cikis=? WHERE id=?", (tarih, kisi_id))
     from .yetki import ayrilan_hesaplari_kapat

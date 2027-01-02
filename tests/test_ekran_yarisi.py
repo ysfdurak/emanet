@@ -384,3 +384,10 @@ def test_arama_beklerken_ekran_degisince_hata_dusmez(sayfa):
     sayfa.wait_for_timeout(700)
     assert sayfa.url.endswith("#kuyruk")
     assert not sayfa.hatalar, sayfa.hatalar
+
+
+def test_yuzde_yuz_ekranda_yalniz_tamsa_yazilir(sayfa):
+    """0,997 olasılık "%100" görünüyordu (Ocak turu, türdeş tarama)."""
+    sayfa.wait_for_function("typeof yuzde === 'function'")
+    assert sayfa.evaluate("[0.994, 0.997, 1, 0].map(yuzde)") == ["%99", "%99", "%100", "%0"]
+    assert sayfa.evaluate("[yek(0.997, 'ini'), yek(1, 'ini')]") == ["%99’unu", "%100’ünü"]

@@ -36,6 +36,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import sutunlar
+from .dil import eslesme_anahtari, tam
 from .ice_aktar import _tarih, _vardiya
 from .ice_aktarma import IceAktarmaHatasi, metin_coz, uyari_metni
 from .ogrenme import kucult
@@ -72,6 +73,8 @@ def oku(metin: str | bytes) -> tuple[list[dict], list[str]]:
             s = {k: sutunlar.deger(x["hucreler"][es[k]] if k in es else None) for k in ESANLAMLI}
             if not all(s[z] for z in ZORUNLU if z != "tarih"):
                 raise ValueError("metin, konu, birim ve çözen boş olamaz")
+            for alan in ("konu", "birim", "cozen", "atanan"):   # aynı görünen ad aynı kişi, konu ve birimdir
+                s[alan] = eslesme_anahtari(s[alan])
             s["tarih"] = _tarih(s["tarih"])
             # Süre ice_aktar ile aynı kuralla: "1.500" gibi belirsiz, inf/1e400 gibi sayı olmayan ya da bir yıldan uzun
             # süre satır olarak atlanır (önceden OverflowError bütün içe aktarmayı düşürüyordu)
@@ -126,7 +129,7 @@ def usta_yukle(con: sqlite3.Connection, metin: str, takma_ad: bool = False, kayd
         for s in satirlar:
             for alan in ("metin", "cozum_notu"):
                 if s[alan]:
-                    s[alan] = desen.sub(lambda m: takma[m.group(0)], s[alan])
+                    s[alan] = desen.sub(lambda m: takma[m.group(0)], eslesme_anahtari(s[alan]))
             s["cozen"] = takma[s["cozen"]]
             if s["atanan"]:
                 s["atanan"] = takma.get(s["atanan"], "Kişi ?")
@@ -191,7 +194,7 @@ def usta_yukle(con: sqlite3.Connection, metin: str, takma_ad: bool = False, kayd
         uyarilar.append(f"{len(satirlar)} çağrı az; anlamlı sonuç için {ONERILEN_CAGRI}+ önerilir.")
     notlu = sum(1 for s in satirlar if s["cozum_notu"])
     if notlu / len(satirlar) < 0.3:
-        uyarilar.append(f"Çağrıların yalnızca %{round(notlu / len(satirlar) * 100)}'inde çözüm notu var; "
+        uyarilar.append(f"Çağrıların yalnızca %{tam(notlu / len(satirlar))}'inde çözüm notu var; "
                         "'nasıl çözüldü' önerileri zayıf kalır.")
     if not any(s["kritiklik"] for s in satirlar):
         uyarilar.append("Kritiklik sütunu yok: bütün konular orta (2) sayıldı. İşi durduran konular için "
@@ -234,7 +237,7 @@ def kur(db_yolu: Path, cagri_csv: str, dokum_csv: str | None = None, takma_ad: b
 def rapor(s: dict, db_yolu: Path) -> str:
     """Kurulum sonucunu okunur bir Markdown rapora çevirir."""
     y, d = s["yukleme"], s["degerlendirme"]
-    yz = lambda x: f"%{round(x * 100)}"
+    yz = lambda x: f"%{tam(x)}"
     satir = [f"# Usta: kendi verinle sonuç ({datetime.now():%Y-%m-%d %H:%M})", "",
              f"- Çağrı: {y['cagri']} ({y['ilk_tarih']} – {y['son_tarih']}), atlanan satır: {y['hatali']}",
              f"- Birim: {y['birim']}, kişi: {y['kisi']}, konu: {y['konu']}",

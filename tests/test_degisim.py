@@ -38,6 +38,15 @@ def test_turkce_ekler():
     assert ek(5, "de") == "te" and ek(6, "e") == "ya" and ek(45, "in") == "in" and yuzde(0.6, "inden") == "%60'ından"
 
 
+def test_yuzde_yuz_yalniz_tamsa_yazilir():
+    """0,997 olasılık ekranda %100 görünüyordu (Ocak turu, türdeş tarama)."""
+    from emanet.dil import tam, yuvarla
+    assert [tam(x) for x in (0.994, 0.996, 0.9999, 1 - 1e-12, 1.0, 0)] == [99, 99, 99, 100, 100, 0]
+    assert yuzde(0.997, "ini") == "%99'unu" and yuzde(1.0, "ini") == "%100'ünü"
+    # Sunucunun ekrana yolladığı oran da yuvarlanırken 1,0 olmaz
+    assert [yuvarla(0.997, 2), yuvarla(0.9996, 3), yuvarla(0.9994, 3), yuvarla(1.0, 2), yuvarla(0.126, 2)] == [0.99, 0.999, 0.999, 1.0, 0.13]
+
+
 # ---------------------------------------------------------------- sistem geçişi
 
 def test_gecis_eski_konuyu_kapatir_yeniyi_acar(con):

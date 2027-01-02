@@ -1,6 +1,7 @@
 """İşten çıkan kişinin aynı görünen ikinci hesabı açık kalmaz (1 Ocak 2027). Bir kez görünmez karakterli, bir kez temiz adla işe
 giren kişinin iki etkin hesabı oluyordu; çıkışta biri kapanıyor, öteki haber verilmeden etkin kalıyordu."""
 import random
+import unicodedata
 
 import pytest
 
@@ -12,6 +13,11 @@ from emanet.dil import eslesme_anahtari
 from test_emanet import con  # noqa: F401
 from test_cok_goz_ekran import adres, bekle, git, sayfa  # noqa: F401
 from test_hesap_ve_yanit import roller  # noqa: F401
+
+
+def NFD(metin):
+    """Mac kaynaklı metin: harf ile işareti ayrı karakter."""
+    return unicodedata.normalize("NFD", metin)
 
 
 def test_anahtar_gorunmezi_atar_farsca_zwnj_ve_ayri_adi_korur():
@@ -249,7 +255,7 @@ def test_rastgele_hesap_bilesimlerinde_acik_hesap_sessiz_kalmaz(kopya):
     """Son denetimin ilkesi: etkin kalan her ilişkili hesap iletide geçer, ilişkisiz hesap kapanmaz, yinelenen istek bir şey
     değiştirmez. İlişkiyi test kendi bilir (kaydı hangi kişi için ürettiği), koddaki karşılaştırmayı kullanmaz."""
     con, r = kopya, random.Random(20270101)
-    kisiler = {0: ["Zeki Işık", "Zeki\u200b Işık", "ZEKİ IŞIK", "Zeki  Işık"], 1: ["Nur Ak", "Nur Ak\u2060", "nur ak"], 2: ["Ece Su", "Ece \u200bSu"]}
+    kisiler = {0: ["Zeki Işık", "Zeki\u200b Işık", "ZEKİ IŞIK", "Zeki  Işık", NFD("Zeki Işık")], 1: ["Nur Ak", "Nur Ak\u2060", "nur ak"], 2: ["Ece Su", "Ece \u200bSu"], 3: ["Gül Öz", NFD("Gül Öz"), NFD("GÜL ÖZ")]}
     con.execute("UPDATE kullanici SET aktif=0")
     oldu = kaldi = ikizli = 0
     for tur in range(600):
@@ -259,8 +265,8 @@ def test_rastgele_hesap_bilesimlerinde_acik_hesap_sessiz_kalmaz(kopya):
             sicil = r.choice(["101", "102", "103"])
             no = _ekle(con, ad, sicil, durum=r.choice(["aktif", "aktif", "kapali"]))
             hesap[no] = (kisi, ad, sicil)
-        for ka in r.sample(["101", "102", "103", "zeki.i", "nur.a", "yonetim"], r.randint(0, 5)):
-            kisi = r.choice([0, 1, 2])
+        for ka in r.sample(["101", "102", "103", "zeki.i", "nur.a", "gul.oz", "yonetim"], r.randint(0, 5)):
+            kisi = r.choice([0, 1, 2, 3])
             _giris(con, ka, r.choice(kisiler[kisi]), r.choice(["talep", "talep", "yonetici"]))
             giris[ka] = kisi
         h_etkin = lambda: {x[0] for x in con.execute("SELECT rowid FROM hesap WHERE durum='aktif'")}
@@ -282,6 +288,7 @@ def test_rastgele_hesap_bilesimlerinde_acik_hesap_sessiz_kalmaz(kopya):
         k_kisi, _, k_sicil = hesap[kapanan]
         assert k_kisi == kisi and istek["hesap_no"] in (None, kapanan) and istek["sicil"] in (None, k_sicil), istek
         assert all(giris[x] == k_kisi and x == k_sicil for x in once[1] - g), "ilişkisiz giriş hesabı kapandı"
+        assert not any(x == hesap[n][2] for x in once[1] - g for n in h), "aynı sicilde etkin hesap dururken giriş hesabı kapandı"
         ileti = " | ".join(str(x) for x in o["gunluk"])
         kalan_h = {n for n in h if hesap[n][0] == k_kisi or hesap[n][2] == k_sicil}
         kalan_g = {x for x in g if giris[x] == k_kisi or x == k_sicil}
@@ -294,3 +301,24 @@ def test_rastgele_hesap_bilesimlerinde_acik_hesap_sessiz_kalmaz(kopya):
             A.isten_cikis(con, **istek)
         assert (h_etkin(), g_etkin()) == (h, g), "yinelenen istek sonucu değiştirdi"
     assert min(oldu, kaldi, ikizli) > 50, (oldu, kaldi, ikizli)
+
+
+def test_ayrisik_unicode_adla_ikinci_hesap_acilmaz_eskisi_soylenir(kopya):
+    con = kopya
+    _gir(con, "Gül Özşen")
+    with pytest.raises(ValueError, match="aktif bir hesap zaten var"):
+        _gir(con, NFD("Gül Özşen"))
+    no = _ekle(con, NFD("Gül Özşen"), "99050")   # eski sürümde açılmış
+    _giris(con, "gul.ozsen", NFD("GÜL ÖZŞEN"))
+    o = A.isten_cikis(con, "Gül Özşen", con.execute("SELECT sicil FROM hesap WHERE ad='Gül Özşen'").fetchone()[0])
+    assert f"hesap no {no})" in str(o["gunluk"]) and "giriş hesabı açık kaldı: gul.ozsen." in str(o["gunluk"]) and o["durum"] == "kismi"
+
+
+@pytest.mark.parametrize("oteki", ["ECE YALIN", "Ece  Yalın", "Başka Biri"])
+def test_ayni_sicilde_etkin_hesap_dururken_giris_hesabi_kapanmaz(kopya, oteki):
+    con = kopya
+    a, b = _ekle(con, "Ece Yalın", "99051"), _ekle(con, oteki, "99051")
+    _giris(con, "99051", "Ece Yalın")
+    o = A.isten_cikis(con, "Ece Yalın")
+    assert _giris_durum(con, "99051") == (1, 1) and o["durum"] == "kismi"
+    assert f"hesap no {b})" in str(o["gunluk"]) and "giriş hesabı açık kaldı: 99051." in str(o["gunluk"])

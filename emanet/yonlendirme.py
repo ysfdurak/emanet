@@ -9,6 +9,7 @@
 - Sistem öğrenir ama kuralı kendisi değiştirmez: bir belirti kuralı sık düzeltiliyorsa öneri çıkar, insan onaylar.
 """
 from __future__ import annotations
+from .dil import yuvarla
 from .i18n import __
 
 import json
@@ -162,7 +163,7 @@ def kural_onerileri(con: sqlite3.Connection, simdi: datetime | None = None) -> l
             continue
         out.append(dict(kod=r["kod"], konu=r["konu"], belirti=r["belirti"], su_an=su_an, onerilen=r["yeni_alan"],
                         su_an_ad=K.ALANLAR.get(su_an, (su_an,))[0], onerilen_ad=K.ALANLAR[r["yeni_alan"]][0],
-                        aktarilan=r["n"], toplam=toplam, oran=round(oran, 2) if oran is not None else None))
+                        aktarilan=r["n"], toplam=toplam, oran=yuvarla(oran, 2) if oran is not None else None))
     return out
 
 

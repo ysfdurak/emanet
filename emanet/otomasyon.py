@@ -33,6 +33,7 @@ yalnızca kendi işine yetecek kadar yetkili bir servis hesabıyla çalışır.
 from __future__ import annotations
 from .i18n import __
 
+import contextlib
 import json
 import random
 import re
@@ -40,7 +41,7 @@ import sqlite3
 from datetime import datetime, timedelta
 
 from . import katalog as K
-from .dil import eslesme_anahtari, gorunen, sayi
+from .dil import eslesme_anahtari, gorunen, sayi, tam, yuvarla
 from .ogrenme import kucult as _kucult, ortanca_dk
 
 
@@ -510,7 +511,7 @@ def cevapla(con: sqlite3.Connection, mesaj_id: int, cevap: str, onay_notu: str |
         raise ValueError(__('Çağrı kapandı; bu mesaj artık cevap beklemiyor.'))
     cevap = (cevap or "").strip()
     secenek = json.loads(m["secenekler"])
-    if cevap not in secenek and not (m["serbest"] and len(cevap) >= 3):
+    if cevap not in secenek and not (m["serbest"] and len(gorunen(cevap)) >= 3):
         raise ValueError(__('Geçerli bir seçenek seçin{0}', [((' ' + __('ya da en az 3 harf yazın')) if m["serbest"] else "")]))
     con.execute("UPDATE mesaj SET cevap=?, cevap_zamani=? WHERE id=?", (cevap[:200], _simdi(), mesaj_id))
     if m["tur"] == "onay":
@@ -610,6 +611,11 @@ def teyit(con: sqlite3.Connection, cagri_id: int, cozuldu: bool) -> None:
                 (cagri_id, _simdi()[:16], "yeniden_acildi", c["atanan_kisi_id"],
                  __('Açan kişi çözülmedi dedi. Önceki çözüm: {0}', [(c["cozum_notu"] or "-").replace("\n", " / ")])))
     _cagri_asama(con, cagri_id, "islemde", __('yeniden açıldı'))
+    ayrilan = con.execute("SELECT ad FROM kisi WHERE id=? AND aktif=0", (c["atanan_kisi_id"],)).fetchone()
+    if ayrilan:   # teyit beklerken işten ayrılan kişiye çağrı açılmaz; ayrılırken açık çağrılarda yapılan (degisim.kisi_ayrildi)
+        from .usta import yeniden_ata
+        with contextlib.suppress(ValueError):   # konu kapandıysa yönlendirilemez: lider ve yönetici kuyrukta görür
+            yeniden_ata(con, cagri_id, aciklama=__('{0} ayrıldı; yeniden yönlendirildi', [ayrilan["ad"]]))
     o = con.execute("SELECT * FROM oto WHERE cagri_id=? AND durum='basarili' ORDER BY id DESC", (cagri_id,)).fetchone()
     if o:
         con.execute("UPDATE recete SET teyit_hayir=teyit_hayir+1 WHERE kod=?", (o["recete_kod"],))
@@ -821,9 +827,9 @@ def _giris_hesaplari(con, ad: str) -> list[dict]:
 
 def _giris_hesabini_kapat(con, o, h: dict) -> None:
     """Ayrılan kişinin Emanet giriş hesabını kapatır, açık oturumlarını düşürür. Yalnız kimlik kesinse: kullanıcı adı sicilin
-    kendisi, ad aynı ve o sicilde aynı görünen başka etkin hesap yok. Kalanı _acik_kalanlar söyler."""
+    kendisi, ad aynı ve o sicilde (adı ne olursa olsun) başka etkin hesap yok. Kalanı _acik_kalanlar söyler."""
     from . import yetki
-    if any(x["durum"] == "aktif" and x["sicil"] == h["sicil"] for x in hesaplari_bul(con, h["ad"])):
+    if any(_sicil_ka(x) == _sicil_ka(h) for x in con.execute("SELECT sicil FROM hesap WHERE durum='aktif'")):
         return
     for k in _giris_hesaplari(con, h["ad"]):
         if not k["aktif"] or k["kullanici_adi"] != _sicil_ka(h) or yetki.son_yonetici_mi(con, k["kullanici_adi"]):
@@ -853,7 +859,7 @@ def _acik_kalanlar(con, h: dict) -> list[str]:
     for x in con.execute("SELECT rowid AS no, ad, birim, gorev, sicil FROM hesap WHERE durum='aktif' ORDER BY rowid"):
         if benzer(x["ad"]):
             out.append(__('Otomasyon hesabı açık kaldı: {0}. Adı aynı görünüyor; aynı kişininse onu da kapat.', [_hesap_yazisi(x)]))
-        elif x["sicil"] == h["sicil"]:
+        elif _sicil_ka(x) == _sicil_ka(h):
             out.append(__('Otomasyon hesabı açık kaldı: {0}, {1}. Sicili ayrılanla aynı ama adı farklı; kime ait olduğunu denetle.', [x["ad"], _hesap_yazisi(x)]))
     for x in con.execute("SELECT kullanici_adi AS ka, ad FROM kullanici WHERE aktif=1 ORDER BY kullanici_adi"):
         sicili, adi = x["ka"] == _sicil_ka(h), benzer(x["ad"])
@@ -973,7 +979,7 @@ def _beklenen_basari(rc: dict) -> float:
         kalan = 1.0
         for _, _, p in rc["tanim"]["denemeler"]:
             kalan *= 1 - p
-        return round(1 - kalan, 2)
+        return yuvarla(1 - kalan, 2)
     return 0.85     # talep: katalog dışı, lisanssız ve reddedilen talepler hariç tutulur
 
 
@@ -991,7 +997,7 @@ def saglik(con: sqlite3.Connection, kod: str, son: str | None = None) -> dict:
                          (kod, bas, yeniden, son)).fetchall())
     n, ok = sum(d.values()), d.get("basarili", 0)
     beklenen = _beklenen_basari(rc) if rc["tur"] in ("talep", "onarim") else None
-    oran = round(ok / n, 2) if n else None
+    oran = yuvarla(ok / n, 2) if n else None
     askida = bool(rc.get("askida")) and (rc.get("askida_zaman") or "") <= son
     kat = con.execute("SELECT emeklilik FROM kategori WHERE kod=?", (rc["kategori_kod"],)).fetchone() if rc["kategori_kod"] else None
     gecersiz = bool(kat and kat[0] and kat[0] <= son)
@@ -1008,8 +1014,8 @@ def saglik(con: sqlite3.Connection, kod: str, son: str | None = None) -> dict:
     metin = {
         "eski_sistem": __('Bağlı olduğu konu sistem geçişiyle kapandı; otomatik çözüm yeni sisteme uyarlanana kadar çalışmaz.'),
         "askida": __('Askıda: {0}', [rc.get('askida_neden') or '']),
-        "dususte": __('Son {0} günde {1} denemenin {2} başarılı (%{3}); beklenen %{4}. Bir şey değişmiş olabilir.', [SAGLIK_GUN, n, sayi(ok, 'i'), round((oran or 0) * 100), round((beklenen or 0) * 100)]),
-        "iyi": __('Son {0} günde {1} denemenin {2} başarılı (%{3}).', [SAGLIK_GUN, n, sayi(ok, 'i'), round((oran or 0) * 100)]),
+        "dususte": __('Son {0} günde {1} denemenin {2} başarılı (%{3}); beklenen %{4}. Bir şey değişmiş olabilir.', [SAGLIK_GUN, n, sayi(ok, 'i'), tam(oran or 0), tam(beklenen or 0)]),
+        "iyi": __('Son {0} günde {1} denemenin {2} başarılı (%{3}).', [SAGLIK_GUN, n, sayi(ok, 'i'), tam(oran or 0)]),
         "yetersiz_veri": __('Son {0} günde {1} deneme var; ölçmek için en az {2} gerekir.', [SAGLIK_GUN, n, SAGLIK_MIN]) if beklenen is not None else "",
     }[durum]
     return dict(kod=kod, deneme=n, basarili=ok, oran=oran, beklenen=beklenen, durum=durum, metin=metin,
@@ -1023,7 +1029,7 @@ def saglik_kontrol(con: sqlite3.Connection, kod: str, o: dict | None = None) -> 
         _kaydet(con, o)          # bu çalışmanın sonucu da sayılsın
     s = saglik(con, kod)
     if s["durum"] != "askida" and s["deneme"] >= ASKIYA_MIN and s["oran"] is not None and s["oran"] < ASKIYA_ORAN:
-        neden = (__('son {0} denemenin yalnızca {1} başarılı (%{2}); yeni çağrılar doğrudan insana gidiyor', [s['deneme'], sayi(s['basarili'], 'i'), round(s['oran'] * 100)]))
+        neden = (__('son {0} denemenin yalnızca {1} başarılı (%{2}); yeni çağrılar doğrudan insana gidiyor', [s['deneme'], sayi(s['basarili'], 'i'), tam(s['oran'])]))
         con.execute("UPDATE recete SET askida=1, askida_neden=?, askida_zaman=? WHERE kod=?", (neden, _simdi(), kod))
         if o is not None:
             _yaz(o, __('Otomasyon'), "karar", __('Otomatik çözüm askıya alındı: {0}.', [neden]), "hata")
@@ -1051,7 +1057,7 @@ def saglik_uyarilari(con: sqlite3.Connection, son: str | None = None) -> dict[st
         if s["durum"] in ("askida", "dususte"):
             sonuc.setdefault(r["kategori_kod"], []).append(
                 f"Otomasyon '{r['ad']}' " + (__('askıya alındı; risk indirimi geri alındı') if s["durum"] == "askida"
-                                             else __('beklenenden kötü çalışıyor (%{0})', [round(s['oran'] * 100)])))
+                                             else __('beklenenden kötü çalışıyor (%{0})', [tam(s['oran'])])))
     return sonuc
 
 

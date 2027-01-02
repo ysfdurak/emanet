@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 from . import katalog as K
 from . import ogrenme as O
 from . import otomasyon
-from .dil import kisalt, yuzde
+from .dil import gorunen, kisalt, tam, yuvarla, yuzde
 from .ogrenme import kucult, vardiya_bul
 
 TEKNIK_ESIK = 0.60      # konu olasılığı bunun altındaysa ve metinde teknik bir anahtar kelime geçiyorsa kapsam dışı
@@ -85,14 +85,14 @@ def kategori_oner(con: sqlite3.Connection, metin: str, n: int = 3, alan: str | N
     yerel = con.execute("SELECT deger FROM meta WHERE anahtar='mod'").fetchone()
     teknik = _teknik_konu(metin) if ilk[1] < TEKNIK_ESIK and not (yerel and yerel[0] == "yerel") else None
     oneriler = [dict(kategori_id=k, kod=kat[k]["kod"], ad=kat[k]["ad"], birim=kat[k]["birim"],
-                     aciklama=kat[k]["aciklama"], puan=round(p, 3)) for k, p in olas[:n]]
+                     aciklama=kat[k]["aciklama"], puan=yuvarla(p, 3)) for k, p in olas[:n]]
     sozcukler = m.belirleyici_sozcukler(metin, ilk[0]) if not soru and ilk[0] in m.konu.classes_ else []
     neden = (__('\'{0}\' yeni bir konu; model henüz örnek görmedi, anahtar kelime tuttu. Doğru mu?', [kat[ilk[0]]['ad']])
              if yeni else
-             __('Model bu metni %{0} olasılıkla \'{1}\' konusuna koydu{2}', [int(round(ilk[1], 3) * 100 + 0.5), kat[ilk[0]]['ad'], (__('; belirleyici sözcükler: {0}.', [', '.join(sozcukler)]) if sozcukler else ".")]))
+             __('Model bu metni %{0} olasılıkla \'{1}\' konusuna koydu{2}', [min(int(round(ilk[1], 3) * 100 + 0.5), 99 if tam(ilk[1]) < 100 else 100), kat[ilk[0]]['ad'], (__('; belirleyici sözcükler: {0}.', [', '.join(sozcukler)]) if sozcukler else ".")]))
     if alan and len(kat) == 1 and not yeni:
         neden = __('Seçtiğin “{0}” alanında tek konu var: {1}.', [K.ALANLAR.get(alan, (alan,))[0], kat[ilk[0]]['ad']])
-    return dict(oneriler=oneriler, guven=round(ilk[1], 3), soru_gerekli=soru or bool(teknik),
+    return dict(oneriler=oneriler, guven=yuvarla(ilk[1], 3), soru_gerekli=soru or bool(teknik),
                 soru=(__('Sorun aşağıdakilerden hangisine daha yakın?') if soru else None),
                 neden=neden, belirleyici=sozcukler, kapsam_disi=teknik,
                 isabet=konu_isabet_egilimi(con, ilk[0]) if not yeni else None)
@@ -127,7 +127,7 @@ def konu_isabet_egilimi(con: sqlite3.Connection, kategori_id: int, n: int = ISAB
 
     def olc(liste):
         dogru = sum(1 for r in liste if r["kategori_id"] == kategori_id)
-        return dict(n=len(liste), dogru=dogru, oran=round(dogru / len(liste), 3) if len(liste) >= ISABET_EN_AZ else None)
+        return dict(n=len(liste), dogru=dogru, oran=yuvarla(dogru / len(liste), 3) if len(liste) >= ISABET_EN_AZ else None)
 
     def karisan(liste):
         c = Counter(r["ad"] for r in liste if r["kategori_id"] != kategori_id)
@@ -282,7 +282,7 @@ def yonlendir(con: sqlite3.Connection, kategori_id: int, simdi: datetime | None 
                     neden=(__('Yanında öğrenme: {0} {1}; bilen sayılmasına {2} çözüm kaldı. Takılırsa {3} destek verecek. Benzer çözümler aşağıda.', [c['ad'], cirak['neden'], cirak['kalan'], u['ad']])),
                     uzman_notu=None, uzman=None,
                     cirak=dict(usta_id=u["id"], usta=u["ad"], cozum=cirak["cozum"], kalan=cirak["kalan"]),
-                    siralama=[dict(kisi_id=x["id"], ad=x["ad"], olasilik=round(x["p"], 3), durum=x["durum"])
+                    siralama=[dict(kisi_id=x["id"], ad=x["ad"], olasilik=yuvarla(x["p"], 3), durum=x["durum"])
                               for x in uyeler[:5]])
 
     # Paylaştırma: model yetkinliği söyler, kime verileceğine iş yükü ve bilginin dağılması da karar verir
@@ -333,14 +333,14 @@ def yonlendir(con: sqlite3.Connection, kategori_id: int, simdi: datetime | None 
     if uzman["id"] != secilen["id"] and uzman["p"] >= 0.35 and not (pay_karar and pay_karar["baskin"] == uzman["ad"]):
         if uzman["durum"] == "vardiyada" and lokasyon_id and uzman.get("lokasyon_id") != lokasyon_id:
             yer = (con.execute("SELECT ad FROM lokasyon WHERE id=?", (uzman.get("lokasyon_id"),)).fetchone() or [__('başka tesis')])[0]
-            uzman_notu = (__('Bu tür çağrıları en çok {0} çözüyor (model olasılığı %{1}) ama {2} tesisinde; yerinde {3} bakıyor, gerekirse {4} uzaktan destek olur.', [uzman['ad'], round(uzman['p'] * 100), yer, secilen['ad'], uzman['ad']]))
+            uzman_notu = (__('Bu tür çağrıları en çok {0} çözüyor (model olasılığı %{1}) ama {2} tesisinde; yerinde {3} bakıyor, gerekirse {4} uzaktan destek olur.', [uzman['ad'], tam(uzman['p']), yer, secilen['ad'], uzman['ad']]))
         else:
-            uzman_notu = (__('Bu tür çağrıları en çok {0} çözüyor (model olasılığı %{1}) ama şu an {2}.', [uzman['ad'], round(uzman['p'] * 100), uzman['durum']]))
+            uzman_notu = (__('Bu tür çağrıları en çok {0} çözüyor (model olasılığı %{1}) ama şu an {2}.', [uzman['ad'], tam(uzman['p']), uzman['durum']]))
     return dict(kisi_id=secilen["id"], ad=secilen["ad"], birim=birim_ad, vardiya=vardiya, kisi_vardiya=secilen["vardiya"],
-                olasilik=round(secilen["p"] / toplam, 3), neden=neden, uzman_notu=uzman_notu, paylastirma=pay_karar,
+                olasilik=yuvarla(secilen["p"] / toplam, 3), neden=neden, uzman_notu=uzman_notu, paylastirma=pay_karar,
                 yerinde=yerinde_notu is None if lokasyon_id and yerinde_alan in K.YERINDE_ALANLAR else None, alan=alan,
                 uzman=dict(ad=uzman["ad"], durum=uzman["durum"]) if uzman_notu else None,
-                siralama=[dict(kisi_id=u["id"], ad=u["ad"], olasilik=round(u["p"], 3), durum=u["durum"])
+                siralama=[dict(kisi_id=u["id"], ad=u["ad"], olasilik=yuvarla(u["p"], 3), durum=u["durum"])
                           for u in uyeler[:5]])
 
 
@@ -371,7 +371,7 @@ def cagri_ac(con: sqlite3.Connection, metin: str, acan_birim: str = "Depolama", 
              cihaz: str | None = None, lokasyon_id: int | None = None, alan: str | None = None,
              alan_notu: str | None = None) -> dict:
     metin = metin.strip()
-    if len(metin) < 5:
+    if len(gorunen(metin)) < 5:
         raise ValueError(__('Çağrı metni çok kısa'))
     if aciliyet not in (1, 2, 3):
         raise ValueError(__('Aciliyet 1, 2 veya 3 olmalı'))
@@ -414,7 +414,7 @@ def izin_gerekcesi(con: sqlite3.Connection, kisi_id: int, gerekce: str | None) -
     ad = (con.execute("SELECT ad FROM kisi WHERE id=?", (kisi_id,)).fetchone() or ["-"])[0]
     durum = {"izin": __('izinli'), "rapor": __('raporlu')}.get(tur, tur)
     g = (gerekce or "").strip()
-    if len(g) < 3:
+    if len(gorunen(g)) < 3:
         raise ValueError(__('{0} bugün {1}. Yine de vermek için gerekçe yaz (çağrının geçmişine girer).', [ad, durum]))
     return __('{0} bugün {1}; gerekçe: {2}', [ad, durum, g[:200]])
 
@@ -465,11 +465,11 @@ def cagri_kapat(con: sqlite3.Connection, cagri_id: int, cozen_kisi_id: int | Non
     cozen = cozen_kisi_id or c["atanan_kisi_id"]
     if sure_dk is None:
         sure_dk = max(1, round((simdi - datetime.fromisoformat(c["acilis"])).total_seconds() / 60))
-    notu = "\n".join(s.strip() for s in (cozum_notu or "").splitlines() if s.strip()) or None
+    notu = "\n".join(s.strip() for s in (cozum_notu or "").splitlines() if gorunen(s)) or None
     if karta_donustur:
         if not notu:
             raise ValueError(__('Karta dönüştürmek için çözüm adımlarını yazın'))
-        kart_id = cozum_karti_ekle(con, c["kategori_id"], baslik or _kart_basligi(con, c["kategori_id"], notu), notu, kok_neden, cozen,
+        kart_id = cozum_karti_ekle(con, c["kategori_id"], baslik if gorunen(baslik) else _kart_basligi(con, c["kategori_id"], notu), notu, kok_neden, cozen,
                                    kaydet=False)["id"]
     con.execute("UPDATE cagri SET durum='kapali', cozen_kisi_id=?, kapanis=?, sure_dk=?, kart_id=?, cozum_notu=?, "
                 "teyit=NULL, bagli=0 WHERE id=?", (cozen, simdi.isoformat(timespec="minutes"), sure_dk, kart_id, notu, cagri_id))
@@ -487,7 +487,7 @@ def _kart_basligi(con: sqlite3.Connection, kategori_id: int, notu: str) -> str:
 
 def cozum_karti_ekle(con: sqlite3.Connection, kategori_id: int, baslik: str, adimlar: str,
                      kok_neden: str | None = None, yazan_kisi_id: int | None = None, kaydet: bool = True) -> dict:
-    if not adimlar.strip():
+    if not gorunen(adimlar):
         raise ValueError(__('Çözüm adımları boş olamaz'))
     cur = con.execute(
         "INSERT INTO cozum_karti(kategori_id,baslik,adimlar,kok_neden,yazan_kisi_id,olusturma) VALUES(?,?,?,?,?,?)",
@@ -546,7 +546,7 @@ def soru_sor(con: sqlite3.Connection, cagri_id: int, soru: str, kisi_id: int | N
     if not c["acan_kisi"]:
         raise ValueError(__('Çağrıyı açan kişi bilinmiyor; soru gönderilemez'))
     soru = (soru or "").strip()
-    if len(soru) < 5:
+    if len(gorunen(soru)) < 5:
         raise ValueError(__('Soru çok kısa'))
     otomasyon._mesaj(con, None, cagri_id, c["acan_kisi"], "talep_eden", "soru",
                      __('#{0} numaralı çağrınız için: {1}', [cagri_id, soru[:300]]), serbest=True)
@@ -559,9 +559,12 @@ def onaysizlari_kapat(con: sqlite3.Connection, simdi: datetime | None = None) ->
     """Çözüldü deyip açanın cevabını 3 gün bekleyen çağrılar kapanır (sessizlik kabul sayılır)."""
     simdi = simdi or datetime.now()
     esik = (simdi - timedelta(hours=ONAY_BEKLEME_SAAT)).isoformat(timespec="minutes")
-    satir = con.execute("SELECT id FROM cagri WHERE asama='cozuldu' AND kapanis<?", (esik,)).fetchall()
+    # islemde: kapanmış çağrının sorusu cevaplanınca "İşlemde"de kalan eski kayıtlar da kapanır (1 Ocak 2027 öncesi hata);
+    # açan cevap vermiş ya da onaylamış olabilir, geçmişe "cevap vermedi" yazılmaz
+    satir = con.execute("SELECT id, asama FROM cagri WHERE asama IN ('cozuldu','islemde') AND durum='kapali' AND kapanis<?", (esik,)).fetchall()
     for r in satir:
-        _asama(con, r["id"], "kapali", None, __('açan kişi 3 gün içinde cevap vermedi'), simdi)
+        _asama(con, r["id"], "kapali", None, __('açan kişi 3 gün içinde cevap vermedi') if r["asama"] == "cozuldu"
+               else __('çağrı zaten kapanmıştı; aşaması düzeltildi'), simdi)
     if satir:
         con.commit()
     return len(satir)
