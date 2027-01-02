@@ -97,6 +97,6 @@
   {"id": "TS5", "dosya": "web/app.js", "eski": "  gezinti++;   // yoldaki yanıt giriş", "yeni": "  // yoldaki yanıt giriş", "kural": "Geç yanıt giriş ekranının yerine çizilmez", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_taslak_sahibi.py"},
   {"id": "TS6", "dosya": "web/app.js", "eski": "||= notlarAl()[id] || {};", "yeni": "||= {};", "kural": "Yarım çözüm notu araya başkası girince kaybolmaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_taslak_sahibi.py"},
   {"id": "TS7", "dosya": "web/app.js", "eski": "KIM?.id ?? sekmeKimi", "yeni": "KIM.id", "kural": "Oturum düşerken yazılan da saklanır", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_taslak_sahibi.py"},
-  {"id": "TS8", "dosya": "web/app.js", "eski": "if (oturum !== oturumNo) throw new Eskidi(); ", "yeni": "", "kural": "Eski oturumun geç 401 yanıtı yeniden gireni çıkarmaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_taslak_sahibi.py"}
+  {"id": "TS8", "dosya": "web/app.js", "eski": "if (oturum !== oturumNo) throw new Eskidi(); ", "yeni": "", "kural": "Eski oturumun geç 401 yanıtı yeniden girenin ekranını bozmaz", "test": "python -m pytest -q -x -p no:cacheprovider tests/test_taslak_sahibi.py"}
  ]
 }

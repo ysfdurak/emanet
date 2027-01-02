@@ -214,7 +214,7 @@ def test_oturum_dusup_giris_ekrani_gecikirken_yazilan_da_saklanir(s):
     gir(s, "talep"); assert yaz(s) == son
 
 
-def test_eski_oturumun_gec_401_yaniti_yeniden_gireni_cikarmaz(s):
+def test_eski_oturumun_gec_401_yaniti_yeniden_girenin_ekranini_bozmaz(s):
     gir(s, "talep")
     bekleyen = []
     s.route("**/api/tanimlar", lambda y: y.continue_() if bekleyen else bekleyen.append(y))
@@ -225,10 +225,11 @@ def test_eski_oturumun_gec_401_yaniti_yeniden_gireni_cikarmaz(s):
         s.wait_for_timeout(100)
     assert bekleyen, "istek tutulamadı"
     cik(s); gir(s, "talep")
+    yaz(s); s.evaluate("() => { document.querySelector('#metin').dataset.iz = 'ayni'; }")
     bekleyen[0].fulfill(status=401, content_type="application/json", body='{"detail": "Oturum yok"}')
-    s.wait_for_timeout(600)
+    s.wait_for_timeout(1000)
     assert s.evaluate("() => !!KIM") and not s.locator("[data-rol]").count()
-    assert yaz(s) == ""
+    assert s.get_attribute("#metin", "data-iz") == "ayni", "açık form yeniden çizildi, doldurulan cevaplar gider"
 
 
 def rastgele(s, tohum, adim=14):
