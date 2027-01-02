@@ -98,7 +98,7 @@
     var m = String(metin), EN = kat();
     if (etkin() === 'en') {
       if (Object.prototype.hasOwnProperty.call(EN, m)) m = EN[m];
-      else if (/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(m)) eksik.add(m);
+      else if (/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(m)) ekle(eksik, m);
     }
     return a ? bicimle(m, a) : m;
   }
@@ -120,88 +120,159 @@
   }
   // Sunucunun Türkçe sakladığı ya da yazma isteğinde Türkçe ürettiği metin ("Roller atandı: Ali"): katalog anahtarları
   // ({0} içeren) desen olarak denenir; parçalar da aynı yolla çevrilir. Tahmin yoktur: yalnız katalogdaki iletiler.
-  var desenler = null, dCache = new Map(), sunucuEksik = new Set();
+  var cokSatirlar = [], desenler = null, dCache = new Map(), sunucuEksik = new Set();
   function desenKur() {
     var EN = kat();
     desenler = Object.keys(EN).filter(function (k) { return /\{\d+\}/.test(k) && !/\{\d+,/.test(k) && !/\|/.test(k)
       && /[A-Za-zÇĞİÖŞÜçğıöşü]{3,}/.test(k.replace(/\{\d+\}/g, ' '))
       // kelimeye yapışık yer tutucu ("çözüm{1}") kelimenin ortasını yakalar ("çözümü" → "resolutionsü"): desen olmaz
       && !/[A-Za-zÇĞİÖŞÜçğıöşü]\{\d+\}|\{\d+\}[A-Za-zÇĞİÖŞÜçğıöşü]/.test(k); }).map(function (k) {
-      var parcalar = k.split(/(\{\d+\})/), sira = [], re = '';
-      parcalar.forEach(function (p) {
-        var m = /^\{(\d+)\}$/.exec(p);
-        if (m) { sira.push(+m[1]); re += '([\\s\\S]+?)'; } else re += p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      });
-      var uzun = parcalar.filter(function (p) { return !/^\{\d+\}$/.test(p); }).sort(function (x, y) { return y.length - x.length; })[0] || '';
-      return { k: k, re: new RegExp('^' + re + '$'), sira: sira, uzun: uzun, harf: k.replace(/\{\d+\}/g, '').length };
+      var parcalar = k.split(/\{(\d+)\}/), sabit = [], sira = [];
+      parcalar.forEach(function (p, i) { if (i % 2) sira.push(+p); else sabit.push(p); });
+      var uzun = sabit.slice().sort(function (x, y) { return y.length - x.length; })[0];
+      return { k: k, sabit: sabit, sira: sira, uzun: uzun, harf: sabit.join('').length };
     }).sort(function (x, y) { return y.harf - x.harf; });
+    var cokSatirli = function (p) { return p.indexOf('\n') >= 0; };
+    cokSatirlar = desenler.filter(function (d) { return cokSatirli(d.k); }).map(function (d) { return { uzun: d.uzun, sozler: d.sabit.filter(cokSatirli) }; })
+      .concat(Object.keys(EN).filter(function (k) { return cokSatirli(k) && !/\{/.test(k); }).map(function (k) { return { uzun: k, sozler: [k] }; }));
   }
   // Türkçe sayı eki ve yüzde: "%67'sini" → "67%", "8'i" → "8"
   function ekSil(v) {
     var m = /^(%?)(-?\d+(?:[.,]\d+)?)(['’][a-zçğıöşü]+)?$/.exec(v);
     return m ? (m[1] ? m[2] + '%' : m[2]) : v;
   }
+  // Kalıbın metne ilk oturuşu (her değer en kısa) ya da null. Her sabit söz soldan bir kez aranır, geri izleme yoktur: süre
+  // metnin uzunluğuyla artar. Regex kullanılmaz.
+  function otur(d, m) {   // baş ve son söz çağırandan önce denetlenir
+    var L = d.sabit, n = L.length - 1, ust = m.length - L[n].length, bas = L[0].length, deg = [];
+    if (ust <= bas) return null;
+    for (var i = 1; i < n; i++) {
+      var j = m.indexOf(L[i], bas + 1);
+      if (j < 0 || j + L[i].length >= ust) return null;
+      deg.push(m.slice(bas, j)); bas = j + L[i].length;
+    }
+    deg.push(m.slice(bas, ust));
+    return deg;
+  }
+  // İlk ve son harfi metne uyabilecek kalıplar, aynı sırayla: her aramada bütün katalog taranmaz
+  var kume = new Map();
+  function uygunlar(m) {
+    var ilk = m[0], son = m[m.length - 1], l = kume.get(ilk + son);
+    if (!l) {
+      l = desenler.filter(function (d) { var s = d.sabit[d.sabit.length - 1]; return (!d.sabit[0] || d.sabit[0][0] === ilk) && (!s || s[s.length - 1] === son); });
+      if (kume.size < 2000) kume.set(ilk + son, l);
+    }
+    return l;
+  }
+  // Çok satırlı metin (yüklemedeki satır hataları) satır satır çevrilir. Satır sonu katalogdaki bir iletinin içindeyse (iki
+  // satırlı ileti) orada bölünmez. En çok EN_COK_SATIR satır ayrılır, kalanı tek parça durur.
+  function satirlar(m) {
+    if (!desenler) desenKur();
+    var bagli = new Set(), out = [], bas = 0;
+    cokSatirlar.forEach(function (c) {
+      if (m.indexOf(c.uzun) < 0) return;
+      c.sozler.forEach(function (soz) {
+        for (var p = m.indexOf(soz); p >= 0 && bagli.size < 1000; p = m.indexOf(soz, p + 1)) {
+          for (var k = soz.indexOf('\n'); k >= 0; k = soz.indexOf('\n', k + 1)) bagli.add(p + k);
+        }
+      });
+    });
+    for (var n = m.indexOf('\n'); n >= 0 && out.length < EN_COK_SATIR; n = m.indexOf('\n', n + 1)) {
+      if (!bagli.has(n)) { out.push(m.slice(bas, n)); bas = n + 1; }
+    }
+    out.push(m.slice(bas));
+    return out;
+  }
+  // Sınırlar: 2.000 harften uzun satırda kalıp aranmaz; bir satırın iç içe parçalarında en çok EN_COK_IS arama yapılır, aşılırsa
+  // o satır çevrilmeden döner. Bütün metinde toplam EN_COK_TOPLAM arama ve EN_COK_SATIR satır: aşılınca kalan satırlar
+  // özgün kalır. Önbellek [çeviri, iş] tutar: sonuç önbelleğin doluluğuna bağlı olmaz; en çok 5.000 metin, 500.000 harf.
+  var EN_UZUN = 2000, EN_COK_IS = 50, EN_COK_TOPLAM = 1000, EN_COK_SATIR = 200, COK_IS = {}, is = 0, dHarf = 0;
+  function ekle(kume, m) { if (m.length <= EN_UZUN && kume.size < 5000) kume.add(m); }
+  function sakla(m, out, isi) {
+    dHarf += m.length + out.length;
+    if (dCache.size >= 5000 || dHarf > 500000) { dCache.clear(); dHarf = m.length + out.length; }
+    dCache.set(m, [out, isi]);
+    return out;
+  }
+  function isle(n) { is += n; if (is > EN_COK_IS) throw COK_IS; }
   function __d(metin) {
     if (metin === undefined || metin === null) return '';
     var m = String(metin);
+    if (etkin() !== 'en' || m.indexOf('\n') < 0) return tek(m);
+    var l = satirlar(m), toplam = 0;
+    for (var i = 0; i < l.length && i < EN_COK_SATIR && toplam < EN_COK_TOPLAM; i++) {
+      var s = l[i], g = Object.prototype.hasOwnProperty.call(kat(), s) ? s : s.trim(), yer = s.indexOf(g);   // girinti korunur
+      l[i] = s.slice(0, yer) + tek(g) + s.slice(yer + g.length); toplam += is;
+    }
+    return l.join('\n');
+  }
+  function tek(m) {
+    is = 0;
+    try { return cevir(m); } catch (e) { if (e !== COK_IS) throw e; return sakla(m, m, EN_COK_IS + 1); }
+  }
+  function cevir(m) {
     if (etkin() !== 'en' || !m) return m;
     var EN = kat();
     if (Object.prototype.hasOwnProperty.call(EN, m)) return EN[m];
-    if (!/[A-Za-zÇĞİÖŞÜçğıöşü]{3,}/.test(m) || m.length > 2000) return m;
+    if (m.length > EN_UZUN || !/[A-Za-zÇĞİÖŞÜçğıöşü]{3,}/.test(m)) return m;
     // Baştaki/sondaki boşluk korunur: ' ' + ad
-    var bosluk = /^(\s*)([\s\S]*?)(\s*)$/.exec(m);
-    if (bosluk[1] || bosluk[3]) return bosluk[1] + __d(bosluk[2]) + bosluk[3];
-    if (dCache.has(m)) return dCache.get(m);
+    var govde = m.trim();
+    if (govde !== m) { var yer = m.indexOf(govde); return m.slice(0, yer) + cevir(govde) + m.slice(yer + govde.length); }
+    var once = dCache.get(m);
+    if (once) { isle(once[1]); return once[0]; }
+    var bas0 = is;
+    isle(1);
     if (!desenler) desenKur();
     var out = m;
-    for (var i = 0; i < desenler.length; i++) {
-      var d = desenler[i];
-      if (d.uzun && m.indexOf(d.uzun) < 0) continue;
-      var r = d.re.exec(m);
+    for (var i = 0, uygun = uygunlar(m); i < uygun.length; i++) {
+      var d = uygun[i];
+      if (!m.startsWith(d.sabit[0]) || !m.endsWith(d.sabit[d.sabit.length - 1]) || m.indexOf(d.uzun) < 0) continue;   // ucuz olan önce
+      var r = otur(d, m);
       if (!r) continue;
       var a = [];
-      d.sira.forEach(function (no, j) { a[no] = __d(ekSil(r[j + 1])); });
+      d.sira.forEach(function (no, j) { a[no] = cevir(ekSil(r[j])); });
       out = bicimle(EN[d.k], a);
       break;
     }
     // Sona eklenmiş sayısal ek ("… (3/8)", "… (%40)") ya da baştaki ayırıcı ("· …"): gövde ayrıca denenir
     if (out === m) {
-      var ek = /^(·\s+)?([\s\S]*?[^\s])(\s*\([\d\/., %]+\))?$/.exec(m);
-      if (ek && (ek[1] || ek[3]) && ek[2] !== m) { var g = __d(ek[2]); if (g !== ek[2]) out = (ek[1] || '') + g + (ek[3] || ''); }
+      var on = /^·\s+/.exec(m), onu = on ? on[0] : '', ac = m.endsWith(')') ? m.lastIndexOf('(') : -1;
+      var sayisal = ac > onu.length && /^[\d\/., %]+$/.test(m.slice(ac + 1, -1)) && m.slice(onu.length, ac).trim() !== '';
+      var gv = sayisal ? m.slice(onu.length, ac).trimEnd() : m.slice(onu.length);
+      if (gv !== m) { var g = cevir(gv); if (g !== gv) out = onu + g + m.slice(onu.length + gv.length); }
     }
     // Sıra numarası ("1. Ekipman uygun değil") ve sondaki parantez ("Ali Yılmaz (Çalışan)"): parçalar ayrı denenir
     if (out === m) {
       var sn = /^(\d+\.\s+)([\s\S]+)$/.exec(m);
-      if (sn) { var g1 = __d(sn[2]); if (g1 !== sn[2]) out = sn[1] + g1; }
+      if (sn) { var g1 = cevir(sn[2]); if (g1 !== sn[2]) out = sn[1] + g1; }
     }
     if (out === m) {
-      var pr = /^([\s\S]*?\S)\s\(([^()]+)\)$/.exec(m);
-      if (pr) { var h = __d(pr[1]), ic = __d(pr[2]); if (h !== pr[1] || ic !== pr[2]) out = h + ' (' + ic + ')'; }
+      var pa = m.endsWith(')') ? m.lastIndexOf('(') : -1, pi = m.slice(pa + 1, -1);
+      var pr = pa > 1 && pi && pi.indexOf(')') < 0 && /\s/.test(m[pa - 1]) && /\S/.test(m[pa - 2]) ? [m, m.slice(0, pa - 1), pi] : null;
+      if (pr) { var h = cevir(pr[1]), ic = cevir(pr[2]); if (h !== pr[1] || ic !== pr[2]) out = h + ' (' + ic + ')'; }
     }
     // Veri adı + sayı ("Küçük duruşlar 37%", "Forklift 3"): baştaki katalog anahtarı çevrilir, kalan yalnız sayı/simge
     if (out === m) {
-      var ks = m.split(' ');
-      for (var i = ks.length - 1; i > 0; i--) {
-        var bas = ks.slice(0, i).join(' '), kalan = ks.slice(i).join(' ');
-        if (!/[A-Za-zÇĞİÖŞÜçğıöşü]{2,}/.test(kalan) && Object.prototype.hasOwnProperty.call(EN, bas)) { out = EN[bas] + ' ' + kalan; break; }
+      for (var bo = m.lastIndexOf(' '), sonu = m.length; bo > 0; sonu = bo, bo = m.lastIndexOf(' ', bo - 1)) {
+        if (/[A-Za-zÇĞİÖŞÜçğıöşü]{2,}/.test(m.slice(bo + 1, sonu))) break;
+        var bas = m.slice(0, bo);
+        if (Object.prototype.hasOwnProperty.call(EN, bas)) { out = EN[bas] + m.slice(bo); break; }
       }
     }
     // Ayırıcıyla birleşmiş kısa parçalar ("Atandı → Kapalı", "Bakım · Gece"): her parça ayrı denenir
     if (out === m && /\s(→|·)\s/.test(m)) {
-      var parca = m.split(/(\s(?:→|·)\s)/), yeni = parca.map(function (p, i) { return i % 2 ? p : __d(p); }).join('');
+      var parca = m.split(/(\s(?:→|·)\s)/), yeni = parca.map(function (p, i) { return i % 2 ? p : cevir(p); }).join('');
       if (yeni !== m) out = yeni;
     }
     // Art arda eklenmiş cümleler ("İş yükü: … seçildi. En benzer 15 … çözmüş."): bütünü desen tutmazsa her cümle ayrı
     // denenir. Sunucu nedenleri " " ile birleştirince bütün metin hiçbir desene uymuyordu (Emanet, 10 Aralık 2026).
     if (out === m && /[.!?]\s+(?=[A-ZÇĞİÖŞÜ0-9“"'(])/.test(m)) {
       var cumle = m.split(/([.!?]\s+)(?=[A-ZÇĞİÖŞÜ0-9“"'(])/), birlesik = '';
-      for (var c = 0; c < cumle.length; c += 2) birlesik += __d(cumle[c] + (cumle[c + 1] ? cumle[c + 1].trim() : '')) + (cumle[c + 1] ? ' ' : '');
+      for (var c = 0; c < cumle.length; c += 2) birlesik += cevir(cumle[c] + (cumle[c + 1] ? cumle[c + 1].trim() : '')) + (cumle[c + 1] ? ' ' : '');
       if (birlesik !== m) out = birlesik;
     }
-    if (out === m && /[çğıöşüÇĞİÖŞÜ]/.test(m)) sunucuEksik.add(m);
-    if (dCache.size > 5000) dCache.clear();
-    dCache.set(m, out);
-    return out;
+    if (out === m && /[çğıöşüÇĞİÖŞÜ]/.test(m)) ekle(sunucuEksik, m);
+    return sakla(m, out, is - bas0);
   }
   /** İşaret (gettext N_): metni değiştirmez; katalog ve denetim için iletidir. Sunucuda modül düzeyi sabitlerde
    * (başlangıçta bir kez hesaplanır, istek dili yok): gösterimde __d() ya da __() argümanı olarak çevrilir. */
