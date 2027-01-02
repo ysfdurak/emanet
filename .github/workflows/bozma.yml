@@ -16,6 +16,7 @@ jobs:
   bozma:
     uses: ysfdurak/ysfdurak.com/.github/workflows/bozma.yml@main
     with:
-      kur: pip install --require-hashes -r requirements-dev.txt
-      dilimler: '["1/3", "2/3", "3/3"]'
+      # Tarayıcı: TS kuralları ekranda sınanır; Chromium yokken testleri atlanıyor, kural korunmuyor görünüyordu (2 Ocak 2027)
+      kur: pip install --require-hashes -r requirements-dev.txt && python -m playwright install chromium
+      dilimler: '["1/4", "2/4", "3/4", "4/4"]'   # üç dilim 14 dk sürüyordu (sınır 20), tarayıcılı kurallar eklendi
       adet: 3

@@ -26,8 +26,9 @@ import pytest  # noqa: E402
 # ATLAMA_YASAK=1 olan CI işinde atlanan test kırmızıdır (25 Aralık 2026, sessiz yeşil). TARAYICI_TESTI_ZORUNLU yalnız
 # "Chromium açılmadı"yı düşürüyordu; Playwright modülü yoksa (importorskip), sunucu açılmadıysa ("emanet sunucusu açılmadı")
 # ya da veride sınanacak kayıt yoksa test yine "skipped" ile yeşil geçiyordu. Artık hepsi başarısız yazılır.
+# Bozma testinde de (BOZMA_TESTI=1, aracın kendisi verir) atlanan test kırmızıdır: kuralı sınayan test atlanınca "geçti" sayılıyordu.
 def _atlama_yasak():
-    return os.environ.get("ATLAMA_YASAK") == "1"
+    return os.environ.get("ATLAMA_YASAK") == "1" or os.environ.get("BOZMA_TESTI") == "1"
 
 
 @pytest.hookimpl(hookwrapper=True)
