@@ -146,8 +146,9 @@ function hesapUyarisi(goster) {
   $("#ana").before(d);
 }
 /* okuma: POST ile soru sorulan ama bir şey kaydetmeyen uçlar (öneri, öncelik): bağlantı iletisi "kaydedilmedi" demez. */
-async function api(yol, govde, {okuma = false} = {}) {
-  const no = gezinti;
+/* kaydedildi: kayıt başarılıysa ekran değişmiş ya da çıkış yapılmış olsa da çağrılır (taslak silme); ikinci değer ekranın aynı kalıp kalmadığı. */
+async function api(yol, govde, {okuma = false, kaydedildi} = {}) {
+  const no = gezinti, oturum = oturumNo;
   const kayit = govde && !okuma, gonderen = KIM?.id;
   let y;
   try {
@@ -167,7 +168,8 @@ async function api(yol, govde, {okuma = false} = {}) {
     const m = kayit ? YANIT_YAZ : YANIT_OKU;
     bildir(m); throw new Bildirildi(m);
   }
-  if (y.status === 401 && yol !== "oturum") { KIM = null; girisEkrani(__('Oturumun kapandı. Yeniden giriş yap.')); throw new Eskidi(); }
+  // Yeniden girildiyse eski oturumun 401'i yenisini düşürmez
+  if (y.status === 401 && yol !== "oturum") { if (oturum !== oturumNo) throw new Eskidi(); KIM = null; girisEkrani(__('Oturumun kapandı. Yeniden giriş yap.')); throw new Eskidi(); }
   if (!y.ok) {
     const m = typeof v.detail === "string" ? v.detail : Array.isArray(v.detail) ? v.detail.map(girdiHatasi).join(" · ") : __('İstek tamamlanamadı.');
     // Kayıt hatası ekran değişse de söylenir (kullanıcı kaydettiğini sanmasın); okuma hatası eski ekranınsa söylenmez.
@@ -176,6 +178,7 @@ async function api(yol, govde, {okuma = false} = {}) {
     throw Object.assign(new Bildirildi(m), {durum: y.status, kod: v.kod});
   }
   if (kayit) olcIslem(yol);
+  if (kaydedildi) kaydedildi(v, no === gezinti);
   if (no !== gezinti) throw new Eskidi();
   return v;
 }
@@ -205,10 +208,10 @@ const TUM_ALANLAR = [
 let KIM = null, ALANLAR = TUM_ALANLAR;
 /* Bu sekmede en son girmiş hesap. Başkası girince sayfa yeniden yüklenir: yarım çözüm notu, kuyruk süzgeci, plan ayarı ve
    otomasyon sonucu bellekte durur, sonraki kişiye kalmasın. Aynı kişi yeniden girerse yazdıkları yerindedir. */
-let sekmeKimi = null;
+let sekmeKimi = null, oturumNo = 0;
 function oturumuAc(kim) {
   if (sekmeKimi !== null && sekmeKimi !== kim.id) { location.reload(); return; }
-  sekmeKimi = kim.id; KIM = kim;
+  sekmeKimi = kim.id; KIM = kim; oturumNo++;
   return KIM.sifre_degistir ? sifreEkrani() : basla();
 }
 const ROL_ALANLARI = {
@@ -408,8 +411,16 @@ function tesisAl() { try { return +localStorage.getItem("emanet_tesis") || (T.lo
 function tesisYaz(id) { try { localStorage.setItem("emanet_tesis", String(id)); } catch { /* yok */ } }
 // Taslak hesaba bağlıdır: ortak bilgisayarda çıkıştan sonra giren kişi öncekinin yazdığını görmez, yazan yeniden girince bulur.
 const taslakAnahtari = () => "emanet_cagri_taslak_" + KIM.id;
-function taslakAl() { try { return JSON.parse(sessionStorage.getItem(taslakAnahtari()) || "null"); } catch { return null; } }
-function taslakYaz(v) { try { v ? sessionStorage.setItem(taslakAnahtari(), JSON.stringify(v)) : sessionStorage.removeItem(taslakAnahtari()); } catch { /* depolama kapalı */ } }
+function taslakAl(anahtar = taslakAnahtari()) { try { return JSON.parse(sessionStorage.getItem(anahtar) || "null"); } catch { return null; } }
+function taslakYaz(v, anahtar = taslakAnahtari()) { try { v ? sessionStorage.setItem(anahtar, JSON.stringify(v)) : sessionStorage.removeItem(anahtar); } catch { /* depolama kapalı */ } }
+// Yarım çözüm notu da hesaba bağlı saklanır: {çağrı no: {ka, ks, kb, kn, kk}}
+const notAnahtari = () => "emanet_cozum_notu_" + KIM.id;
+function notlarAl(anahtar = notAnahtari()) { try { return JSON.parse(sessionStorage.getItem(anahtar) || "{}"); } catch { return {}; } }
+function notYaz(id, dt, anahtar = notAnahtari()) {
+  const t = notlarAl(anahtar);
+  if (dt && Object.values(dt).some(Boolean)) t[id] = dt; else delete t[id];
+  try { sessionStorage.setItem(anahtar, JSON.stringify(t)); } catch { /* depolama kapalı: bellekteki kopya durur */ }
+}
 try { sessionStorage.removeItem("emanet_cagri_taslak"); } catch { /* yok */ }   // kişisiz eski taslak: kimin yazdığı bilinmez
 const tesisSec = (id, secili, bos) => `<select id="${id}">${bos ? `<option value="">${kac(bos)}</option>` : ""}${(T.lokasyonlar || []).map(l => `<option value="${kacHam(l.id)}" ${l.id === secili ? "selected" : ""}>${kac(l.ad)}</option>`).join("")}</select>`;
 CIZ.cagri = async (veri) => {
@@ -589,7 +600,8 @@ CIZ.cagri = async (veri) => {
   }
   let bekle;
   const tetik = () => { clearTimeout(bekle); bekle = setTimeout(oner, 350); };
-  const taslakSakla = () => taslakYaz(metin.value.trim() ? {metin: metin.value, acan: $("#acan").value, vard: $("#vard").value} : null);
+  // Gönderim kimliği taslakla durur: yanıtı kaybolan çağrı, araya başkası girip sayfa yenilense de ikinci kez açılmaz
+  const taslakSakla = () => taslakYaz(metin.value.trim() ? {metin: metin.value, acan: $("#acan").value, vard: $("#vard").value, ...(gonderim?.metin === metin.value.trim() ? {gonderim} : {})} : null);
   metin.oninput = () => { manuel = false; taslakSakla(); $("#ornekler").hidden = metin.value.trim().length > 0; tetik(); };
   $("#acan").onchange = $("#vard").onchange = () => { taslakSakla(); return manuel && secili ? konuSec(secili) : oner(); };
   $("#ana").onclick = async e => {
@@ -627,11 +639,20 @@ CIZ.cagri = async (veri) => {
       // tekrar basılınca ikinci çağrı açılıyordu (25 Aralık 2026).
       const govde = {...parametre(), kategori_id: secili, ...formGovde()}, icerik = JSON.stringify(govde);
       if (gonderim?.metin !== govde.metin) gonderim = {metin: govde.metin, icerik, kimlik: gonderimKimligi()};
-      const degisti = gonderim.icerik !== icerik;
+      const degisti = gonderim.icerik !== icerik, anahtar = taslakAnahtari(), sahibi = KIM.id;
+      taslakSakla();
+      // Yanıt geç gelirse çıkış yapılmış ya da yeni bir yazıya başlanmış olabilir: yalnız bu gönderimin taslağı silinir
+      const kaydedildi = (c, ekranda) => {
+        if (ekranda || taslakAl(anahtar)?.metin.trim() === govde.metin) taslakYaz(null, anahtar);
+        if (gonderim?.metin === govde.metin) gonderim = null;
+        if (ekranda || KIM?.id !== sahibi) return;
+        bildir(c.tekrar ? __('Bu çağrı zaten açılmıştı: #{0}', [c.id]) : __('Çağrı #{0} açıldı', [c.id]));
+        if (durum.sayfa === "cagri" && $("#metin")?.value.trim() === govde.metin) git("cagri");   // gönderilmiş yazı formda kalmasın
+      };
       let c;
-      try { c = await api("cagri", {...govde, istemci_id: gonderim.kimlik}); }
+      try { c = await api("cagri", {...govde, istemci_id: gonderim.kimlik}, {kaydedildi}); }
       catch (err) { if ($("#ac")) $("#ac").disabled = !hazir(); throw err; }   // "tekrar dene" denirken düğme kapalı kalıyordu
-      gonderim = null; ekraniKapat(); taslakYaz(null);
+      ekraniKapat();
       if (c.tekrar) { bildir(__('Bu çağrı zaten açılmıştı: #{0}', [c.id]) + (degisti ? " " + __('Sonradan değiştirdiğin alanlar eklenmedi; ayrıntıdan kontrol et.') : "")); return git("detay", c.id); }
       $("#ana").innerHTML = ('\n        <h2>' + __('Çağrı #{0} açıldı', [c.id]) + '</h2>\n        <div class="iki genis"><div>\n          <div class="kart"><p><span translate="no">' + kacHam(c.metin) + '</span></p><p>' + rozet("mavi", c.kategori) + ' ' + rozet("gri", c.birim) + ' ' + oncelikRozet(c) + (c.lokasyon ? " " + rozet("gri", c.lokasyon) : "") + '</p>' + ekBilgi(c) + '\n            <p><button class="dugme" data-cagri="' + kacHam(c.id) + '">' + __('Çağrı detayı') + '</button> <button class="dugme ikincil" data-sayfa="cagri">' + __('Yeni çağrı') + '</button>\n            ' + (c.atama.uzman ? ('<button class="dugme ikincil" data-sayfa="giderse" data-veri="' + kacHam(c.atama.uzman.ad) + '">' + __('{0} giderse?', [kac(c.atama.uzman.ad)]) + '</button>') : "") + '</p></div>\n          ' + atamaKart(c.atama, __('Atanan kişi')) + '</div>\n          <div>' + (c.toplu ? ('<div class="not uyari">' + __('{0}Toplu arıza.{1} Aynı sorun son 60 dakikada {2} kişi tarafından bildirildi{3}; tek olayda (#{4}) birleştirildi.', ['<b>', '</b>', c.toplu.cagri_sayisi, c.toplu.yer ? " (" + kac(c.toplu.yer) + ")" : "", c.toplu.olay_id]) + '</div>') : "") + '\n          ' + otoKart(c.otomasyon) + yolKart(c.yol) + '</div></div>');
     }
@@ -656,6 +677,7 @@ CIZ.cagri = async (veri) => {
   // Yarım kalan yazı başka ekrana geçince ya da dil değişince (sayfa yeniden yüklenir) silinmez; çağrı açılınca temizlenir
   const ts = veri === "senaryo" ? null : taslakAl();
   if (ts && ts.metin) {
+    if (ts.gonderim) gonderim = ts.gonderim;
     metin.value = ts.metin; $("#ornekler").hidden = true;
     for (const [id, v] of [["#acan", ts.acan], ["#vard", ts.vard]]) if ([...$(id).options].some(o => o.value === v)) $(id).value = v;
     oner();
@@ -885,12 +907,12 @@ CIZ.detay = async (id) => {
   if (KIM.rol === "talep") { talepDetay(c); return; }
   const acik = c.durum === "acik", islem = acik && islemYetkisi(c);
   $("#ana").innerHTML = ('\n  <p><button class="dugme kucuk ikincil" data-sayfa="kuyruk">' + __('← Kuyruk') + '</button></p>\n  <h2>' + __('Çağrı #{0} {1}', [c.id, asamaRozet(c.asama)]) + '</h2>\n  ' + durumKart(c) + '\n  <div class="iki genis">\n    <div>\n      <div class="kart"><p><span translate="no">' + kacHam(c.metin) + '</span></p>\n        <p>' + rozet("mavi", c.kategori) + ' ' + rozet("gri", c.birim) + ' ' + oncelikRozet(c) + (c.lokasyon ? " " + rozet("gri", c.lokasyon) : "") + ' <span class="kucuk">' + __('Açan: {0}{1}{2}', [kac(c.acan_birim), c.vardiya ? ' ' + __('· {0} vardiyası', [VARDIYA[c.vardiya]]) : "", c.guven != null ? ' ' + __('· konu olasılığı {0}', [yuzde(c.guven)]) : ""]) + '</span></p>\n        ' + ekBilgi(c) + (c.cihaz ? ('<p class="kucuk">' + __('Cihaz:') + ' <b>' + kac(c.cihaz) + '</b>' + (c.cihaz_gecmisi && c.cihaz_gecmisi.son_30_gun > 1 ? " · " + rozet(c.cihaz_gecmisi.tekrarlayan ? "sari" : "gri", __('30 günde {0} çağrı', [c.cihaz_gecmisi.son_30_gun])) : "") + '</p>') : "") + '\n        <p><b>' + (acik ? __('Atanan') : __('Çözen')) + ':</b> ' + kac((acik ? c.atanan : c.cozen) || (c.otomatik ? __('Otomasyon') : "-")) + (c.sure_dk ? (' ' + __('· {0} dk', [c.sure_dk])) : "") + (c.acan_kisi ? (' <span class="kucuk">' + __('· Açan: {0}', [kac(c.acan_kisi)]) + '</span>') : "") + (c.teyit === 1 ? " " + rozet("yesil", __('Açan kişi teyit etti')) : c.teyit === 0 ? " " + rozet("kirmizi", __('Açan kişi çözülmedi dedi')) : "") + '</p>\n        ' + (c.cozum_notu ? ('<h3 style="margin-top:.6rem">' + __('Nasıl çözüldü') + '</h3>' + adimlar(c.cozum_notu)) : "") + '\n        <h3 style="margin-top:.7rem">' + __('Geçmiş') + '</h3>\n        <ul class="liste">' + c.olaylar.map(o => `<li><span class="kucuk" style="min-width:5.5rem">${tarih(o.zaman)}</span><div class="govde">${{acildi: __('Açıldı'), atandi: __('Atandı'), yeniden_atandi: __('Yeniden atandı'), kapandi: __('Kapandı'), durum: __('Durum'), yeniden_acildi: __('Yeniden açıldı'), aktarildi: __('Aktarıldı'), sistem: __('Sistem'), mudur_karari: __('Müdür kararı'), onay: __('Onay'), otomasyon: __('Otomasyon')}[o.tur] || o.tur}${o.kisi ? ": " + kac(o.kisi) : ""}${o.aciklama ? `<div class="kucuk">${kac(o.aciklama)}</div>` : ""}</div></li>`).join("") + '</ul>\n      </div>\n      ' + (islem ? aktarKart(c) + '\n      <div class="kart"><h3>' + __('Çağrıyı kapat') + '</h3>\n        <label for="ka">' + __('Nasıl çözdün? (her satıra bir adım)') + '</label><textarea id="ka" maxlength="2000" placeholder="' + __a('Örn. Kilitli dalgayı iptal ettim&#10;Siparişleri yeni dalgada serbest bıraktım') + '"></textarea>\n        <p class="kucuk">' + __('Yazdığın adımlar bir sonraki benzer çağrıda “geçmişte nasıl çözüldü” bölümünde çıkar. Model her kapanan çağrıyla yeniden eğitilir.') + '</p>\n        <div class="sira"><div><label for="ks">' + __('Süre (dk)') + '</label><input id="ks" type="number" min="1" value="' + Math.max(5, Math.round((Date.now() - new Date(c.acilis)) / 60000) % 240 || 20) + '"></div></div>\n        <label style="display:flex;gap:.5rem;align-items:center;color:inherit;font-size:.9rem;margin-top:.7rem"><input type="checkbox" id="kk" style="width:auto"> ' + __('Bunu konunun yazılı çözüm kartı yap') + '</label>\n        <div id="kalan" class="gizli"><label for="kb">' + __('Kart başlığı') + '</label><input id="kb" maxlength="120"><label for="kn">' + __('Kök neden') + '</label><input id="kn" maxlength="300"></div>\n        <p style="margin-top:.7rem"><button class="dugme" id="kp">' + __('Kapat') + '</button></p></div>' : "") + '\n    </div>\n    <div>' + (c.toplu_olay ? ('<div class="kart"><h3>' + __('Toplu arıza #{0}', [c.toplu_olay.olay_id]) + '</h3><p class="kucuk">' + __('Bu çağrı aynı sorunu bildiren diğerleriyle birleşti. Biri kapanınca ötekiler de kapanır; başka cihaz numarası taşıyan çağrı açık kalır, cihazı denenip ayrıca kapatılır.') + '</p>\n        <ul class="liste">' + c.toplu_olay.cagrilar.map(x => `<li>${rozet(x.durum === "acik" ? "sari" : "yesil", x.durum === "acik" ? __('Açık') : __('Kapalı'))}<div class="govde"><a href="#detay/${kacHam(x.id)}" data-cagri="${kacHam(x.id)}">#${x.id}</a> <span translate="no">${kacHam(x.metin)}</span><div class="kucuk">${kac(x.acan_kisi || "")}</div></div></li>`).join("") + '</ul></div>') : "") + '\n      ' + (c.cihaz_gecmisi && c.cihaz_gecmisi.cagrilar.length ? cihazKart(c.cihaz_gecmisi, __('Bu cihazın geçmişi: {0}', [c.cihaz])) : "") + '\n      ' + otoKart(c.otomasyon) + '\n      ' + (c.mesajlar.length ? ('<div class="kart"><h3>' + __('Teams mesajları') + '</h3>' + c.mesajlar.map(mesajKart).join("") + '</div>') : "") + '\n      ' + yolKart(c.yol) + '\n      ' + (c.yol.cagrilar.length ? ('<div class="kart"><h3>' + __('En benzer çağrılar') + '</h3><ul class="liste">' + c.yol.cagrilar.map(b => ('<li><div class="govde">' + (b.baska_ekip ? baskaEkip(b.cozum_notu) : '<span translate="no">' + kacHam(b.metin) + '</span>') + '<div class="kucuk">' + __('{0} · {1} dk · benzerlik {2}{3}', [b.baska_ekip ? __('Başka ekibin çağrısı') : kac(b.cozen || "-"), b.sure_dk, yuzde(b.benzerlik), b.cozum_notu ? "" : (' ' + __('· not yok'))]) + '</div></div></li>')).join("") + '</ul></div>') : "") + '\n    </div>\n  </div>');
-  if (!islem) { delete detayTaslak[id]; return; }
+  if (!islem) { delete detayTaslak[id]; notYaz(id, null); return; }
   // "İşleme al" ya da "soru sor" ekranı yeniden çizer: yazılmış çözüm notu silinmesin
-  const dt = detayTaslak[id] ||= {};
+  const dt = detayTaslak[id] ||= notlarAl()[id] || {};
   for (const k of ["ka", "ks", "kb", "kn"]) if (dt[k] != null) $("#" + k).value = dt[k];
   if (dt.kk) { $("#kk").checked = true; $("#kalan").classList.remove("gizli"); }
-  $("#ana").oninput = e => { if (["ka", "ks", "kb", "kn"].includes(e.target.id)) dt[e.target.id] = e.target.value; if (e.target.id === "kk") dt.kk = e.target.checked; };
+  $("#ana").oninput = e => { if (["ka", "ks", "kb", "kn"].includes(e.target.id)) dt[e.target.id] = e.target.value; if (e.target.id === "kk") dt.kk = e.target.checked; notYaz(id, dt); };
   if ($("#kk")) $("#kk").onchange = e => $("#kalan").classList.toggle("gizli", !e.target.checked);
   const an = $("#aktarneden"); if (an) an.onchange = () => { $("#aktarekip").hidden = an.value !== "yanlis_ekip"; $("#aktarkonu").hidden = an.value !== "yanlis_konu"; };
   const ab = $("#aktarbtn"); if (ab) ab.onclick = async () => {
@@ -917,8 +939,10 @@ CIZ.detay = async (id) => {
   $("#kp").onclick = async () => {
     let sureDk;
     try { sureDk = sayiOku("#ks", 1, 10000, {tam: true}); } catch (e) { if (e instanceof GirdiHatasi) return; throw e; }
-    const r = await api(`cagri/${id}/kapat`, {sure_dk: sureDk, cozum_notu: $("#ka").value || null, karta_donustur: $("#kk").checked, baslik: $("#kb").value || null, kok_neden: $("#kn").value || null});
-    bildir((r.asama === "cozuldu" ? __('Çağrı çözüldü; açanın onayı bekleniyor.') : __('Çağrı kapandı.')) + " " + ($("#ka").value.trim() ? __('Çözüm yolu öğrenildi.') : __('Not yazılmadığı için çözüm yolu öğrenilmedi.'))); delete detayTaslak[id]; git("detay", id);
+    const notu = notAnahtari();
+    const r = await api(`cagri/${id}/kapat`, {sure_dk: sureDk, cozum_notu: $("#ka").value || null, karta_donustur: $("#kk").checked, baslik: $("#kb").value || null, kok_neden: $("#kn").value || null},
+      {kaydedildi: () => { delete detayTaslak[id]; notYaz(id, null, notu); }});
+    bildir((r.asama === "cozuldu" ? __('Çağrı çözüldü; açanın onayı bekleniyor.') : __('Çağrı kapandı.')) + " " + ($("#ka").value.trim() ? __('Çözüm yolu öğrenildi.') : __('Not yazılmadığı için çözüm yolu öğrenilmedi.'))); git("detay", id);
   };
 };
 
@@ -1625,6 +1649,7 @@ const ROL_ACIKLAMA = {
 /* Demodan kurum kurulumuna tek tık (18 Aralık 2026): kurulum kiti GitHub'da; kurum kurulumunun girişinde gösterilmez */
 const KURULUM_KITI = "https://github.com/ysfdurak/emanet/blob/main/kurulum/KURULUM.md";
 async function girisEkrani(ileti) {
+  gezinti++;   // yoldaki yanıt giriş ekranının yerine kendi ekranını çizmesin
   KIM = null; kimGoster();
   let o;
   try { o = await (await erkenAl("oturum")).json(); } catch { $("#nav").innerHTML = ""; $("#altnav").hidden = true; $("#ana").innerHTML = '<div class="kart">' + BAGLANTI_OKU + '</div>'; return; }

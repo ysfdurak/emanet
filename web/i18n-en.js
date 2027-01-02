@@ -2127,6 +2127,8 @@ window.I18N_EN = {
  "{0} yüksek öncelik": "{0} high priority",
  "{0} {1} adına kayıtlı": "{0} is registered to {1}",
  "{0} {1} adına kayıtlı değil": "{0} is not registered to {1}",
+ "{0} cihazına otomatik kuruldu": "Installed automatically: {0}",
+ "{0} cihazına otomatik kuruldu (yönetici onaylı)": "Installed automatically (manager approved): {0}",
  "{0} {1} cihazına otomatik kuruldu{2}\nKurulum doğrulandı": "{0} was installed automatically on device {1}{2}\nInstallation verified",
  "{0} {1} dışarıda; {2} haftası yeniden başlar.": "{0} {1} out; restarts in the week of {2}.",
  "{0} {1} gün yoksa {2} konu etkilenir, {3} konu yedeksiz kalır; beklenen ek bekleme {4} saat.": "If {0} is away for {1, plural, one {# day} other {# days}}, {2, plural, one {# topic is} other {# topics are}} affected and {3, plural, one {# topic is} other {# topics are}} left without backup; expected extra waiting {4, plural, one {# hour} other {# hours}}.",
