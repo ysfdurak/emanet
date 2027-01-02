@@ -19,6 +19,8 @@ _DIL = contextvars.ContextVar('i18n_dil', default='tr')
 _KATALOG = {}
 _EKSIK = set()
 _DESENLER = []
+_COK_SATIRLAR = []   # içinde satır sonu olan iletilerin sabit sözleri
+_KUME = {}   # (ilk harf, son harf) → o metne uyabilecek kalıplar, aynı sırayla
 _ONBELLEK = {}
 _HARF = 'A-Za-zÇĞİÖŞÜçğıöşü'
 
@@ -61,10 +63,11 @@ def _deger(v):
     if re.fullmatch(r'-?\d+,\d{1,2}', s):
         return s.replace(',', '.')
     # Değer katalogda anahtar olarak varsa (örnek veri: konu adı, rol) çevrilir; Türkçe saklanmış metin desenle
-    return desen_cevir(s) if isinstance(v, str) else s
+    return desen_cevir(s) if isinstance(v, str) and not isinstance(v, _Cevrildi) else s
 
 
 def _desen_kur():
+    yerel = []
     for k in _KATALOG:
         if not re.search(r'\{\d+\}', k) or re.search(r'\{\d+,', k) or '|' in k:
             continue
@@ -72,10 +75,23 @@ def _desen_kur():
             continue
         parcalar = re.split(r'(\{\d+\})', k)
         sira = [int(p[1:-1]) for p in parcalar if re.fullmatch(r'\{\d+\}', p)]
-        desen = ''.join('([\\s\\S]+?)' if re.fullmatch(r'\{\d+\}', p) else re.escape(p) for p in parcalar)
         duz = [p for p in parcalar if not re.fullmatch(r'\{\d+\}', p)]
-        _DESENLER.append((len(''.join(duz)), max(duz, key=len), re.compile('^' + desen + '$'), sira, k))
-    _DESENLER.sort(key=lambda d: -d[0])
+        yerel.append((len(''.join(duz)), max(duz, key=len), sira, k, duz))
+    yerel.sort(key=lambda d: -d[0])
+    _KUME.clear()
+    _COK_SATIRLAR[:] = ([(d[1], [p for p in d[4] if '\n' in p]) for d in yerel if '\n' in d[3]]
+                        + [(k, [k]) for k in _KATALOG if '\n' in k and '{' not in k])
+    _DESENLER[:] = yerel   # tek seferde: başka iş parçacığı yarım liste görmesin
+
+
+def _adaylar(m):
+    ks = (m[0], m[-1])
+    k = _KUME.get(ks)
+    if k is None:
+        k = [d for d in _DESENLER if d[4][0][:1] in ('', ks[0]) and d[4][-1][-1:] in ('', ks[1])]
+        if len(_KUME) < 2000:
+            _KUME[ks] = k
+    return k
 
 
 _CUMLE_SONU = r'[.!?]\s+(?=[A-ZÇĞİÖŞÜ0-9“"\'(])'
@@ -86,55 +102,146 @@ def _ek_sil(v):
     return (m.group(2) + '%' if m.group(1) else m.group(2)) if m else v
 
 
+# 2.000 harften uzun satırda kalıp aranmaz; bir satırın iç içe parçalarında en çok _EN_COK_IS arama yapılır, aşılırsa o satır
+# çevrilmeden döner. Bütün metinde toplam _EN_COK_TOPLAM arama ve _EN_COK_SATIR satır: aşılınca kalan satırlar özgün kalır.
+# Önbellek (çeviri, iş) tutar: sonuç önbelleğin doluluğuna bağlı olmaz; en çok 5.000 metin, 500.000 harf.
+_EN_UZUN, _EN_COK_IS, _EN_COK, _EN_HARF = 2000, 50, 5000, 500_000
+_EN_COK_TOPLAM, _EN_COK_SATIR = 1000, 200
+_HARF_SAYISI = [0]
+
+
+class _CokIs(Exception):
+    pass
+
+
+class _Cevrildi(str):
+    """Çevrilmiş iç değer: _deger yeniden çevirmez."""
+
+
+def _isle(is_, n):
+    is_[0] += n
+    if is_[0] > _EN_COK_IS:
+        raise _CokIs
+
+
+def _sakla(m, out, is_):
+    _HARF_SAYISI[0] += len(m) + len(out)
+    if len(_ONBELLEK) >= _EN_COK or _HARF_SAYISI[0] > _EN_HARF:
+        _ONBELLEK.clear()
+        _HARF_SAYISI[0] = len(m) + len(out)
+    _ONBELLEK[m] = (out, is_)
+    return out
+
+
+def _otur(sabit, m):
+    """Kalıbın metne ilk oturuşu (her değer en kısa) ya da None. Her sabit söz soldan bir kez aranır, geri izleme yoktur."""
+    ust, bas, deg = len(m) - len(sabit[-1]), len(sabit[0]), []
+    if ust <= bas or not m.startswith(sabit[0]) or not m.endswith(sabit[-1]):
+        return None
+    for s in sabit[1:-1]:
+        j = m.find(s, bas + 1)
+        if j < 0 or j + len(s) >= ust:
+            return None
+        deg.append(m[bas:j])
+        bas = j + len(s)
+    return deg + [m[bas:ust]]
+
+
 def desen_cevir(metin):
     """Türkçe saklanmış metin (veritabanındaki otomasyon günlüğü, plan maddesi): katalogda aynısı ya da {0}'lı bir
     deseni varsa İngilizcesi; yoksa olduğu gibi (kullanıcının yazdığı metin). Tarayıcıdaki __d() ile aynı kurallar."""
-    if metin is None:
-        return ''
-    m = str(metin)
+    m, is_ = '' if metin is None else str(metin), [0]
+    if _DIL.get() != 'en' or '\n' not in m:
+        return _tek(m, is_)
+    satirlar, toplam = _satirlar(m), 0
+    for i, s in enumerate(satirlar[:_EN_COK_SATIR]):
+        if toplam >= _EN_COK_TOPLAM:
+            break
+        govde = s if s in _KATALOG else s.strip()   # girinti ve satır başı imi çevrilmez, korunur
+        is_[0], yer = 0, s.find(govde)
+        satirlar[i] = s[:yer] + _tek(govde, is_) + s[yer + len(govde):]
+        toplam += is_[0]
+    return '\n'.join(satirlar)
+
+
+def _tek(m, is_):
+    try:
+        return _cevir(m, is_)
+    except _CokIs:
+        return _sakla(m, m, _EN_COK_IS + 1)
+
+
+def _satirlar(m):
+    """Metni satırlara ayırır. Satır sonu katalogdaki bir iletinin içindeyse (iki satırlı ileti) orada bölünmez. En çok
+    _EN_COK_SATIR satır ayrılır, kalanı tek parça durur."""
+    if not _DESENLER:
+        _desen_kur()
+    bagli, out, bas = set(), [], 0
+    for uzun, sozler in _COK_SATIRLAR:
+        if uzun not in m:
+            continue
+        for soz in sozler:
+            p = m.find(soz)
+            while p >= 0 and len(bagli) < 1000:
+                bagli.update(p + k for k, h in enumerate(soz) if h == '\n')
+                p = m.find(soz, p + 1)
+    n = m.find('\n')
+    while n >= 0 and len(out) < _EN_COK_SATIR:
+        if n not in bagli:
+            out.append(m[bas:n])
+            bas = n + 1
+        n = m.find('\n', n + 1)
+    return [*out, m[bas:]]
+
+
+def _cevir(m, is_):
     if _DIL.get() != 'en' or not m:
         return m
     if m in _KATALOG:
         return _KATALOG[m]
-    if not re.search(f'[{_HARF}]{{3,}}', m) or len(m) > 2000:
+    if len(m) > _EN_UZUN or not re.search(f'[{_HARF}]{{3,}}', m):
         return m
-    if m in _ONBELLEK:
-        return _ONBELLEK[m]
+    onceki = _ONBELLEK.get(m)   # tek okuma: başka iş parçacığı o arada boşaltabilir
+    if onceki is not None:
+        _isle(is_, onceki[1])
+        return onceki[0]
+    once = is_[0]
+    _isle(is_, 1)
     if not _DESENLER:
         _desen_kur()
     out = m
-    for _, uzun, desen, sira, k in _DESENLER:
-        if uzun and uzun not in m:
+    for _, uzun, sira, k, sabit in _adaylar(m):
+        if uzun not in m:
             continue
-        r = desen.match(m)
+        r = _otur(sabit, m)
         if not r:
             continue
         args = [None] * (max(sira) + 1)
         for j, no in enumerate(sira):
-            args[no] = desen_cevir(_ek_sil(r.group(j + 1)))
+            args[no] = _Cevrildi(_cevir(_ek_sil(r[j]), is_))
         out = bicimle(_KATALOG[k], args)
         break
     if out == m:   # sona eklenmiş sayısal ek ("… (3/8)") ya da baştaki ayırıcı ("· …"): gövde ayrıca denenir
-        ek = re.fullmatch(r'(·\s+)?([\s\S]*?\S)(\s*\([\d/., %]+\))?', m)
-        if ek and (ek.group(1) or ek.group(3)) and ek.group(2) != m:
-            g = desen_cevir(ek.group(2))
-            if g != ek.group(2):
-                out = (ek.group(1) or '') + g + (ek.group(3) or '')
+        on = re.match(r'·\s+', m)
+        on, ac = on.group() if on else '', m.rfind('(') if m.endswith(')') else -1
+        sayisal = ac > len(on) and re.fullmatch(r'[\d/., %]+', m[ac + 1:-1]) and m[len(on):ac].strip()
+        govde = m[len(on):ac].rstrip() if sayisal else m[len(on):]
+        if govde != m and not govde[-1:].isspace():
+            g = _cevir(govde, is_)
+            if g != govde:
+                out = on + g + m[len(on) + len(govde):]
     if out == m and re.search(r'\s(→|·)\s', m):   # ayırıcıyla birleşmiş parçalar: "Atandı → Kapalı"
         parca = re.split(r'(\s(?:→|·)\s)', m)
-        yeni = ''.join(p if i % 2 else desen_cevir(p) for i, p in enumerate(parca))
+        yeni = ''.join(p if i % 2 else _cevir(p, is_) for i, p in enumerate(parca))
         if yeni != m:
             out = yeni
     if out == m and re.search(_CUMLE_SONU, m):   # art arda eklenmiş cümleler: her cümle ayrı (tarayıcıdaki __d ile aynı)
         cumle = re.split('(' + _CUMLE_SONU + ')', m)
-        yeni = ''.join(desen_cevir(cumle[c] + (cumle[c + 1].strip() if c + 1 < len(cumle) else ''))
+        yeni = ''.join(_cevir(cumle[c] + (cumle[c + 1].strip() if c + 1 < len(cumle) else ''), is_)
                        + (' ' if c + 1 < len(cumle) else '') for c in range(0, len(cumle), 2))
         if yeni != m:
             out = yeni
-    if len(_ONBELLEK) > 5000:
-        _ONBELLEK.clear()
-    _ONBELLEK[m] = out
-    return out
+    return _sakla(m, out, is_[0] - once)
 
 
 def _sayi(v):
@@ -204,7 +311,8 @@ def __(metin, a=None):
         if m in _KATALOG:
             m = _KATALOG[m]
         elif re.search(r'[A-Za-zÇĞİÖŞÜçğıöşü]', m):
-            _EKSIK.add(m)
+            if len(m) <= _EN_UZUN and len(_EKSIK) < _EN_COK:
+                _EKSIK.add(m)
     return bicimle(m, a) if a is not None else m
 
 
